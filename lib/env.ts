@@ -1,0 +1,67 @@
+import { z } from "zod";
+
+/**
+ * Environment validation.
+ *
+ * Rules this file enforces (Module 1 plan, §2 "Portability guarantee"):
+ *  - Every secret arrives through an environment variable, never a literal.
+ *  - A missing or malformed key is a loud startup failure, not a runtime mystery.
+ *  - The service-role key is server-only and must never be read from client code.
+ */
+
+const clientSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url({
+    error: "NEXT_PUBLIC_SUPABASE_URL must be the full https URL of the Supabase project.",
+  }),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z
+    .string()
+    .min(20, "NEXT_PUBLIC_SUPABASE_ANON_KEY is missing or truncated."),
+  NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
+});
+
+const serverSchema = z.object({
+  SUPABASE_SERVICE_ROLE_KEY: z
+    .string()
+    .min(20, "SUPABASE_SERVICE_ROLE_KEY is missing or truncated.")
+    .optional(),
+});
+
+function parse<T extends z.ZodType>(schema: T, source: unknown, scope: string): z.infer<T> {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("\n");
+    throw new Error(
+      `Invalid ${scope} environment configuration.\n${details}\n\n` +
+        `Copy .env.example to .env.local and fill in the values. Never commit .env.local.`,
+    );
+  }
+  return result.data;
+}
+
+/** Safe to read from the browser. Values are inlined at build time by Next.js. */
+export const clientEnv = parse(
+  clientSchema,
+  {
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  },
+  "client",
+);
+
+/**
+ * Server-only. Throws if called from the browser bundle so a service-role key
+ * can never be leaked by an accidental import into a client component.
+ */
+export function serverEnv() {
+  if (typeof window !== "undefined") {
+    throw new Error("serverEnv() was called in the browser. Server secrets stay on the server.");
+  }
+  return parse(
+    serverSchema,
+    { SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY },
+    "server",
+  );
+}
