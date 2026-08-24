@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | 0 | Separation & setup | PASS | 2026-08-24 | Clean repo, separated from personal portfolio; `.gitignore` covers `.env*` and predates the first `git add`; `git log --all -- .env*` returns nothing |
 | 1 | App skeleton | PASS | 2026-08-24 | Next.js 16.3.2 + React 19 + TS 6 + Tailwind 4. `typecheck` clean, `lint` clean, production build succeeds, dev server returns HTTP 200 at `localhost:3000`. Env validation proven by 4 cases (see §1a). Design tokens defined for light and dark from this commit |
-| 2 | Database first | | | |
+| 2 | Database first | WRITTEN — NOT YET APPLIED | 2026-08-25 | Six migrations + seed + verify script. All parse clean against a real Postgres parser (pgsql-parser). **Not run against a live database yet** — no Supabase project exists. Cannot be marked PASS until migrations apply from empty and `verify.sql` returns all PASS |
 | 3 | Security proofs | | | |
 | 4 | Auth wiring | | | |
 | 5 | Interface | | | |
@@ -42,6 +42,31 @@ about intent.
 | `git check-ignore -v .env.local` | Matched `.gitignore:18` (`.env*.local`) | PASS |
 | `git log --all -- .env*` | Empty — no env file has ever been committed | PASS |
 | Env files visible to Git | Only `.env.example`, which holds placeholders and an empty service-role value | PASS |
+
+### 1c. Phase 2 evidence — schema authored (not yet applied)
+
+**Status: incomplete.** The SQL is written and syntax-verified; it has not touched a
+database. Phase 2 is not done until the migrations apply to a real Supabase project and
+`supabase/verify.sql` returns PASS on every row.
+
+| Check | Observed | Result |
+|---|---|---|
+| All 9 SQL files parse as valid PostgreSQL | Parsed with `pgsql-parser` (real Postgres grammar) — 9/9 clean | PASS |
+| Migrations apply from an empty database | Not attempted — no Supabase project yet | PENDING |
+| Seed produces the expected rows | Not attempted | PENDING |
+| `verify.sql` all PASS | Not attempted | PENDING |
+
+**Three defects found and fixed during review, before any of it ran:**
+
+| # | Defect | Why it mattered | Fix |
+|---|---|---|---|
+| 1 | `check` used as a column alias in `verify.sql` | Reserved word in Postgres — the script would have failed to run at all | Renamed to `check_name`. Caught by the parser, not by eye |
+| 2 | `log_audit()` did not verify the caller belongs to the organization it writes to | The function is `SECURITY DEFINER`, so it bypasses the audit table's RLS. Any authenticated user could have injected entries into any organization's log | Added an `is_org_member()` check for signed-in callers; the null-actor path stays open for server-side triggers |
+| 3 | `REVOKE EXECUTE ... FROM anon, authenticated` on internal functions | Postgres grants EXECUTE to `PUBLIC` by default, and `PUBLIC` is not the same as naming those two roles — the revokes would have silently done nothing, leaving `log_audit()` reachable by `anon` | Revoke from `PUBLIC` first, then grant back only what the app needs |
+
+Also applied: column-level `UPDATE` grants on `profiles`, so a user can edit their own
+name and avatar but not their `email` — RLS cannot restrict columns, and the bootstrap
+matches on that address.
 
 ## 2. Definition of Done
 

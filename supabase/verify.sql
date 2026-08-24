@@ -1,0 +1,138 @@
+-- Robots Helper — Phase 2 verification.
+-- Paste into the Supabase SQL Editor after running the schema. Every row must say PASS.
+-- This checks the schema landed correctly; the security PROOFS (an Administrator
+-- failing to demote the Primary Admin, cross-org reads returning nothing) are Phase 3
+-- and need real signed-in users.
+
+with checks as (
+
+  select 'Tables created (10 expected)' as check_name,
+         count(*)::text || ' found' as detail,
+         count(*) = 10 as ok
+  from pg_tables
+  where schemaname = 'public'
+    and tablename in ('organizations','profiles','org_members','teams','team_members',
+                      'permissions','role_permissions','member_permissions','app_config','audit_log')
+
+  union all
+  select 'Enums created (3 expected)',
+         count(*)::text || ' found',
+         count(*) = 3
+  from pg_type where typname in ('org_role','member_status','team_role')
+
+  union all
+  select 'RLS enabled on every table',
+         count(*) filter (where not c.relrowsecurity)::text || ' table(s) without RLS',
+         count(*) filter (where not c.relrowsecurity) = 0
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r'
+
+  union all
+  select 'Helper functions are SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) >= 10
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef
+    and p.proname in ('is_org_member','current_org_role','current_org_id','shares_active_org',
+                      'team_org_id','member_org_id','has_permission','current_permissions',
+                      'holds_permission_anywhere','permission_is_visible','handle_new_user',
+                      'protect_primary_admin','transfer_primary_admin','log_audit')
+
+  union all
+  select 'One-Primary-Admin index exists',
+         coalesce(max(indexname), 'MISSING'),
+         count(*) = 1
+  from pg_indexes
+  where schemaname = 'public' and indexname = 'org_members_one_primary_admin'
+
+  union all
+  select 'Primary Admin protection trigger exists',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'org_members_protect_primary_admin' and not tgisinternal
+
+  union all
+  select 'auth.users triggers exist (2 expected)',
+         count(*)::text || ' found',
+         count(*) = 2
+  from pg_trigger
+  where tgname in ('on_auth_user_created','on_auth_user_verified') and not tgisinternal
+
+  union all
+  select 'DELETE revoked from authenticated on all business tables',
+         count(*)::text || ' table(s) still grant DELETE',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public' and privilege_type = 'DELETE'
+    and grantee in ('authenticated','anon')
+
+  union all
+  select 'app_config unreadable by authenticated',
+         count(*)::text || ' privilege(s) granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public' and table_name = 'app_config'
+    and grantee in ('authenticated','anon')
+
+  union all
+  select 'Organization seeded',
+         coalesce(max(name), 'MISSING'),
+         count(*) = 1
+  from public.organizations where slug = 'robots-helper'
+
+  union all
+  select 'Teams seeded (5 expected)',
+         count(*)::text || ' found',
+         count(*) = 5
+  from public.teams t
+  join public.organizations o on o.id = t.org_id
+  where o.slug = 'robots-helper'
+
+  union all
+  select 'Permission catalog seeded (12 expected)',
+         count(*)::text || ' found',
+         count(*) = 12
+  from public.permissions
+
+  union all
+  select 'Read Aloud is hidden',
+         case when bool_and(hidden) then 'hidden = true' else 'VISIBLE — WRONG' end,
+         bool_and(hidden)
+  from public.permissions where key = 'accessibility.read_aloud'
+
+  union all
+  select 'Team Leader has no default permissions',
+         count(*)::text || ' default(s) found',
+         count(*) = 0
+  from public.role_permissions where role = 'team_leader'
+
+  union all
+  select 'Administrator cannot manage org settings by default',
+         count(*)::text || ' found (expected 0)',
+         count(*) = 0
+  from public.role_permissions
+  where role = 'administrator' and permission_key = 'org.manage_settings'
+
+  union all
+  select 'Administrator does not hold Read Aloud',
+         count(*)::text || ' found (expected 0)',
+         count(*) = 0
+  from public.role_permissions
+  where role = 'administrator' and permission_key = 'accessibility.read_aloud'
+
+  union all
+  select 'Primary Admin email is configured',
+         case
+           when value like 'REPLACE_WITH%' then 'STILL A PLACEHOLDER — no one will be bootstrapped'
+           else 'set to ' || value
+         end,
+         value not like 'REPLACE_WITH%'
+  from public.app_config where key = 'primary_admin_email'
+
+)
+select case when ok then 'PASS' else 'FAIL' end as result, check_name, detail
+from checks
+order by ok, check_name;
