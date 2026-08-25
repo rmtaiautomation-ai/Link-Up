@@ -16,7 +16,7 @@
 | 0 | Separation & setup | PASS | 2026-08-24 | Clean repo, separated from personal portfolio; `.gitignore` covers `.env*` and predates the first `git add`; `git log --all -- .env*` returns nothing |
 | 1 | App skeleton | PASS | 2026-08-24 | Next.js 16.3.2 + React 19 + TS 6 + Tailwind 4. `typecheck` clean, `lint` clean, production build succeeds, dev server returns HTTP 200 at `localhost:3000`. Env validation proven by 4 cases (see §1a). Design tokens defined for light and dark from this commit |
 | 2 | Database first | PASS | 2026-08-25 | Applied to the live Supabase project. `verify.sql` returns **17 of 17 PASS**: 10 tables, 3 enums, RLS on every table, 14 SECURITY DEFINER functions, both auth triggers, the one-Primary-Admin index, the protection trigger, DELETE revoked, app_config unreadable, org + 5 teams + 12 permissions seeded, Read Aloud hidden, Team Leader with no defaults |
-| 3 | Security proofs | | | |
+| 3 | Security proofs | PASS | 2026-08-25 | 33 automated policy tests, all passing, attacking the live API with real signed-in users' own tokens. One genuine vulnerability found and fixed (see §1d). Suite creates and destroys its own fixtures — verified no residue |
 | 4 | Auth wiring | | | |
 | 5 | Interface | | | |
 | 6 | Responsive & theme | | | |
@@ -84,6 +84,72 @@ the rules *hold* under attack — that is Phase 3, with real signed-in users.
 Also applied: column-level `UPDATE` grants on `profiles`, so a user can edit their own
 name and avatar but not their `email` — RLS cannot restrict columns, and the bootstrap
 matches on that address.
+
+### 1d. Phase 3 evidence — security proofs
+
+**33 of 33 passing.** Every test attacks the API directly with a real user's own access
+token, obtained by actually signing in. Nothing is proven through the interface.
+
+Negative tests assert two things, not one: that the forbidden action failed, **and** that
+the underlying record is unchanged when re-read with an RLS-bypassing client afterwards.
+
+| Group | Tests | Proves |
+|---|---|---|
+| Unauthenticated access | 4 | Anon reads no organizations or memberships, cannot reach `app_config`, cannot write audit entries |
+| Cross-organization isolation | 4 | A member of Org B reads **zero rows** of Org A's members, teams and organization row, and cannot write into it |
+| Primary Admin protection | 7 | An Administrator's own token cannot demote, suspend, disable, remove or delete the Primary Admin, cannot self-promote, and cannot call `transfer_primary_admin` |
+| Role separation | 5 | Team Member cannot invite, change roles or create teams; Team Leader holds **zero** default permissions; Administrator cannot change org settings |
+| Account state | 3 | A suspended member holding a valid session reads nothing and cannot act, while their records survive intact |
+| No hard deletes | 2 | Administrator cannot delete a team or an ordinary member |
+| Hidden capability | 5 | Read Aloud is absent from a non-holder's permission list, the catalog and role defaults; `has_permission` returns false — and true for the Primary Admin |
+| Audit log integrity | 3 | No direct inserts, no cross-organization logging, Team Member cannot read the log |
+
+**Fixture hygiene:** the suite builds two throwaway organizations and six users per run,
+then purges them. Verified after a clean run: 0 test organizations, 0 profiles, 0
+memberships remaining — only the real organization and the isolation fixture.
+
+Test organizations are deliberately *not* the real Robots Helper org: seeding a test
+Primary Admin there would occupy the single `primary_admin` slot and block the real
+bootstrap when Mike first signs in.
+
+### 1e. Vulnerability found and fixed during Phase 3
+
+| | |
+|---|---|
+| **Severity** | High — unauthenticated write access to a `SECURITY DEFINER` function |
+| **Found by** | Phase 3 test `an anonymous caller cannot write an audit entry` |
+| **Confirmed** | Direct API call with only the publishable key: **HTTP 204, row written** |
+| **After fix** | Same call: **HTTP 401, permission denied for function log_audit** |
+
+`log_audit()` was callable by anyone holding the publishable key, with no sign-in.
+
+**Root cause — a wrong assumption in migration 04.** It revoked `EXECUTE` from `PUBLIC`,
+on the reasoning that `PUBLIC` holds the default grant. That is true of stock PostgreSQL,
+but Supabase additionally runs `ALTER DEFAULT PRIVILEGES` to grant `EXECUTE` on every new
+function to `anon` **by name**. Revoking from `PUBLIC` does not remove a grant held
+directly by `anon`, so the revoke silently did nothing.
+
+Two design choices then compounded it: `log_audit()` is `SECURITY DEFINER`, so it
+bypasses the audit table's RLS; and its membership check is deliberately skipped when
+`auth.uid()` is null so that server-side triggers can write. Anonymous calls passed
+through both.
+
+**Fix:** migration `20260825000700_revoke_anon_execute.sql` revokes `EXECUTE` from `anon`
+explicitly on every function, revokes the guard internals from `authenticated` too, and
+sets `ALTER DEFAULT PRIVILEGES ... REVOKE EXECUTE ON FUNCTIONS FROM anon` so anything
+added later does not inherit access.
+
+**Why this matters for the module as a whole:** the schema passed all 17 structural
+checks in Phase 2 while carrying this hole. Structure was correct; behaviour was not.
+This is the case for the plan's rule that nothing is marked passed on theory.
+
+### 1f. Phase 3 test defect (not a schema defect)
+
+A second test failed initially — `a Team Member cannot change another member's role`. The
+schema was correct; the assertion was wrong. An `UPDATE` blocked by an RLS `USING` clause
+matches zero rows and returns **success**, not an error. The test now asserts the
+affected-row count is zero and the record is unchanged. Recorded here because the same
+mistake would silently weaken any future policy test written the same way.
 
 ## 2. Definition of Done
 
