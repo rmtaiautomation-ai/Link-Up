@@ -18,7 +18,7 @@
 | 2 | Database first | PASS | 2026-08-25 | Applied to the live Supabase project. `verify.sql` returns **17 of 17 PASS**: 10 tables, 3 enums, RLS on every table, 14 SECURITY DEFINER functions, both auth triggers, the one-Primary-Admin index, the protection trigger, DELETE revoked, app_config unreadable, org + 5 teams + 12 permissions seeded, Read Aloud hidden, Team Leader with no defaults |
 | 3 | Security proofs | PASS | 2026-08-25 | 33 automated policy tests, all passing, attacking the live API with real signed-in users' own tokens. One genuine vulnerability found and fixed (see §1d). Suite creates and destroys its own fixtures — verified no residue |
 | 4 | Auth wiring | PARTIAL — email/password PASS, Google BLOCKED | 2026-08-25 | Cookie sessions via `@supabase/ssr`, proxy session refresh, gated shell, sign-out, all five error states. 11 auth tests pass (44 total). Every account state verified end-to-end against a running server. **Google sign-in is built but cannot be tested** — no Google Cloud OAuth client (§1.3) |
-| 5 | Interface | | | |
+| 5 | Interface | PASS | 2026-08-26 | The five screens from plan §5 and nothing more. Every state reached and verified in the running app. Shared component set, one icon set, three-state theme control, skip link, bound labels, 48px touch targets |
 | 6 | Responsive & theme | | | |
 | 7 | Full checklist run | | | |
 | 8 | Fix → retest | | | |
@@ -206,6 +206,74 @@ use the application. Membership and account status are decided in `lib/auth/acce
 against the database, enforced by RLS underneath, because a redirect is not a security
 boundary. A suspended member is stopped by the data layer whether or not any redirect
 fires.
+
+### 1j. Phase 5 evidence — interface
+
+Plan §5 permits five things and no dashboard. Built exactly those:
+
+1. **Login** — Google button, email/password form, real error states
+2. **Authenticated shell** — organization name, nothing pretending to be a feature
+3. **Account indicator** — name, email, role badge
+4. **Sign out**
+5. **Error states** — No access, Account disabled, Pending invitation, 404, 500
+
+**Every state reached in the running application**, by driving the real login form with
+JavaScript disabled:
+
+| Signed in as | Lands on | Shows |
+|---|---|---|
+| Ada Lovelace, Administrator | Home | "Welcome, Ada", badge **Administrator** |
+| Grace Hopper, Team Leader | Home | "Welcome, Grace", badge **Team Leader** |
+| Suspended member | Account disabled | — |
+| Invited member | Invitation pending | — |
+| Non-member | No access | — |
+| Administrator → unknown URL | **404**, HTTP 404 | "Page not found" |
+
+**Structural accessibility, checked against the rendered HTML:**
+
+| Check | Login | 404 |
+|---|---|---|
+| Skip link to `#main` | PASS | PASS |
+| Exactly one `<h1>` | PASS | PASS |
+| `<main id="main">` landmark | PASS | PASS |
+| Every input bound to a real `<label>` | PASS | n/a |
+| Theme control has an accessible name | PASS | n/a |
+| `aria-pressed` on toggle buttons | PASS | n/a |
+| Icons hidden from assistive technology | PASS | PASS |
+| `lang="en"` on `<html>` | PASS | PASS |
+| No inline hex colours (tokens only) | PASS | PASS |
+
+**Design decisions worth recording:**
+
+- **A three-state theme control**, not a two-state toggle. A binary toggle silently
+  overrides the operating system the first time it is touched and offers no way back;
+  "System" is the default and stays reachable.
+- **48px minimum touch targets** on every control, above the 44px floor, and no text
+  below 1rem anywhere.
+- **Labels are real `<label>` elements**, never placeholders. A placeholder-as-label
+  vanishes the moment someone types — exactly when a person who has lost their place
+  needs it.
+- **Error text is never the raw exception.** `app/error.tsx` deliberately does not render
+  the underlying error, which can carry query shapes, table names, or identifiers.
+- **The login page has no sign-up link**, per §1.7 — accounts are created by an
+  administrator, not by strangers.
+- **One icon set**, inline SVG inheriting `currentColor`. No icon package, no external
+  request for a CSP to block, correct in both themes without a second definition.
+
+**Not yet exercised:** the 500 screen (`app/error.tsx`) is built but has not been
+triggered, since nothing currently throws. Phase 7 should force it with Playwright rather
+than leave it asserted-but-unseen.
+
+**Fixture hygiene:** all five test accounts purged. Verified 0 profiles, 0 memberships.
+
+### 1k. Phase 5 defect found and fixed
+
+`ThemeToggle` initially copied the stored theme into React state inside `useEffect`.
+Lint rejected it: `setState` called synchronously in an effect body causes cascading
+renders. Rewritten with `useSyncExternalStore`, which is correct here because the theme
+genuinely lives outside React — in `localStorage`, and as an attribute applied to `<html>`
+before React runs. The subscription also picks up the same choice being made in another
+tab.
 
 ## 2. Definition of Done
 

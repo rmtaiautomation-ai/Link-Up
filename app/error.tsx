@@ -1,24 +1,31 @@
 "use client";
 
+import { AlertIcon } from "@/components/icons";
+import { Button } from "@/components/ui/Button";
+
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
-      {/*
-        The underlying error is deliberately not rendered: it can carry query shapes,
-        table names, or identifiers that a signed-out visitor has no business seeing.
-      */}
-      <p className="text-lg text-[var(--color-muted)]">
-        The page could not be loaded. Try again, and tell an administrator if it keeps
-        happening.
-      </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="self-start rounded-[var(--radius-control)] border border-[var(--color-border-strong)] px-4 py-3 text-base font-medium hover:bg-[var(--color-surface)]"
-      >
+    <main
+      id="main"
+      className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-6 py-16"
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-danger bg-danger-bg text-danger">
+        <AlertIcon />
+      </span>
+      <div className="flex flex-col gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
+        <p className="text-lg">This page could not be loaded.</p>
+        {/*
+          The underlying error is deliberately not rendered. It can carry query shapes,
+          table names, or identifiers that nobody looking at this screen should see.
+        */}
+        <p className="text-base text-muted">
+          Try again. If it keeps happening, tell an administrator what you were doing.
+        </p>
+      </div>
+      <Button type="button" onClick={reset} className="self-start">
         Try again
-      </button>
+      </Button>
     </main>
   );
 }
