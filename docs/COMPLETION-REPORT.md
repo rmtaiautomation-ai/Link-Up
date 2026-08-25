@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | 0 | Separation & setup | PASS | 2026-08-24 | Clean repo, separated from personal portfolio; `.gitignore` covers `.env*` and predates the first `git add`; `git log --all -- .env*` returns nothing |
 | 1 | App skeleton | PASS | 2026-08-24 | Next.js 16.3.2 + React 19 + TS 6 + Tailwind 4. `typecheck` clean, `lint` clean, production build succeeds, dev server returns HTTP 200 at `localhost:3000`. Env validation proven by 4 cases (see §1a). Design tokens defined for light and dark from this commit |
-| 2 | Database first | WRITTEN — NOT YET APPLIED | 2026-08-25 | Six migrations + seed + verify script. All parse clean against a real Postgres parser (pgsql-parser). **Not run against a live database yet** — no Supabase project exists. Cannot be marked PASS until migrations apply from empty and `verify.sql` returns all PASS |
+| 2 | Database first | PASS | 2026-08-25 | Applied to the live Supabase project. `verify.sql` returns **17 of 17 PASS**: 10 tables, 3 enums, RLS on every table, 14 SECURITY DEFINER functions, both auth triggers, the one-Primary-Admin index, the protection trigger, DELETE revoked, app_config unreadable, org + 5 teams + 12 permissions seeded, Read Aloud hidden, Team Leader with no defaults |
 | 3 | Security proofs | | | |
 | 4 | Auth wiring | | | |
 | 5 | Interface | | | |
@@ -52,9 +52,26 @@ database. Phase 2 is not done until the migrations apply to a real Supabase proj
 | Check | Observed | Result |
 |---|---|---|
 | All 9 SQL files parse as valid PostgreSQL | Parsed with `pgsql-parser` (real Postgres grammar) — 9/9 clean | PASS |
-| Migrations apply from an empty database | Not attempted — no Supabase project yet | PENDING |
-| Seed produces the expected rows | Not attempted | PENDING |
-| `verify.sql` all PASS | Not attempted | PENDING |
+| Migrations apply to the Supabase project | Applied via the SQL Editor, no errors | PASS |
+| Tables created | 10 found | PASS |
+| Enums created | 3 found | PASS |
+| RLS enabled on every table | 0 tables without RLS | PASS |
+| Helper functions are SECURITY DEFINER | 14 found | PASS |
+| One-Primary-Admin partial unique index | `org_members_one_primary_admin` present | PASS |
+| Primary Admin protection trigger | `org_members_protect_primary_admin` present | PASS |
+| `auth.users` triggers (insert + verification) | 2 found | PASS |
+| DELETE revoked from anon/authenticated | 0 tables still grant DELETE | PASS |
+| `app_config` unreadable by the application | 0 privileges granted | PASS |
+| Organization seeded | Robots Helper | PASS |
+| Teams seeded | 5 found | PASS |
+| Permission catalog seeded | 12 found | PASS |
+| Read Aloud is hidden | `hidden = true` | PASS |
+| Team Leader has no default permissions | 0 defaults | PASS |
+| Administrator lacks org settings and Read Aloud | 0 and 0 | PASS |
+| Primary Admin email configured | set to `mike.robotshelper@gmail.com` | PASS |
+
+**17 of 17 PASS.** Note this proves the schema is *shaped* correctly. It does not prove
+the rules *hold* under attack — that is Phase 3, with real signed-in users.
 
 **Three defects found and fixed during review, before any of it ran:**
 
