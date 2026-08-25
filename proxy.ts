@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/proxy";
+
+/**
+ * Runs before every rendered route.
+ *
+ * Two jobs, both deliberately narrow:
+ *   1. Refresh the Supabase session cookie so a signed-in user stays signed in.
+ *   2. Send a caller with no session to the login page.
+ *
+ * It does NOT decide whether someone may use the application. That question needs the
+ * database (is this person a member? are they active?) and is answered in
+ * lib/auth/access.ts, enforced by RLS underneath. Next's own guidance is to keep this
+ * layer to cookie-only optimistic checks, and a suspended member must be stopped by the
+ * data layer regardless of what any redirect does.
+ *
+ * Note: this file was `middleware.ts` in earlier Next.js versions. Next 16 renamed the
+ * convention to `proxy.ts`; the behaviour is unchanged.
+ */
+
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/signout"];
+
+export async function proxy(request: NextRequest) {
+  const { response, user } = await updateSession(request);
+  const path = request.nextUrl.pathname;
+
+  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+
+  if (!user && !isPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    // Preserve where they were heading so sign-in can return them there.
+    if (path !== "/") url.searchParams.set("next", path);
+    return NextResponse.redirect(url);
+  }
+
+  if (user && path === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  return response;
+}
+
+export const config = {
+  // Everything except static assets and image optimization. Without this the proxy
+  // would run on CSS and JS too and could block them from loading.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+};

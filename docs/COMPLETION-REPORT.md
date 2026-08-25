@@ -17,7 +17,7 @@
 | 1 | App skeleton | PASS | 2026-08-24 | Next.js 16.3.2 + React 19 + TS 6 + Tailwind 4. `typecheck` clean, `lint` clean, production build succeeds, dev server returns HTTP 200 at `localhost:3000`. Env validation proven by 4 cases (see §1a). Design tokens defined for light and dark from this commit |
 | 2 | Database first | PASS | 2026-08-25 | Applied to the live Supabase project. `verify.sql` returns **17 of 17 PASS**: 10 tables, 3 enums, RLS on every table, 14 SECURITY DEFINER functions, both auth triggers, the one-Primary-Admin index, the protection trigger, DELETE revoked, app_config unreadable, org + 5 teams + 12 permissions seeded, Read Aloud hidden, Team Leader with no defaults |
 | 3 | Security proofs | PASS | 2026-08-25 | 33 automated policy tests, all passing, attacking the live API with real signed-in users' own tokens. One genuine vulnerability found and fixed (see §1d). Suite creates and destroys its own fixtures — verified no residue |
-| 4 | Auth wiring | | | |
+| 4 | Auth wiring | PARTIAL — email/password PASS, Google BLOCKED | 2026-08-25 | Cookie sessions via `@supabase/ssr`, proxy session refresh, gated shell, sign-out, all five error states. 11 auth tests pass (44 total). Every account state verified end-to-end against a running server. **Google sign-in is built but cannot be tested** — no Google Cloud OAuth client (§1.3) |
 | 5 | Interface | | | |
 | 6 | Responsive & theme | | | |
 | 7 | Full checklist run | | | |
@@ -150,6 +150,62 @@ schema was correct; the assertion was wrong. An `UPDATE` blocked by an RLS `USIN
 matches zero rows and returns **success**, not an error. The test now asserts the
 affected-row count is zero and the record is unchanged. Recorded here because the same
 mistake would silently weaken any future policy test written the same way.
+
+### 1g. Phase 4 evidence — authentication
+
+**11 auth tests passing (44 across the whole suite).** Identity, sign-in behaviour, and
+the account-state signal, all against the live project.
+
+**End-to-end verification against a running server.** The real login form was driven with
+JavaScript disabled — fetching the page, reading the progressive-enhancement fields, and
+POSTing the form as a browser would. This exercises the genuine server-action path and
+the real cookie session, not a stand-in for it.
+
+| Account state | POST /login | Session | Lands on |
+|---|---|---|---|
+| Active Administrator | 303 | established | Home, **role badge "Administrator"** shown |
+| Suspended member | 303 | established | redirected to **Account disabled** |
+| Invited member | 303 | established | redirected to **Invitation pending** |
+| Not a member | 303 | established | redirected to **No access** |
+| Wrong password | 200 | none | "That email and password combination was not recognised." |
+| Unknown email | 200 | none | **identical message** — the form does not reveal who has an account |
+
+Note the suspended, invited, and non-member cases all *authenticate successfully* and are
+then stopped. That is the design from plan §1.7: authentication is not membership.
+
+**Unauthenticated route gating**, verified by request:
+
+| Path | Result |
+|---|---|
+| `/` | 307 → `/login` |
+| `/login` | 200 |
+| `/no-access`, `/account-disabled`, `/pending` | 307 → `/login?next=…` |
+| `/does-not-exist` | 307 → `/login?next=…` |
+
+**Fixture hygiene:** all test accounts purged afterwards. Verified: 0 profiles, 0
+memberships, only the real organization and the isolation fixture remain.
+
+### 1h. Phase 4 — outstanding, and why Module 1 cannot yet be signed off
+
+| Item | Status |
+|---|---|
+| Google sign-in | **BLOCKED.** The button, the server-side code exchange, and the callback route are built. Supabase has no Google provider configured because there is no Google Cloud OAuth client — §1.3 is still unanswered. |
+| Identity-linking proof | **NOT RUN.** The plan requires signing up with email/password, then signing in with Google on the same address, then asserting one `profiles` row and one `org_members` row. It cannot run until Google works, and per plan §4 it will not be marked passed on theory. |
+| Primary Admin bootstrap, end to end | **NOT YET OBSERVED.** `app_config` holds `mike.robotshelper@gmail.com`, but no one has signed in with it, so the trigger has never fired for real. |
+
+### 1i. Specification deviation — middleware renamed
+
+Plan §2 and §4 specify "Next.js middleware" for session handling. **Next.js 16 deprecated
+the `middleware.ts` convention and renamed it to `proxy.ts`.** Behaviour is identical;
+only the filename and export name changed. The current convention was used rather than
+the deprecated one.
+
+Additionally, per Next's own guidance, the proxy performs **optimistic cookie checks
+only** — is there a session, and if not, redirect. It does not decide whether someone may
+use the application. Membership and account status are decided in `lib/auth/access.ts`
+against the database, enforced by RLS underneath, because a redirect is not a security
+boundary. A suspended member is stopped by the data layer whether or not any redirect
+fires.
 
 ## 2. Definition of Done
 
