@@ -13,17 +13,24 @@ const clientSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url({
     error: "NEXT_PUBLIC_SUPABASE_URL must be the full https URL of the Supabase project.",
   }),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z
+  // Supabase renamed the browser key from "anon" to "publishable" (sb_publishable_…).
+  // The variable follows the dashboard so there is nothing to translate when copying.
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
     .string()
-    .min(20, "NEXT_PUBLIC_SUPABASE_ANON_KEY is missing or truncated."),
+    .min(20, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is missing or truncated."),
   NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
 });
 
 const serverSchema = z.object({
-  SUPABASE_SERVICE_ROLE_KEY: z
+  // Formerly the "service_role" key (sb_secret_…). Bypasses RLS entirely.
+  SUPABASE_SECRET_KEY: z
     .string()
-    .min(20, "SUPABASE_SERVICE_ROLE_KEY is missing or truncated.")
-    .optional(),
+    .min(20, "SUPABASE_SECRET_KEY is missing or truncated.")
+    .optional()
+    .refine((v) => v === undefined || !v.startsWith("sb_publishable_"), {
+      error:
+        "SUPABASE_SECRET_KEY holds a publishable key. The secret key starts with sb_secret_ and is revealed under Settings -> API Keys.",
+    }),
 });
 
 function parse<T extends z.ZodType>(schema: T, source: unknown, scope: string): z.infer<T> {
@@ -45,7 +52,7 @@ export const clientEnv = parse(
   clientSchema,
   {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   },
   "client",
@@ -61,7 +68,7 @@ export function serverEnv() {
   }
   return parse(
     serverSchema,
-    { SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY },
+    { SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY },
     "server",
   );
 }
