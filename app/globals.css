@@ -20,7 +20,9 @@
   --color-surface: #f6f7f9;
   --color-surface-raised: #ffffff;
   --color-border: #d3d8e0;
-  --color-border-strong: #a8b1bd;
+  /* Control boundaries must clear WCAG 1.4.11 (3:1 non-text contrast). Measured by
+     tests/design/contrast.test.ts — do not lighten this without re-running it. */
+  --color-border-strong: #7e8692;
 
   /* Text — measured against --color-bg */
   --color-text: #14181f;        /* 16.9:1  AAA */
@@ -49,7 +51,7 @@
     --color-surface: #161b22;
     --color-surface-raised: #1c222b;
     --color-border: #2c333d;
-    --color-border-strong: #444d59;
+    --color-border-strong: #68717e;
 
     --color-text: #e8edf4;        /* 15.1:1 AAA */
     --color-text-muted: #9aa6b4;  /*  7.4:1 AAA */
@@ -75,7 +77,7 @@
   --color-surface: #161b22;
   --color-surface-raised: #1c222b;
   --color-border: #2c333d;
-  --color-border-strong: #444d59;
+  --color-border-strong: #68717e;
 
   --color-text: #e8edf4;
   --color-text-muted: #9aa6b4;

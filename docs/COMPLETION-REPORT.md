@@ -19,7 +19,7 @@
 | 3 | Security proofs | PASS | 2026-08-25 | 33 automated policy tests, all passing, attacking the live API with real signed-in users' own tokens. One genuine vulnerability found and fixed (see §1d). Suite creates and destroys its own fixtures — verified no residue |
 | 4 | Auth wiring | PARTIAL — email/password PASS, Google BLOCKED | 2026-08-25 | Cookie sessions via `@supabase/ssr`, proxy session refresh, gated shell, sign-out, all five error states. 11 auth tests pass (44 total). Every account state verified end-to-end against a running server. **Google sign-in is built but cannot be tested** — no Google Cloud OAuth client (§1.3) |
 | 5 | Interface | PASS | 2026-08-26 | The five screens from plan §5 and nothing more. Every state reached and verified in the running app. Shared component set, one icon set, three-state theme control, skip link, bound labels, 48px touch targets |
-| 6 | Responsive & theme | | | |
+| 6 | Responsive & theme | PASS | 2026-08-26 | 38 contrast measurements and 15 browser tests, all passing. One real WCAG failure found and fixed. 12 screenshots captured at 375/768/1440 x light/dark |
 | 7 | Full checklist run | | | |
 | 8 | Fix → retest | | | |
 
@@ -274,6 +274,64 @@ renders. Rewritten with `useSyncExternalStore`, which is correct here because th
 genuinely lives outside React — in `localStorage`, and as an attribute applied to `<html>`
 before React runs. The subscription also picks up the same choice being made in another
 tab.
+
+### 1l. Phase 6 evidence — responsive and theme
+
+**Contrast is measured, not eyeballed.** `tests/design/contrast.test.ts` parses the real
+token values from `app/globals.css` and computes WCAG 2.1 ratios for all 17 pairings the
+interface renders, in both themes. It is a permanent test, so changing a colour later
+cannot quietly drop the interface below AA.
+
+**38 of 38 contrast assertions pass.** Representative measurements:
+
+| Pairing | Light | Dark | Minimum |
+|---|---|---|---|
+| Body text on page | 17.8:1 | 16.1:1 | 4.5:1 |
+| Muted text on surface | 6.9:1 | 7.0:1 | 4.5:1 |
+| Accent text on page | 6.7:1 | 8.6:1 | 4.5:1 |
+| Button label on accent fill | 6.7:1 | 8.6:1 | 4.5:1 |
+| Danger text on danger tint | 6.0:1 | 8.6:1 | 4.5:1 |
+| Control border on surface | 3.4:1 | 3.5:1 | 3.0:1 |
+| Focus ring on page | 6.7:1 | 8.6:1 | 3.0:1 |
+
+**15 of 15 browser tests pass** (Playwright, real Chromium, real dev server):
+
+| Check | Coverage |
+|---|---|
+| No horizontal page scroll | login + shell x 375/768/1440 x light/dark |
+| No text below the 16px floor | same 12 combinations, computed styles read from the DOM |
+| Theme control changes rendered colours | asserts `background-color` actually differs |
+| "System" hands control back to the OS | asserts `data-theme` is removed, not pinned |
+| Explicit choice survives reload without flashing | attribute present on load, applied pre-paint |
+| Skip link is the first keyboard stop | `Tab` from page load focuses "Skip to content" |
+
+**12 screenshots** captured to `screenshots/` — login and shell at phone/tablet/desktop
+in both themes. Git-ignored: they are regenerated evidence, not source.
+
+### 1m. Phase 6 defects found and fixed
+
+**1. A real WCAG 1.4.11 failure, in both themes.** `--color-border-strong` is the boundary
+drawn around inputs and secondary buttons. Non-text contrast for UI component boundaries
+must reach 3:1; it measured **2.0:1 on surface in both light and dark**. Input borders were
+too faint to be reliably visible.
+
+Fixed by darkening the light value (`#a8b1bd` to `#7e8692`, now 3.4:1) and lightening the
+dark one (`#444d59` to `#68717e`, now 3.5:1). Candidate values were computed and checked
+against the threshold rather than picked by eye. The token now carries a comment saying
+not to lighten it without re-running the test.
+
+**2. The theme control could report a fiction.** `ThemeToggle` read its state from
+`localStorage` alone. If the applied `data-theme` attribute and storage disagreed — storage
+blocked, or the attribute set by something else — the control highlighted "System" while
+the page was plainly dark. It now reads the applied attribute first, since that is what is
+actually being rendered, and falls back to storage.
+
+Caught by looking at the captured screenshots rather than by an assertion, which is the
+argument for capturing them at all.
+
+**3. Evidence pollution.** Next's dev-mode route indicator floats over the page and
+appeared in the first screenshot run, covering the "Role" label. `devIndicators: false`
+is now set in `next.config.ts`; compile and runtime errors are still surfaced.
 
 ## 2. Definition of Done
 

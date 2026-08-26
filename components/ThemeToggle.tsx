@@ -32,6 +32,13 @@ function subscribe(onChange: () => void) {
 }
 
 function getSnapshot(): Theme {
+  // The attribute on <html> is what is actually being rendered, so it wins. Storage can
+  // disagree with it — site data blocked, or a value written by something other than this
+  // control — and a toggle that highlights "System" while the page is plainly dark is
+  // reporting a fiction.
+  const applied = document.documentElement.getAttribute("data-theme");
+  if (applied === "light" || applied === "dark") return applied;
+
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark" || stored === "system") return stored;

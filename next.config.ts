@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
+  // The dev-mode route indicator floats over the page and lands in the Playwright
+  // screenshots that serve as the Completion Report's evidence. Compile and runtime
+  // errors are still surfaced without it.
+  devIndicators: false,
   // Pin the build root to this project. Without it, Turbopack walks up and picks
   // up an unrelated package.json in the user's home directory, which sets the
   // wrong module format for every file here.
