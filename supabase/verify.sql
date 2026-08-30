@@ -55,6 +55,13 @@ with checks as (
   where tgname = 'org_members_protect_primary_admin' and not tgisinternal
 
   union all
+  select 'Column-level member permission trigger exists',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'org_members_enforce_column_permissions' and not tgisinternal
+
+  union all
   select 'auth.users triggers exist (2 expected)',
          count(*)::text || ' found',
          count(*) = 2

@@ -1,4 +1,4 @@
-import { ROLE_LABELS, type OrgRole } from "@/lib/auth/access";
+import { ROLE_LABELS, type OrgRole } from "@/lib/auth/roles";
 
 /**
  * Roles are data; this is only their presentation.

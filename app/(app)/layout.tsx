@@ -1,3 +1,5 @@
+import Link from "next/link";
+import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
@@ -13,8 +15,10 @@ import { SignOutIcon } from "@/components/icons";
  * check. This is the authoritative one: it asks the database whether the caller is an
  * active member, and RLS is what answers.
  *
- * The shell itself is deliberately thin — organization name, who you are, and a way out.
- * Nothing here pretends to be a feature; the dashboard is Module 2.
+ * Members and Teams are a MODULE 2 PREVIEW, built ahead of Horace's Module 1 sign-off at
+ * the user's explicit request — not part of what gets submitted. They are marked as such
+ * in the nav itself and in their own page files, and are absent from
+ * docs/MODULE-1-COMPLETION-REPORT.md. Home is the one screen Module 1 actually claims.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const access = await getAccessState();
@@ -63,6 +67,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </div>
+
+        <nav
+          aria-label="Primary"
+          className="mx-auto flex w-full max-w-5xl items-center gap-1 px-6 pb-3"
+        >
+          <NavLink href="/">Home</NavLink>
+          <NavLink href="/members">Members</NavLink>
+          <NavLink href="/teams">Teams</NavLink>
+          <span className="ml-2 rounded-full border border-border-strong px-2.5 py-0.5 text-base text-muted">
+            Members &amp; Teams are a Module 2 preview
+          </span>
+        </nav>
       </header>
 
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
@@ -75,5 +91,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </p>
       </footer>
     </div>
+  );
+}
+
+function NavLink({ href, children }: { href: Route; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="rounded-[var(--radius-control)] px-3 py-2 text-base font-medium text-muted hover:bg-surface-raised hover:text-text"
+    >
+      {children}
+    </Link>
   );
 }

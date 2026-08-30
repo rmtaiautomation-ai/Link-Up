@@ -1200,59 +1200,59 @@ on conflict (key) do nothing;
 -- SOURCE: supabase/migrations/20260825000700_revoke_anon_execute.sql
 -- =============================================================================
 
--- Robots Helper — Module 1, Phase 3 fix
--- 07. Close the anonymous execute hole on SECURITY DEFINER functions.
---
--- WHY THIS EXISTS
---
--- Migration 04 revoked EXECUTE from PUBLIC, on the reasoning that PUBLIC is where
--- Postgres puts the default grant. That is true for a stock Postgres database, but
--- Supabase additionally runs ALTER DEFAULT PRIVILEGES to grant EXECUTE on every new
--- function to anon, authenticated and service_role BY NAME. Revoking from PUBLIC does
--- not touch a grant held directly by anon.
---
--- The result was that log_audit() — SECURITY DEFINER, and therefore bypassing the
--- audit table's RLS — stayed callable by an unauthenticated caller holding nothing but
--- the publishable key. Its membership check is deliberately skipped when auth.uid() is
--- null so that server-side triggers can write, so anon calls sailed straight through.
---
--- Proven, not assumed: a Phase 3 test called the RPC with the publishable key and got
--- HTTP 204 with a row written. After this migration the same call is refused.
+  -- Robots Helper — Module 1, Phase 3 fix
+  -- 07. Close the anonymous execute hole on SECURITY DEFINER functions.
+  --
+  -- WHY THIS EXISTS
+  --
+  -- Migration 04 revoked EXECUTE from PUBLIC, on the reasoning that PUBLIC is where
+  -- Postgres puts the default grant. That is true for a stock Postgres database, but
+  -- Supabase additionally runs ALTER DEFAULT PRIVILEGES to grant EXECUTE on every new
+  -- function to anon, authenticated and service_role BY NAME. Revoking from PUBLIC does
+  -- not touch a grant held directly by anon.
+  --
+  -- The result was that log_audit() — SECURITY DEFINER, and therefore bypassing the
+  -- audit table's RLS — stayed callable by an unauthenticated caller holding nothing but
+  -- the publishable key. Its membership check is deliberately skipped when auth.uid() is
+  -- null so that server-side triggers can write, so anon calls sailed straight through.
+  --
+  -- Proven, not assumed: a Phase 3 test called the RPC with the publishable key and got
+  -- HTTP 204 with a row written. After this migration the same call is refused.
 
-revoke execute on function
-  public.is_org_member(uuid),
-  public.current_org_role(uuid),
-  public.current_org_id(),
-  public.shares_active_org(uuid),
-  public.team_org_id(uuid),
-  public.member_org_id(uuid),
-  public.has_permission(uuid, text),
-  public.current_permissions(uuid),
-  public.holds_permission_anywhere(text),
-  public.permission_is_visible(text),
-  public.transfer_primary_admin(uuid),
-  public.log_audit(uuid, text, text, uuid, jsonb),
-  public.primary_admin_change_allowed(),
-  public.protect_primary_admin(),
-  public.handle_new_user()
-from anon;
+  revoke execute on function
+    public.is_org_member(uuid),
+    public.current_org_role(uuid),
+    public.current_org_id(),
+    public.shares_active_org(uuid),
+    public.team_org_id(uuid),
+    public.member_org_id(uuid),
+    public.has_permission(uuid, text),
+    public.current_permissions(uuid),
+    public.holds_permission_anywhere(text),
+    public.permission_is_visible(text),
+    public.transfer_primary_admin(uuid),
+    public.log_audit(uuid, text, text, uuid, jsonb),
+    public.primary_admin_change_allowed(),
+    public.protect_primary_admin(),
+    public.handle_new_user()
+  from anon;
 
--- The guard's internals are not part of anyone's surface, authenticated included.
-revoke execute on function
-  public.primary_admin_change_allowed(),
-  public.protect_primary_admin(),
-  public.handle_new_user()
-from authenticated;
+  -- The guard's internals are not part of anyone's surface, authenticated included.
+  revoke execute on function
+    public.primary_admin_change_allowed(),
+    public.protect_primary_admin(),
+    public.handle_new_user()
+  from authenticated;
 
--- Belt and braces for anything added later: stop granting function EXECUTE to anon by
--- default. New functions must be granted deliberately rather than inheriting access.
-alter default privileges in schema public revoke execute on functions from anon;
+  -- Belt and braces for anything added later: stop granting function EXECUTE to anon by
+  -- default. New functions must be granted deliberately rather than inheriting access.
+  alter default privileges in schema public revoke execute on functions from anon;
 
--- Remove the rows written while proving the hole existed. Named explicitly rather than
--- matched on "actor is null", because legitimate server-side entries (the Primary Admin
--- bootstrap) also have a null actor and must survive.
-delete from public.audit_log
-where action in ('probe.anon.write', 'forged.by.anon', 'forged.cross.org', 'forged.direct.insert');
+  -- Remove the rows written while proving the hole existed. Named explicitly rather than
+  -- matched on "actor is null", because legitimate server-side entries (the Primary Admin
+  -- bootstrap) also have a null actor and must survive.
+  delete from public.audit_log
+  where action in ('probe.anon.write', 'forged.by.anon', 'forged.cross.org', 'forged.direct.insert');
 
 -- =============================================================================
 -- SOURCE: supabase/migrations/20260825000800_my_membership_status.sql
@@ -1296,3 +1296,181 @@ grant execute on function public.my_membership_status() to authenticated;
 comment on function public.my_membership_status() is
   'Returns the CALLING user''s own membership status, or null. Takes no arguments by '
   'design: there is no way to ask about another person.';
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20260826000100_member_column_permissions.sql
+-- =============================================================================
+
+-- Robots Helper — security fix, found while building on top of the tested surface.
+-- 09. Column-level permission enforcement on org_members.
+--
+-- THE VULNERABILITY
+--
+-- The RLS policy org_members_update_with_permission grants UPDATE on the WHOLE ROW if
+-- the caller holds ANY ONE of members.change_role / members.suspend / members.remove.
+-- It does not check which permission is needed for which column. Proven directly: a
+-- member holding only members.suspend successfully changed another member's role to
+-- 'administrator' in the same UPDATE call.
+--
+-- The INSERT policy has the same shape: org_members_insert_with_permission checks only
+-- members.invite, with no check on what role is being inserted. Proven directly: a
+-- member holding only members.invite inserted a brand-new row with role='administrator'
+-- — "invite" quietly doubling as "create an Administrator".
+--
+-- Both are the same mistake as the log_audit() anon-execute hole from Phase 3: a
+-- permission was checked coarsely where the actual boundary needed to be per-column.
+--
+-- THE FIX
+--
+-- RLS stays as the first, coarse gate — you need at least one of the three permissions
+-- to touch the row at all. This trigger is the second, fine-grained gate: each column
+-- family requires its own specific permission, checked independently of what unlocked
+-- the statement in the first place.
+--
+-- A null actor is server-role tooling (the secret key), which already bypasses RLS
+-- entirely elsewhere in this schema — seeding scripts, the dev purge helper, and
+-- transfer_primary_admin()'s own internal updates all rely on that trust. Extending it
+-- here, rather than special-casing each caller, keeps the trigger from surprising
+-- anything that already depends on the service role being trusted.
+
+create or replace function public.enforce_member_column_permissions()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_actor uuid := auth.uid();
+begin
+  if tg_op = 'UPDATE' then
+    -- Identity and provenance are never mutable via UPDATE, for anyone, including
+    -- service-role tooling. Moving a row to a different org or reassigning it to a
+    -- different user is not a permission question — it is corruption. That needs a
+    -- delete and a fresh insert, not an update.
+    if new.org_id <> old.org_id or new.user_id <> old.user_id or new.joined_at <> old.joined_at then
+      raise exception
+        'org_id, user_id and joined_at cannot be changed on an existing membership row.'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  if v_actor is null then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    -- members.invite lets you add an ordinary member. Minting anything other than
+    -- team_member also requires members.change_role — otherwise "invite" doubles as
+    -- "create an Administrator".
+    if new.role <> 'team_member' and not public.has_permission(new.org_id, 'members.change_role') then
+      raise exception
+        'Inviting a member with a role other than Team Member also requires members.change_role.'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  -- tg_op = 'UPDATE' from here. Each column family checked independently — a caller
+  -- can hold exactly one of these three permissions and nothing more.
+  if new.role <> old.role and not public.has_permission(old.org_id, 'members.change_role') then
+    raise exception 'Changing role requires the members.change_role permission.'
+      using errcode = '42501';
+  end if;
+
+  if (new.status is distinct from old.status or new.disabled_at is distinct from old.disabled_at)
+     and not public.has_permission(old.org_id, 'members.suspend') then
+    raise exception 'Changing status or disabled_at requires the members.suspend permission.'
+      using errcode = '42501';
+  end if;
+
+  if new.removed_at is distinct from old.removed_at
+     and not public.has_permission(old.org_id, 'members.remove') then
+    raise exception 'Changing removed_at requires the members.remove permission.'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke execute on function public.enforce_member_column_permissions() from public, anon, authenticated;
+
+drop trigger if exists org_members_enforce_column_permissions on public.org_members;
+create trigger org_members_enforce_column_permissions
+  before insert or update on public.org_members
+  for each row
+  execute function public.enforce_member_column_permissions();
+
+comment on function public.enforce_member_column_permissions() is
+  'Column-level permission enforcement on org_members, layered on top of the coarser '
+  'RLS policy. Fixes: a caller holding only one of members.change_role/suspend/remove '
+  'could otherwise change any column via the same UPDATE, and members.invite alone '
+  'could mint a row with any role, including administrator.';
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20260826000200_manage_member_visibility.sql
+-- =============================================================================
+
+-- Robots Helper — Module 2 preview finding.
+-- 10. Let someone who can act on a member also see who that member is.
+--
+-- THE PROBLEM
+--
+-- profiles_select_self_or_colleague only reveals a colleague's profile via
+-- shares_active_org(), which requires BOTH people to hold status = 'active'. That is the
+-- right rule for ordinary peer visibility — you should not see the profile of someone
+-- suspended or who has left. But it also blinds an Administrator managing that exact
+-- person: their org_members row is visible (name and email are not), so a member list
+-- shows a suspended or invited row with no name attached to it.
+--
+-- THE FIX — additive only, cannot regress anything already tested
+--
+-- A second, narrower path to the same SELECT policy: visible if the caller holds ANY
+-- administrative permission over members in that organization (change_role, suspend,
+-- remove, or invite), regardless of the target's status. This only ADDS visibility on
+-- top of the existing rule — nobody who could see a profile before loses that, and
+-- cross-organization isolation is untouched because the join is scoped to a shared
+-- org_id, same as shares_active_org itself.
+
+create or replace function public.can_manage_member(p_target_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.org_members me
+    join public.org_members them on them.org_id = me.org_id
+    where me.user_id = auth.uid()
+      and me.status = 'active'
+      and me.removed_at is null
+      and them.user_id = p_target_user_id
+      and them.removed_at is null
+      and (
+        public.has_permission(me.org_id, 'members.change_role')
+        or public.has_permission(me.org_id, 'members.suspend')
+        or public.has_permission(me.org_id, 'members.remove')
+        or public.has_permission(me.org_id, 'members.invite')
+      )
+  );
+$$;
+
+revoke execute on function public.can_manage_member(uuid) from public, anon;
+grant execute on function public.can_manage_member(uuid) to authenticated;
+
+drop policy if exists profiles_select_self_or_colleague on public.profiles;
+create policy profiles_select_self_or_colleague
+  on public.profiles for select
+  to authenticated
+  using (
+    id = auth.uid()
+    or public.shares_active_org(id)
+    or public.can_manage_member(id)
+  );
+
+comment on function public.can_manage_member(uuid) is
+  'Widens profile visibility (never narrows it) so a member holding an administrative '
+  'members.* permission can see who they are managing even when the target is '
+  'suspended or invited, not just active.';

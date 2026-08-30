@@ -1,6 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { ROLE_LABELS, type MemberStatus, type OrgRole } from "@/lib/auth/roles";
+
+export type { OrgRole, MemberStatus };
+export { ROLE_LABELS };
 
 /**
  * The authorization data access layer.
@@ -14,10 +18,11 @@ import { createClient } from "@/lib/supabase/server";
  * rows — the same result a stranger gets. The status is then re-read with an explicit
  * query so the interface can tell "disabled" apart from "never invited" and say
  * something useful.
+ *
+ * OrgRole, MemberStatus and ROLE_LABELS live in lib/auth/roles.ts and are re-exported
+ * here for compatibility — this file carries a `server-only` import, so a Client
+ * Component cannot import so much as a bare type from it without failing the build.
  */
-
-export type OrgRole = "primary_admin" | "administrator" | "team_leader" | "team_member";
-export type MemberStatus = "active" | "invited" | "suspended";
 
 export type Membership = {
   memberId: string;
@@ -129,11 +134,3 @@ export async function can(permissionKey: string): Promise<boolean> {
   const access = await getAccessState();
   return access.kind === "allowed" && access.membership.permissions.includes(permissionKey);
 }
-
-/** Human-readable role names for the interface. Roles are data; labels are presentation. */
-export const ROLE_LABELS: Record<OrgRole, string> = {
-  primary_admin: "Primary Admin",
-  administrator: "Administrator",
-  team_leader: "Team Leader",
-  team_member: "Team Member",
-};
