@@ -21,7 +21,7 @@
 | 5 | Interface | PASS | 2026-08-26 | The five screens from plan §5 and nothing more. Every state reached and verified in the running app. Shared component set, one icon set, three-state theme control, skip link, bound labels, 48px touch targets |
 | 6 | Responsive & theme | PASS | 2026-08-26 | 38 contrast measurements and 15 browser tests, all passing. One real WCAG failure found and fixed. 12 screenshots captured at 375/768/1440 x light/dark |
 | 7 | Full checklist run | FAIL — 1 of 38 items blocked | 2026-08-26 | All 38 Definition-of-Done items checked against the live system. 17/18 PASS on Horace's own report template (§20); Google Sign-In FAILs — blocked on §1.3, not a code defect. Two untested Definition-of-Done items found and closed: multi-team membership, sign-out revocation. 99 automated tests total, all passing. See docs/MODULE-1-COMPLETION-REPORT.md for the submittable report |
-| 8 | Fix → retest | | | |
+| 8 | Fix → retest | PASS — nothing left to fix independently | 2026-08-26 | Full regression on the committed tree: typecheck, lint, production build, 99 automated tests (83 unit/policy + 16 browser), all clean. Zero residue after purge. The one open item (Google Sign-In) is not a code defect and cannot be fixed without §1.3 — carried forward, not worked around |
 
 ### 1a. Phase 1 evidence — environment validation
 
@@ -393,6 +393,35 @@ gone afterward, confirms a direct request to a protected page bounces to login, 
 **replays the captured token straight against Supabase**, bypassing the browser entirely.
 It is rejected with `session_not_found` — proof the session itself was revoked
 server-side, not merely that the browser forgot about it.
+
+### 1p. Phase 8 evidence — fix, then retest on the actual committed tree
+
+The "fix" work itself happened inline during Phase 7 — the multi-team test and the
+sign-out revocation test were written, run, and committed there, not deferred. Phase 8's
+job was to confirm nothing else was independently fixable, then re-run everything clean
+against exactly what is committed, not what happens to be in a working copy.
+
+**Checked for anything else fixable without Horace's input:** nothing found. The only
+open item — Google Sign-In and the identity-linking proof it gates — requires a Google
+Cloud OAuth client that does not exist yet (§1.3). That is an external decision, not a
+defect in the code, and it is carried forward explicitly rather than stubbed out,
+worked around, or marked passed on theory.
+
+**Full regression from a clean state:**
+
+| Check | Result |
+|---|---|
+| `typecheck` | clean |
+| `lint` | clean |
+| Production build | succeeds, same route table as every prior phase |
+| Unit + policy tests | 83/83 |
+| Browser tests | 16/16 |
+| Live database re-verified | exactly one `primary_admin` row; only the real organization, the isolation fixture, and the intentional demo accounts remain |
+
+**99 of 99 automated tests pass.** No regression from Phase 7. The Completion Report at
+[MODULE-1-COMPLETION-REPORT.md](MODULE-1-COMPLETION-REPORT.md) needs no correction — its
+Overall Result stays **FAIL**, honestly, until §1.3 is answered. Phase 8 does not change
+that result; it confirms there is nothing left that this builder can fix alone.
 
 ## 2. Definition of Done
 
