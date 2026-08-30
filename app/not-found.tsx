@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Logo } from "@/components/Logo";
 
 export default function NotFound() {
   return (
@@ -7,6 +8,7 @@ export default function NotFound() {
       id="main"
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-6 py-16"
     >
+      <Logo size={28} />
       <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-surface text-muted">
         <AlertIcon />
       </span>

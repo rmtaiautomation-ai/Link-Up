@@ -2,6 +2,7 @@
 
 import { AlertIcon } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
+import { Logo } from "@/components/Logo";
 
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   return (
@@ -9,6 +10,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
       id="main"
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-6 py-16"
     >
+      <Logo size={28} />
       <span className="flex h-12 w-12 items-center justify-center rounded-full border border-danger bg-danger-bg text-danger">
         <AlertIcon />
       </span>

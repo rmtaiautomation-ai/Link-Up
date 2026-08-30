@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { signOut } from "@/lib/auth/actions";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Logo } from "@/components/Logo";
 import { SignOutIcon } from "@/components/icons";
 
 /**
@@ -25,7 +26,8 @@ export function StatusScreen({
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="flex justify-end px-6 py-4">
+      <div className="flex items-center justify-between px-6 py-4">
+        <Logo size={28} />
         <ThemeToggle />
       </div>
 

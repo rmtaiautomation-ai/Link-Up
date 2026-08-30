@@ -3,6 +3,7 @@ import { getAccessState } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
 import { RoleBadge } from "@/components/RoleBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Logo } from "@/components/Logo";
 import { SignOutIcon } from "@/components/icons";
 
 /**
@@ -29,7 +30,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-4 px-6 py-4">
-          <span className="text-lg font-semibold tracking-tight">{membership.orgName}</span>
+          <span className="inline-flex items-center gap-2.5">
+            <Logo size={30} />
+            <span className="text-lg font-semibold tracking-tight">{membership.orgName}</span>
+          </span>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <ThemeToggle />

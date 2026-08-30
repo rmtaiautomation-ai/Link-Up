@@ -22,7 +22,7 @@ export default async function HomePage() {
         <h2 id="account" className="text-xl font-semibold">
           Your account
         </h2>
-        <dl className="grid gap-px overflow-hidden rounded-[var(--radius-panel)] border border-border bg-border sm:grid-cols-2">
+        <dl className="grid gap-px overflow-hidden rounded-[var(--radius-panel)] border border-border bg-border shadow-[var(--shadow-card)] sm:grid-cols-2">
           <Cell label="Name" value={viewer.fullName ?? "Not set"} />
           <Cell label="Email" value={viewer.email} />
           <Cell label="Role" value={ROLE_LABELS[membership.role]} />
@@ -39,22 +39,24 @@ export default async function HomePage() {
         <h2 id="permissions" className="text-xl font-semibold">
           Your permissions
         </h2>
-        {membership.permissions.length === 0 ? (
-          <p className="text-base text-muted">
-            You have no additional permissions. Ask an administrator if you need more.
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {membership.permissions.map((key) => (
-              <li
-                key={key}
-                className="rounded-full border border-border-strong bg-surface px-3 py-1 text-base text-muted"
-              >
-                {key}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]">
+          {membership.permissions.length === 0 ? (
+            <p className="text-base text-muted">
+              You have no additional permissions. Ask an administrator if you need more.
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {membership.permissions.map((key) => (
+                <li
+                  key={key}
+                  className="rounded-full border border-border-strong bg-surface-raised px-3 py-1 text-base text-muted"
+                >
+                  {key}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </div>
   );

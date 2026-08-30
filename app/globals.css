@@ -41,6 +41,10 @@
   --color-success-bg: #ecfdf3;
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
+
+  /* Card elevation. Deliberately subtle — Section 14 asks for zero decoration, so this
+     separates a grouped panel from the page without reading as ornament. */
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
 }
 
 :root:not([data-theme="light"]) {
@@ -67,6 +71,10 @@
     --color-success-bg: #0f2419;
     --color-warning: #fcc86a;
     --color-warning-bg: #2a1f0d;
+
+    /* A shadow barely reads on a dark background; the raised surface colour plus a
+       visible border carries elevation instead. */
+    --shadow-card: none;
   }
 }
 
@@ -93,6 +101,8 @@
   --color-success-bg: #0f2419;
   --color-warning: #fcc86a;
   --color-warning-bg: #2a1f0d;
+
+  --shadow-card: none;
 }
 
 /* Expose the tokens to Tailwind utilities: bg-bg, text-muted, border-border, ... */
