@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgRole } from "@/lib/auth/access";
+import { describeActionError, type ActionResult } from "./errors";
 
 /**
  * Member management actions — Module 2 preview.
@@ -21,8 +22,6 @@ import type { OrgRole } from "@/lib/auth/access";
  * (org.view_audit_log exists, but nothing was writing to it from the app itself).
  */
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
-
 export async function changeMemberRole(memberId: string, role: OrgRole): Promise<ActionResult> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -35,7 +34,7 @@ export async function changeMemberRole(memberId: string, role: OrgRole): Promise
   // RLS/the trigger can refuse silently (zero rows affected, PGRST116 from .single())
   // rather than raising — either way, nothing changed and nothing is logged.
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That role change was not permitted." };
+    return { ok: false, error: describeActionError(error, "That role change was not permitted.") };
   }
 
   await supabase.rpc("log_audit", {
@@ -63,7 +62,7 @@ export async function setMemberStatus(
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That status change was not permitted." };
+    return { ok: false, error: describeActionError(error, "That status change was not permitted.") };
   }
 
   await supabase.rpc("log_audit", {
@@ -89,7 +88,7 @@ export async function removeMember(memberId: string): Promise<ActionResult> {
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That removal was not permitted." };
+    return { ok: false, error: describeActionError(error, "That removal was not permitted.") };
   }
 
   await supabase.rpc("log_audit", {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { ActionResult } from "./actions";
+import { describeActionError, type ActionResult } from "./errors";
 
 /**
  * Team membership actions — Module 2 preview.
@@ -25,7 +25,7 @@ export async function addTeamMember(teamId: string, userId: string): Promise<Act
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That was not permitted." };
+    return { ok: false, error: describeActionError(error, "That was not permitted.") };
   }
 
   const { data: team } = await supabase.from("teams").select("org_id").eq("id", teamId).single();
@@ -38,7 +38,11 @@ export async function addTeamMember(teamId: string, userId: string): Promise<Act
     });
   }
 
+  // Both paths: the detail page shows the new roster, and the list page's member
+  // count (read from team_members independently — see app/(app)/teams/page.tsx) would
+  // otherwise stay stale until something else happened to revalidate it.
   revalidatePath(`/teams/${teamId}`);
+  revalidatePath("/teams");
   return { ok: true };
 }
 
@@ -54,7 +58,7 @@ export async function removeTeamMember(teamMemberId: string, teamId: string): Pr
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That was not permitted." };
+    return { ok: false, error: describeActionError(error, "That was not permitted.") };
   }
 
   const { data: team } = await supabase.from("teams").select("org_id").eq("id", teamId).single();
@@ -68,6 +72,7 @@ export async function removeTeamMember(teamMemberId: string, teamId: string): Pr
   }
 
   revalidatePath(`/teams/${teamId}`);
+  revalidatePath("/teams");
   return { ok: true };
 }
 
@@ -85,9 +90,10 @@ export async function setTeamMemberRole(
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "That was not permitted." };
+    return { ok: false, error: describeActionError(error, "That was not permitted.") };
   }
 
+  // Leader/member does not appear on the list page, so only the detail page needs it.
   revalidatePath(`/teams/${teamId}`);
   return { ok: true };
 }

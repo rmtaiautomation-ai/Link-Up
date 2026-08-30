@@ -4,6 +4,13 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { addTeamMember } from "@/lib/members/team-actions";
 
+/**
+ * The parent gives this component a `key` derived from the candidate list (see
+ * app/(app)/teams/[teamId]/page.tsx), so React remounts it fresh whenever that list
+ * changes. Without that, this component's own `selected` state would keep pointing at
+ * whoever was just added after a successful add — the server re-fetches a shorter
+ * `candidates` array, but nothing here would ever notice.
+ */
 export function AddTeamMember({
   teamId,
   candidates,

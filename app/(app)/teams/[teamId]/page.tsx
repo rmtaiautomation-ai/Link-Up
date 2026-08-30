@@ -111,7 +111,13 @@ export default async function TeamDetailPage({
       {canManage && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold">Add someone to this team</h2>
-          <AddTeamMember teamId={teamId} candidates={candidates} />
+          {/* Keyed on the candidate set so the picker remounts — and its internal
+              selection resets — whenever adding someone changes who is left to add. */}
+          <AddTeamMember
+            key={candidates.map((c) => c.userId).join(",")}
+            teamId={teamId}
+            candidates={candidates}
+          />
         </section>
       )}
     </div>
