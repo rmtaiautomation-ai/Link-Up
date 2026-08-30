@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
@@ -7,9 +8,10 @@ export const metadata: Metadata = { title: "Teams" };
 /**
  * Module 2 preview — not part of Module 1. See the note in app/(app)/members/page.tsx.
  *
- * Read-only for now: creating, renaming, and archiving teams are real permissions
- * already in the catalog (teams.create/rename/archive) but this preview only proves the
- * read side — every row here is exactly what RLS returns for the viewer's organization.
+ * Creating, renaming, and archiving teams are real permissions already in the catalog
+ * (teams.create/rename/archive) but this preview only proves the read side and links
+ * into per-team management — every row here is exactly what RLS returns for the
+ * viewer's organization.
  */
 export default async function TeamsPage() {
   const access = await getAccessState();
@@ -19,10 +21,23 @@ export default async function TeamsPage() {
 
   const { data: teams, error } = await supabase
     .from("teams")
-    .select("id, name, team_members(count)")
+    .select("id, name")
     .eq("org_id", access.membership.orgId)
     .is("archived_at", null)
     .order("name");
+
+  // A PostgREST embedded count aggregates every related row regardless of removed_at,
+  // which would count people who have left. Counted here instead, from rows the same
+  // RLS policy already filtered to active memberships.
+  const { data: memberships } = await supabase
+    .from("team_members")
+    .select("team_id")
+    .is("removed_at", null);
+
+  const counts = new Map<string, number>();
+  for (const row of memberships ?? []) {
+    counts.set(row.team_id, (counts.get(row.team_id) ?? 0) + 1);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,16 +54,18 @@ export default async function TeamsPage() {
 
       <ul className="grid gap-4 sm:grid-cols-2">
         {teams?.map((team) => {
-          const count = (team.team_members as unknown as { count: number }[])[0]?.count ?? 0;
+          const count = counts.get(team.id) ?? 0;
           return (
-            <li
-              key={team.id}
-              className="rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
-            >
-              <span className="text-lg font-medium">{team.name}</span>
-              <p className="mt-1 text-base text-muted">
-                {count} {count === 1 ? "member" : "members"}
-              </p>
+            <li key={team.id}>
+              <Link
+                href={`/teams/${team.id}`}
+                className="block rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-border-strong"
+              >
+                <span className="text-lg font-medium">{team.name}</span>
+                <p className="mt-1 text-base text-muted">
+                  {count} {count === 1 ? "member" : "members"}
+                </p>
+              </Link>
             </li>
           );
         })}

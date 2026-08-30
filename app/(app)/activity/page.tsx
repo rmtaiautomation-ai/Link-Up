@@ -76,6 +76,8 @@ function describeAction(action: string): string {
     "member.suspended": "Suspended a member",
     "member.activated": "Activated a member",
     "member.removed": "Removed a member",
+    "team.member_added": "Added someone to a team",
+    "team.member_removed": "Removed someone from a team",
     "primary_admin.seeded": "Primary Admin bootstrapped from app_config",
   };
   return labels[action] ?? action;
