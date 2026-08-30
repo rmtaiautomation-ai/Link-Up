@@ -35,7 +35,8 @@
     "typecheck": "tsc --noEmit",
     "test:policy": "vitest run",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "seed:demo": "node scripts/seed-demo-users.mjs"
   },
   "private": true
 }

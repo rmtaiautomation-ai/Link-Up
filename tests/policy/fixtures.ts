@@ -40,6 +40,8 @@ export type World = {
   orgAId: string;
   orgBId: string;
   orgATeamId: string;
+  /** A second team in Org A, so a multi-team membership can be proven. */
+  orgATeamId2: string;
   primaryAdmin: TestUser;
   administrator: TestUser;
   teamLeader: TestUser;
@@ -117,12 +119,14 @@ export async function buildWorld(): Promise<World> {
   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
   const orgBId = orgs.find((o) => o.slug === `rh-test-b-${runId}`)!.id;
 
-  const { data: team, error: teamError } = await admin
+  const { data: teams, error: teamError } = await admin
     .from("teams")
-    .insert({ org_id: orgAId, name: `Test Team ${runId}`, slug: `test-team-${runId}` })
-    .select("id")
-    .single();
-  if (teamError || !team) throw new Error(`Could not create test team: ${teamError?.message}`);
+    .insert([
+      { org_id: orgAId, name: `Test Team ${runId}`, slug: `test-team-${runId}` },
+      { org_id: orgAId, name: `Test Team 2 ${runId}`, slug: `test-team-2-${runId}` },
+    ])
+    .select("id");
+  if (teamError || !teams) throw new Error(`Could not create test teams: ${teamError?.message}`);
 
   const spec = [
     ["primaryAdmin", orgAId, "primary_admin", "active"],
@@ -145,7 +149,8 @@ export async function buildWorld(): Promise<World> {
     runId,
     orgAId,
     orgBId,
-    orgATeamId: team.id,
+    orgATeamId: teams[0]!.id,
+    orgATeamId2: teams[1]!.id,
     primaryAdmin: users.primaryAdmin!,
     administrator: users.administrator!,
     teamLeader: users.teamLeader!,

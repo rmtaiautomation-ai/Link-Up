@@ -360,3 +360,26 @@ describe("audit log integrity", () => {
     expect(data ?? []).toHaveLength(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Definition of Done — "A user can belong to more than one team." The schema's unique
+// constraint on team_members is (team_id, user_id), not user_id alone, so nothing stops
+// a second membership. Proven directly here rather than assumed from the schema shape.
+describe("multi-team membership", () => {
+  test("a member can hold two team memberships in the same organization", async () => {
+    const { error: e1 } = await admin
+      .from("team_members")
+      .insert({ team_id: world.orgATeamId, user_id: world.teamMember.userId });
+    const { error: e2 } = await admin
+      .from("team_members")
+      .insert({ team_id: world.orgATeamId2, user_id: world.teamMember.userId });
+    expect(e1).toBeNull();
+    expect(e2).toBeNull();
+
+    const { data } = await admin
+      .from("team_members")
+      .select("team_id")
+      .eq("user_id", world.teamMember.userId);
+    expect(data).toHaveLength(2);
+  });
+});

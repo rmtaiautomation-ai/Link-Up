@@ -20,7 +20,7 @@
 | 4 | Auth wiring | PARTIAL — email/password PASS, Google BLOCKED | 2026-08-25 | Cookie sessions via `@supabase/ssr`, proxy session refresh, gated shell, sign-out, all five error states. 11 auth tests pass (44 total). Every account state verified end-to-end against a running server. **Google sign-in is built but cannot be tested** — no Google Cloud OAuth client (§1.3) |
 | 5 | Interface | PASS | 2026-08-26 | The five screens from plan §5 and nothing more. Every state reached and verified in the running app. Shared component set, one icon set, three-state theme control, skip link, bound labels, 48px touch targets |
 | 6 | Responsive & theme | PASS | 2026-08-26 | 38 contrast measurements and 15 browser tests, all passing. One real WCAG failure found and fixed. 12 screenshots captured at 375/768/1440 x light/dark |
-| 7 | Full checklist run | | | |
+| 7 | Full checklist run | FAIL — 1 of 38 items blocked | 2026-08-26 | All 38 Definition-of-Done items checked against the live system. 17/18 PASS on Horace's own report template (§20); Google Sign-In FAILs — blocked on §1.3, not a code defect. Two untested Definition-of-Done items found and closed: multi-team membership, sign-out revocation. 99 automated tests total, all passing. See docs/MODULE-1-COMPLETION-REPORT.md for the submittable report |
 | 8 | Fix → retest | | | |
 
 ### 1a. Phase 1 evidence — environment validation
@@ -332,6 +332,67 @@ argument for capturing them at all.
 **3. Evidence pollution.** Next's dev-mode route indicator floats over the page and
 appeared in the first screenshot run, covering the "Role" label. `devIndicators: false`
 is now set in `next.config.ts`; compile and runtime errors are still surfaced.
+
+### 1n. Phase 7 evidence — the full checklist run
+
+Every item in the spec's own Definition of Done (§19) was checked against the live
+system, not against what the code is believed to do. The submittable report, in
+Horace's own template from §20, is [MODULE-1-COMPLETION-REPORT.md](MODULE-1-COMPLETION-REPORT.md).
+The full 38-item breakdown behind that 18-row summary:
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Sign in with Google | **BLOCKED** | No Google Cloud OAuth client — §1.3 unanswered. Code path complete and untestable until then |
+| 2 | Sign in with email/password | PASS | 11 auth tests; live-verified for every account state |
+| 3 | Identity creates/reuses correctly | **PARTIAL** | Password-only dedup proven (`the same email cannot produce a second auth user`). The Google+password same-identity case is blocked with item 1 |
+| 4 | Unauthenticated cannot access protected pages | PASS | Route-gating verified by request; anon reads zero rows on every table |
+| 5 | Sign out works correctly | PASS | New: `tests/e2e/auth-flow.spec.ts` |
+| 6 | Signed-out user cannot continue accessing data | PASS | New: same test proves the session is revoked server-side (`session_not_found`), not just forgotten by the browser |
+| 7 | Robots Helper exists as the organization | PASS | Seeded, confirmed live |
+| 8 | Users can be associated with Robots Helper | PASS | `org_members`; Mike's live bootstrap; demo accounts |
+| 9 | Database supports multiple teams | PASS | 5 teams seeded and verified |
+| 10 | A user can belong to more than one team | PASS | **New test** — see §1o, this was previously unproven |
+| 11 | Organization data is isolated | PASS | 4-test cross-org isolation suite |
+| 12–15 | All four roles exist | PASS | Enum + seeded defaults + live Primary Admin row |
+| 16 | Roles stored securely in the backend | PASS | `org_role` enum; no client path to self-escalate |
+| 17 | Role-based access enforced server-side | PASS | Role separation suite: Team Member blocked from inviting/reassigning/creating teams; Team Leader holds zero defaults |
+| 18 | Horace (Mike) recognized as Primary Admin | PASS | Live: bootstrap trigger fired on real sign-in, `role=primary_admin status=active` |
+| 19–21 | Administrator cannot remove/demote/disable Primary Admin | PASS | 7 automated attacks with an Administrator's own token; re-verified live against the real account — refused |
+| 22 | Primary Admin protections enforced server-side | PASS | Trigger-based; proven by direct API attack, not UI absence |
+| 23 | Active users can sign in | PASS | |
+| 24 | Disabled users cannot sign in | PASS | By design (see plan §1.7): authentication ≠ membership. A suspended account authenticates but reads zero rows and cannot act — proven, not assumed |
+| 25 | Records remain available after disablement | PASS | Suspended member's row and profile both confirmed present and unchanged |
+| 26 | System can represent pending/invited users | PASS | `invited` status; own test; live Pending screen |
+| 27–29 | Responsive at desktop/tablet/phone | PASS | Playwright, both themes, screenshotted |
+| 30 | Layout does not break at smaller sizes | PASS | Zero horizontal overflow asserted at all 3 sizes × 2 themes |
+| 31–32 | Light and dark mode work | PASS | |
+| 33 | Text remains readable in both modes | PASS | 38 measured WCAG AA contrast checks |
+| 34 | Buttons/controls remain easy to identify | PASS | Border contrast defect found and fixed (§1m) |
+| 35 | Protected routes require authentication | PASS | |
+| 36 | Backend rejects unauthorized role actions | PASS | Role separation + Primary Admin protection suites |
+| 37 | Users cannot access another org's records | PASS | Cross-org isolation suite |
+| 38 | Primary Admin protections work from the backend | PASS | Same evidence as 22 |
+
+**Result: 36 PASS, 1 PARTIAL, 1 BLOCKED — both the partial and the blocked item trace to the same open decision (§1.3).**
+
+### 1o. Two Definition-of-Done items with no prior test, found and closed in this phase
+
+Phase 7's job is to check the list, not to assume prior phases covered it. Two items had
+never actually been exercised:
+
+**"A user can belong to more than one team."** The schema was built to allow it — the
+unique constraint on `team_members` is `(team_id, user_id)`, not `user_id` alone — but
+nothing had ever inserted a second membership and checked it stuck. Added to
+`tests/policy/security.test.ts`: a member is given two team memberships in the same
+organization and both are confirmed present together.
+
+**"Sign Out works correctly" / "a signed-out user cannot continue accessing data."**
+Clearing a cookie is not the same claim as ending a session. `tests/e2e/auth-flow.spec.ts`
+captures the live access token before sign-out, confirms the browser's auth cookie is
+gone afterward, confirms a direct request to a protected page bounces to login, and then
+**replays the captured token straight against Supabase**, bypassing the browser entirely.
+It is rejected with `session_not_found` — proof the session itself was revoked
+server-side, not merely that the browser forgot about it.
 
 ## 2. Definition of Done
 
