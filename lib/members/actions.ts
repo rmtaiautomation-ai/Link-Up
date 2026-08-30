@@ -13,6 +13,12 @@ import type { OrgRole } from "@/lib/auth/access";
  * either says no, the update simply matches zero rows or the insert is refused — this
  * layer adds no authorization logic of its own, on purpose. A button being visible is
  * not a permission grant; the database is still the only thing that decides.
+ *
+ * Each successful action also calls log_audit() — the same SECURITY DEFINER function
+ * Phase 3 already proved cannot be forged by an outsider or pointed at another
+ * organization. Without this, every privileged action Module 2 performs would be
+ * invisible to the audit log the permission catalog already promises
+ * (org.view_audit_log exists, but nothing was writing to it from the app itself).
  */
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -23,13 +29,22 @@ export async function changeMemberRole(memberId: string, role: OrgRole): Promise
     .from("org_members")
     .update({ role })
     .eq("id", memberId)
-    .select("id");
+    .select("id, org_id")
+    .single();
 
-  if (error) return { ok: false, error: error.message };
-  // RLS/the trigger can refuse silently (zero rows affected) rather than raising.
-  if (!data || data.length === 0) {
-    return { ok: false, error: "That role change was not permitted." };
+  // RLS/the trigger can refuse silently (zero rows affected, PGRST116 from .single())
+  // rather than raising — either way, nothing changed and nothing is logged.
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "That role change was not permitted." };
   }
+
+  await supabase.rpc("log_audit", {
+    p_org_id: data.org_id,
+    p_action: "member.role_changed",
+    p_target_type: "org_member",
+    p_target_id: memberId,
+    p_metadata: { role },
+  });
 
   revalidatePath("/members");
   return { ok: true };
@@ -44,12 +59,19 @@ export async function setMemberStatus(
     .from("org_members")
     .update({ status })
     .eq("id", memberId)
-    .select("id");
+    .select("id, org_id")
+    .single();
 
-  if (error) return { ok: false, error: error.message };
-  if (!data || data.length === 0) {
-    return { ok: false, error: "That status change was not permitted." };
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "That status change was not permitted." };
   }
+
+  await supabase.rpc("log_audit", {
+    p_org_id: data.org_id,
+    p_action: status === "suspended" ? "member.suspended" : "member.activated",
+    p_target_type: "org_member",
+    p_target_id: memberId,
+  });
 
   revalidatePath("/members");
   return { ok: true };
@@ -63,12 +85,19 @@ export async function removeMember(memberId: string): Promise<ActionResult> {
     .from("org_members")
     .update({ removed_at: new Date().toISOString() })
     .eq("id", memberId)
-    .select("id");
+    .select("id, org_id")
+    .single();
 
-  if (error) return { ok: false, error: error.message };
-  if (!data || data.length === 0) {
-    return { ok: false, error: "That removal was not permitted." };
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "That removal was not permitted." };
   }
+
+  await supabase.rpc("log_audit", {
+    p_org_id: data.org_id,
+    p_action: "member.removed",
+    p_target_type: "org_member",
+    p_target_id: memberId,
+  });
 
   revalidatePath("/members");
   return { ok: true };

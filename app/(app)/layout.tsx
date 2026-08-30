@@ -75,8 +75,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NavLink href="/">Home</NavLink>
           <NavLink href="/members">Members</NavLink>
           <NavLink href="/teams">Teams</NavLink>
+          <NavLink href="/activity">Activity</NavLink>
           <span className="ml-2 rounded-full border border-border-strong px-2.5 py-0.5 text-base text-muted">
-            Members &amp; Teams are a Module 2 preview
+            Module 2 preview
           </span>
         </nav>
       </header>
