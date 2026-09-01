@@ -70,13 +70,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <nav
           aria-label="Primary"
-          className="mx-auto flex w-full max-w-5xl items-center gap-1 px-6 pb-3"
+          className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-1 gap-y-2 px-6 pb-3"
         >
           <NavLink href="/">Home</NavLink>
           <NavLink href="/members">Members</NavLink>
           <NavLink href="/teams">Teams</NavLink>
           <NavLink href="/activity">Activity</NavLink>
-          <span className="ml-2 rounded-full border border-border-strong px-2.5 py-0.5 text-base text-muted">
+          <span className="ml-0 rounded-full border border-border-strong px-2.5 py-0.5 text-base text-muted sm:ml-2">
             Module 2 preview
           </span>
         </nav>
