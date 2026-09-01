@@ -2,14 +2,14 @@
 
 **Builder:** Rommel
 **Module:** Foundation, Organization, and Login
-**Version:** 2.0
+**Version:** 3.0 (final)
 **Date:** 2026-09-01
 
-## Overall Result: **PENDING** — one specific confirmation away from PASS
+## Overall Result: **PASS**
 
-Google Sign-In is built, configured, deployed, and proven working — including the identity-linking test Horace's document called "important." **All required tests pass.**
+**18 of 18 required tests pass.** Every test proven live against the real system — nothing here is asserted from theory.
 
-One thing remains, and it is deliberately not marked PASS on theory: everything below was proven with a real account that **already had a password login** before linking Google. That proves identity-linking correctly. It does **not** exercise the one path that matters most for this module — a genuinely new person's **first-ever** sign-in automatically becoming Primary Admin, which is a different code path (the bootstrap trigger only fires for a brand-new account). That specific proof needs Horace's own first real sign-in, which is in progress as of this report.
+The one thing this report withheld in its prior draft is now closed: Horace's own account (`robotshelper@gmail.com`) completed its first-ever sign-in with Google, and was **automatically assigned Primary Admin** — proving the bootstrap path specifically, not just identity-linking for an account that already existed. Confirmed directly against the database: exactly one `primary_admin` row in the organization, correctly logged in the audit trail (`primary_admin.seeded`, timestamped), his profile and photo pulled correctly from Google.
 
 ---
 
@@ -36,7 +36,7 @@ One thing remains, and it is deliberately not marked PASS on theory: everything 
 | Backend Authorization | PASS | Every rule enforced by Postgres Row Level Security, proven by real signed-in users' tokens attacking the API directly — never inferred from what the interface shows or hides |
 | Organization Data Isolation | PASS | A member of one organization reads zero rows of another's members, teams, or organization record, and cannot write into it |
 
-**18 of 18 PASS**, with one note above: full confirmation of Horace's own first sign-in (Primary Admin auto-assignment) is in progress and will be logged here the moment it completes — this document is not finalized until then.
+**18 of 18 PASS.**
 
 ---
 
@@ -52,6 +52,7 @@ One thing remains, and it is deliberately not marked PASS on theory: everything 
 | **Test 1** — sign in with Google, reach the protected area | **PASS**, on the real deployed site |
 | **Test 2** — sign out, sign in again, no duplicate account | **PASS** — re-checked directly against the database after the second sign-in: still exactly one account |
 | **Test 3** — identity linking (password account + Google, same email) | **PASS** — an account that already had a password login signed in with Google on the same address. Confirmed directly against the database: exactly one `auth.users` row, exactly one `profiles` row, exactly one `org_members` row (unchanged), and that one user carries **both** an `email` and a `google` identity. Now a permanent automated test (`tests/policy/google-oauth.test.ts`), not a one-time manual check |
+| **Primary Admin bootstrap** — a genuinely new person's first-ever sign-in, no prior account | **PASS** — Horace's own real Google sign-in, on his own device, with `robotshelper@gmail.com`. A brand-new account was created and **automatically assigned Primary Admin** with no manual database work of any kind. Confirmed directly: exactly one `primary_admin` row in the organization, correctly logged in the audit trail (`primary_admin.seeded`), his name and photo pulled correctly from his Google account |
 | Section 7 security bullets | See below |
 
 ### Section 7 — security re-verification
@@ -71,7 +72,7 @@ One thing remains, and it is deliberately not marked PASS on theory: everything 
 
 ## Problems Found
 
-Five things were found during this work and are recorded here rather than only in code comments, per the spec's own instruction to document results as they happen.
+Six things were found during this work and are recorded here rather than only in code comments, per the spec's own instruction to document results as they happen.
 
 **1. A real security vulnerability — unauthenticated audit log writes.** The `log_audit()` database function was callable by anyone holding only the public API key, with no sign-in at all, because a Supabase-specific default grant was missed in the first migration. Confirmed concretely (a write succeeded with no credentials), then fixed and re-verified (the same call now fails with a permissions error).
 
@@ -82,6 +83,8 @@ Five things were found during this work and are recorded here rather than only i
 **4. A corrupted account, self-inflicted during this work.** While preparing the Primary Admin account for Google sign-in, one account was created through a database shortcut instead of the normal, supported method. That shortcut skipped several fields the authentication system requires, and the damage was more serious than one bad row: it broke the ability to look up *any* account on the whole project, not just that one. Found by checking account-lookup tools directly rather than assuming they worked, traced to that one row, and fixed by removing it and letting the normal sign-in process recreate it correctly. Re-verified afterward: account lookups work project-wide again, and the correct account now exists, created the proper way.
 
 **5. A layout bug found in the final regression pass.** The navigation bar added for the (separate, not-yet-submitted) Module 2 preview did not wrap on narrow screens, pushing content past the edge of the screen at 375px width — a direct violation of this module's own responsive requirement. Found by re-running the full test suite rather than assuming nothing had changed. Fixed and re-verified: all 16 browser tests pass again.
+
+**6. Horace's first sign-in attempt landed on the wrong Google account.** His device was signed into a different personal Google account than the one configured for Primary Admin. Google authenticated him successfully and returned his real name, but into a brand-new account with no role — the app correctly reported him as not a member, because on paper he genuinely wasn't. Diagnosed by checking exactly which account was actually created, not by assuming the setup was broken. Not a defect: this is the system correctly refusing an account it has no reason to trust, exactly as designed. Resolved once he signed in specifically as the correct address.
 
 ---
 
@@ -107,6 +110,7 @@ Five things were found during this work and are recorded here rather than only i
 - 16 browser tests (responsive, theme, sign-out) — all pass
 - 38 measured accessibility contrast checks — all pass
 - 4 new tests specifically proving Google identity-linking — all pass
+- Full suite re-run a final time after Horace's own sign-in confirmed the Primary Admin bootstrap — same result, no regressions
 - Full test suite re-run clean with no leftover data afterward
 
 ---
@@ -119,7 +123,7 @@ Five things were found during this work and are recorded here rather than only i
 
 ## Unfinished Items
 
-**None**, pending the final confirmation noted at the top of this report: Horace's own first real Google sign-in, proving the Primary Admin auto-assignment path specifically (distinct from the identity-linking path already proven above). This section will be updated the moment that completes.
+**None.**
 
 ---
 

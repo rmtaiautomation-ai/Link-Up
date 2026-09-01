@@ -2,7 +2,7 @@
 
 **Builder:** Rommel · **Approver:** Horace
 **Module:** 1 — Foundation, Organization, and Login
-**Status:** IN PROGRESS — results are recorded here as they happen, not reconstructed at the end.
+**Status:** COMPLETE — Module 1 is 18 of 18 PASS, submittable, pending Horace's review and sign-off. Results were recorded here as they happened, not reconstructed at the end.
 
 > Every row is filled in with the real observed result. A row that fails stays FAIL until it is
 > fixed and retested, and the fix is noted. Nothing is marked passed on theory.
@@ -459,15 +459,27 @@ Fixed and re-verified the same way.
 - Section 7's eight security bullets — re-verified; all were already provider-agnostic by
   construction, since nothing in `lib/auth/access.ts` branches on how someone signed in
 
-**One thing this phase did NOT prove**, stated plainly rather than glossed over: every
-test above ran against an account that **already held a password login** before Google
-was linked. That proves identity-linking correctly, but it does not exercise the
-Primary Admin **bootstrap** path specifically — a genuinely new person's first-ever
-sign-in, with no prior account, automatically becoming Primary Admin. That is a
-different code path (the bootstrap trigger only fires for a brand-new account), and it
-is the one that matters most for this module. Horace's own first real sign-in, in
-progress as of this writing, is what proves it. This report will be updated the moment
-it completes — deliberately not before.
+**One thing this phase initially did NOT prove**, stated plainly rather than glossed
+over: every test above ran against an account that **already held a password login**
+before Google was linked. That proves identity-linking correctly, but it does not
+exercise the Primary Admin **bootstrap** path specifically — a genuinely new person's
+first-ever sign-in, with no prior account, automatically becoming Primary Admin. That is
+a different code path (the bootstrap trigger only fires for a brand-new account), and it
+is the one that matters most for this module.
+
+**Now closed.** Horace's own first real Google sign-in completed. A brand-new account
+was created and automatically assigned Primary Admin, with no manual database work of
+any kind — confirmed directly: exactly one `primary_admin` row, correctly logged in the
+audit trail (`primary_admin.seeded`), his name and photo pulled correctly from Google.
+
+One finding on the way there, not a defect: his first attempt authenticated
+successfully but under a *different* personal Google account than the one configured —
+his device was signed into `genialconsultingfl@gmail.com` rather than
+`robotshelper@gmail.com`. Google returned his real name ("Horace White") on that
+account, confirming it genuinely was him, just the wrong identity. The app correctly
+reported him as not a member, because on paper he was not — this is the access-control
+system working exactly as designed, refusing an account it has no reason to trust,
+not a bug to fix. Resolved once he signed in specifically as the configured address.
 
 **Deployment**, which this work also needed: local testing could not reach Horace, who
 is not on the same network. Rather than commit to a permanent hosting decision mid-fix,
