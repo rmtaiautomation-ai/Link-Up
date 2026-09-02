@@ -21,6 +21,58 @@ with checks as (
   from pg_type where typname in ('org_role','member_status','team_role')
 
   union all
+  select 'Module 2 Dashboard tables created (8 expected)',
+         count(*)::text || ' found',
+         count(*) = 8
+  from pg_tables
+  where schemaname = 'public'
+    and tablename in ('meetings','meeting_participants','client_bookings','conversations',
+                      'conversation_participants','messages','client_follow_ups','notifications')
+
+  union all
+  select 'Module 2 enums created (2 expected)',
+         count(*)::text || ' found',
+         count(*) = 2
+  from pg_type where typname in ('notification_kind','presence_status')
+
+  union all
+  select 'presence_for() is SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'presence_for'
+
+  union all
+  select 'is_conversation_participant() is SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'is_conversation_participant'
+
+  union all
+  select 'Module 2 tables reject writes (INSERT/UPDATE/DELETE all revoked)',
+         count(*)::text || ' privilege(s) still granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public'
+    and table_name in ('meetings','meeting_participants','client_bookings','conversations',
+                       'conversation_participants','messages','client_follow_ups','notifications')
+    and privilege_type in ('INSERT','UPDATE','DELETE')
+    and grantee in ('authenticated','anon')
+
+  union all
+  select 'Module 2 tables unreadable by anon',
+         count(*)::text || ' privilege(s) still granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public'
+    and table_name in ('meetings','meeting_participants','client_bookings','conversations',
+                       'conversation_participants','messages','client_follow_ups','notifications')
+    and grantee = 'anon'
+
+  union all
   select 'RLS enabled on every table',
          count(*) filter (where not c.relrowsecurity)::text || ' table(s) without RLS',
          count(*) filter (where not c.relrowsecurity) = 0
@@ -60,6 +112,14 @@ with checks as (
          count(*) = 1
   from pg_trigger
   where tgname = 'org_members_enforce_column_permissions' and not tgisinternal
+
+  union all
+  select 'can_manage_member() exists (widened profile visibility)',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'can_manage_member'
 
   union all
   select 'auth.users triggers exist (2 expected)',

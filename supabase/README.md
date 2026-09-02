@@ -20,6 +20,8 @@ That's it. Steps 1–3 take about a minute.
 | `verify.sql` | Checks the schema landed correctly. Run after the schema. Every row must be `PASS`. |
 | `migrations/` | The real source of truth — six numbered files, applied in filename order. |
 | `seed/dev_isolation_org.sql` | Dev fixture only. A second throwaway org used to prove cross-org isolation. **Never run against production.** |
+| `seed/dev_teardown_helper.sql` | Dev fixture only. Lets policy tests clean up their own throwaway orgs, including Module 2 rows. **Never run against production.** |
+| `seed/module2_sample.sql` | Dev fixture only. Sample meetings/bookings/chats/follow-ups/notifications for the demo accounts, so the Dashboard has something to show. **Never run against production.** |
 
 `RUN-IN-SQL-EDITOR.sql` is generated from `migrations/`. Edit the migrations, then
 regenerate — never edit the combined file directly, or the two copies drift apart.
@@ -34,6 +36,13 @@ regenerate — never edit the combined file directly, or the two copies drift ap
 | 04 | `rls_and_grants.sql` | RLS on every table, all policies, `REVOKE DELETE` |
 | 05 | `auth_user_trigger.sql` | One profile per auth user; Primary Admin bootstrap on verified email |
 | 06 | `seed_catalog_and_org.sql` | Permission catalog, role defaults, the org, the 5 teams, the bootstrap address |
+| 07 | `revoke_anon_execute.sql` | Closes an anon-execute hole on `SECURITY DEFINER` functions |
+| 08 | `my_membership_status.sql` | Lets a caller distinguish "not a member" from "invited" from "suspended" |
+| 09 | `member_column_permissions.sql` | Column-level write grants on `org_members` |
+| 10 | `manage_member_visibility.sql` | Widens profile visibility for an administrator managing a member |
+| 11 | `dashboard_tables.sql` | **Module 2.** 2 enums, 8 read-only Dashboard tables, `presence_for()` |
+| 12 | `dashboard_rls.sql` | **Module 2.** RLS + grants for the Dashboard tables — no write policy on any of them |
+| 13 | `conversation_participant_recursion_fix.sql` | **Module 2 fix.** Breaks an RLS self-reference on `conversation_participants` found by the policy tests |
 
 ## Setting the Primary Admin email
 

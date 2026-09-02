@@ -46,6 +46,24 @@ begin
   where team_id in (select id from public.teams where org_id = any(v_org_ids));
 
   delete from public.teams where org_id = any(v_org_ids);
+
+  -- Module 2 Dashboard fixtures. Child rows (participants, messages) go first, then
+  -- the tables org_members/organizations are actually referenced by, so the deletes
+  -- below don't hit a foreign-key violation on the way out.
+  delete from public.messages
+  where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
+  delete from public.conversation_participants
+  where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
+  delete from public.conversations where org_id = any(v_org_ids);
+
+  delete from public.meeting_participants
+  where meeting_id in (select id from public.meetings where org_id = any(v_org_ids));
+  delete from public.meetings where org_id = any(v_org_ids);
+
+  delete from public.client_bookings where org_id = any(v_org_ids);
+  delete from public.client_follow_ups where org_id = any(v_org_ids);
+  delete from public.notifications where org_id = any(v_org_ids);
+
   delete from public.org_members where org_id = any(v_org_ids);
 
   delete from public.organizations where id = any(v_org_ids);

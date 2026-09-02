@@ -119,6 +119,29 @@ const PAIRS: { fg: string; bg: string; label: string; min: number }[] = [
   },
   { fg: "--color-focus", bg: "--color-bg", label: "focus ring on page", min: AA_LARGE },
   { fg: "--color-focus", bg: "--color-surface", label: "focus ring on surface", min: AA_LARGE },
+
+  // Module 2 — Dashboard.
+  // "You're all caught up" (Needs Attention band) sits directly on the raised
+  // surface, not on success-bg's tint — a different pairing from the Alert component.
+  {
+    fg: "--color-success",
+    bg: "--color-surface-raised",
+    label: "'all caught up' text on raised surface",
+    min: AA_TEXT,
+  },
+
+  // Team presence dots are decorative (aria-hidden, paired with a text label per spec
+  // §16), so they are not a WCAG 1.4.1 information-via-colour violation. They are still
+  // held to the 3:1 non-text graphical-object threshold so a real person can actually
+  // see them against the card.
+  { fg: "--color-success", bg: "--color-surface", label: "'available' dot on card", min: AA_LARGE },
+  {
+    fg: "--color-warning",
+    bg: "--color-surface",
+    label: "'in a meeting' dot on card",
+    min: AA_LARGE,
+  },
+  { fg: "--color-danger", bg: "--color-surface", label: "'offline' dot on card", min: AA_LARGE },
 ];
 
 describe.each([
