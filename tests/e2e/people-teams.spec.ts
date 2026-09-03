@@ -72,10 +72,12 @@ async function assertTypeFloor(page: Page) {
 }
 
 test.afterAll(async () => {
-  const { data: teams } = await admin.from("teams").select("id").ilike("name", `${TEAM_PREFIX}%`);
+  // Every "E2E TEST …" team, from this run or a previous one that failed before cleanup.
+  const { data: teams } = await admin.from("teams").select("id, name").ilike("name", "E2E TEST%");
   for (const t of teams ?? []) {
     await admin.from("team_members").delete().eq("team_id", t.id);
-    await admin.from("teams").delete().eq("id", t.id);
+    const { error } = await admin.from("teams").delete().eq("id", t.id);
+    if (error) console.warn(`could not delete test team ${t.name}: ${error.message}`);
   }
 });
 
@@ -234,9 +236,47 @@ test.describe("responsive — People & Teams at 375 / 768 / 1440, both themes", 
           await page.goto("/teams");
           await page.screenshot({ path: `screenshots/teams-${theme}.png`, fullPage: true });
         }
+        if (vp.name === "phone" && theme === "light") {
+          await page.goto("/people");
+          await page.screenshot({ path: "screenshots/people-phone.png", fullPage: true });
+          await page.goto("/teams");
+          await page.screenshot({ path: "screenshots/teams-phone.png", fullPage: true });
+        }
+        if (vp.name === "tablet" && theme === "light") {
+          await page.goto("/people");
+          await page.screenshot({ path: "screenshots/people-tablet.png", fullPage: true });
+        }
       });
     }
   }
+});
+
+// ===========================================================================
+test("evidence — team detail with a leader, and the archived section", async ({ page }) => {
+  await signIn(page, "demo.admin@example.com");
+  await page.goto("/teams");
+
+  const teamName = `${TEAM_PREFIX} evidence`;
+  await page.getByLabel("Team name").fill(teamName);
+  await page.getByRole("button", { name: "Create team" }).click();
+  await page.getByRole("link", { name: new RegExp(teamName) }).click();
+  await page.waitForURL(/\/teams\/[0-9a-f-]+$/);
+
+  // Add a member and make them the leader, so the detail screenshot shows both.
+  await page.getByLabel("Person to add to this team").selectOption({ label: "Alan Turing" });
+  await page.getByRole("button", { name: "Add to team" }).click();
+  const alanRow = page.locator("main ul > li", { hasText: "Alan Turing" });
+  await alanRow.getByRole("button", { name: "Make leader" }).click();
+  await expect(alanRow.getByRole("button", { name: "Make member" })).toBeVisible();
+  await page.screenshot({ path: "screenshots/team-detail.png", fullPage: true });
+
+  // Archive it, then screenshot the teams list with the archived section open.
+  await page.getByRole("button", { name: "Archive team" }).click();
+  await expect(page.getByRole("button", { name: "Restore team" })).toBeVisible();
+  await page.goto("/teams");
+  await page.getByRole("button", { name: /Show archived teams/ }).click();
+  await expect(page.getByText(teamName)).toBeVisible();
+  await page.screenshot({ path: "screenshots/teams-archived.png", fullPage: true });
 });
 
 // ===========================================================================
