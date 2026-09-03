@@ -1,51 +1,91 @@
-import Link from "next/link";
 import { getAccessState } from "@/lib/auth/access";
-import { getNotifications, getRecentChats, getUpcomingMeetings } from "@/lib/dashboard/queries";
-import { touchLastSeen } from "@/lib/dashboard/presence";
-import { formatMeetingTime, formatRelativeTime } from "@/lib/dashboard/format";
-import { DashboardCard, EmptyState } from "@/components/dashboard/DashboardCard";
+import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
   AnnouncementIcon,
   BellIcon,
   ChatIcon,
-  MeetingIcon,
-  PhoneIcon,
   QuoteIcon,
   SettingsIcon,
   UsersIcon,
 } from "@/components/icons";
 
 /**
- * The Robots Helper home — a plain grid of cards, nothing more.
+ * The Robots Helper home — a grid of six equal cards.
  *
- * Every card is the SAME shape (`DashboardCard`): a title, an icon, and either a short
- * preview of the signed-in user's own data or an honest "Coming soon." Cards with a real
- * page behind them link to it; the rest do not pretend to.
+ * TEMPORARY DATA: Chats / Announcements / Quotes / Notification below are hand-written
+ * sample rows, not live data. They exist so the card sizing and layout can be reviewed
+ * with every card full and identical. Each SAMPLE_* array gets swapped for a real query
+ * when that section is actually built.
  *
- * The four "Teams" sub-items and the Announcements / Quotes cards are named-but-not-built
- * on purpose — the home screen shows the whole shape of the app, and says plainly which
- * parts are not ready.
+ * Every card renders the same shape — a four-item list of `primary` + `secondary` — and
+ * DashboardCard pins the box to a fixed height (`sm:h-80`), so the six cards are exactly
+ * one size on desktop and tablet.
  */
+
+const SAMPLE_CHATS: { primary: string; secondary: string }[] = [
+  { primary: "Alan Turing", secondary: "“The staging build is green — ready for review.”" },
+  { primary: "Grace Hopper", secondary: "“Pushed the intake-form automation, take a look.”" },
+  { primary: "Ada Lovelace", secondary: "“Can we move the 3 PM sync to tomorrow?”" },
+  { primary: "Katherine Johnson", secondary: "“Client approved the revised estimate.”" },
+];
+
+const SAMPLE_ANNOUNCEMENTS: { primary: string; secondary: string }[] = [
+  { primary: "Office closed Friday for the long weekend", secondary: "Posted 2d ago" },
+  { primary: "New expense policy takes effect Oct 1", secondary: "Posted 4d ago" },
+  { primary: "Q3 all-hands recording is now available", secondary: "Posted 1w ago" },
+  { primary: "Welcome to the team, Priya Nair", secondary: "Posted 1w ago" },
+];
+
+const SAMPLE_QUOTES: { primary: string; secondary: string }[] = [
+  { primary: "Sunrise Solar — $12,400", secondary: "Sent · awaiting approval" },
+  { primary: "ABC Construction — $8,900", secondary: "Draft" },
+  { primary: "Reyes Roofing — $21,750", secondary: "Approved" },
+  { primary: "Webb Contracting — $5,200", secondary: "Sent" },
+];
+
+const SAMPLE_NOTIFICATIONS: { primary: string; secondary: string }[] = [
+  { primary: "New client booking — Marcus Webb", secondary: "5m ago" },
+  { primary: "Alan mentioned you in Chats", secondary: "1h ago" },
+  { primary: "Quote approved — Reyes Roofing", secondary: "3h ago" },
+  { primary: "Follow-up due today — XYZ Roofing", secondary: "1d ago" },
+];
+
+const TEAM_SECTIONS: { primary: string; secondary: string }[] = [
+  { primary: "RH Teams", secondary: "Coming soon" },
+  { primary: "Support", secondary: "Coming soon" },
+  { primary: "Build Match", secondary: "Coming soon" },
+  { primary: "Video Editor", secondary: "Coming soon" },
+];
+
+const SETTINGS_ROWS: { primary: string; secondary: string }[] = [
+  { primary: "Account", secondary: "Name, email, and role" },
+  { primary: "Appearance", secondary: "Light, dark, or follow device" },
+  { primary: "Organization", secondary: "Coming soon" },
+  { primary: "Session", secondary: "Sign out" },
+];
+
+/** One row shape for every card, so all six fill to the same height. */
+function CardList({ rows }: { rows: { primary: string; secondary: string }[] }) {
+  return (
+    <ul className="flex min-w-0 flex-col gap-3">
+      {rows.map((row) => (
+        <li
+          key={row.primary}
+          className="flex min-w-0 flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
+        >
+          <span className="truncate text-base font-medium">{row.primary}</span>
+          <span className="truncate text-base text-muted">{row.secondary}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function HomePage() {
   const access = await getAccessState();
   if (access.kind !== "allowed") return null; // The layout has already redirected.
 
-  const { viewer, membership } = access;
-
-  // Presence (spec §10) is derived from this timestamp, never set by hand. Kept even
-  // though the Teams card does not show presence yet: it is cheap, and it means the
-  // Team feature has fresh data the day it is built.
-  await touchLastSeen(viewer.userId);
-
-  // Capped to what fits one fixed-height card. The full list lives behind each card's
-  // "View all" link.
-  const [chats, notifications, meetings] = await Promise.all([
-    getRecentChats(viewer.userId, 3),
-    getNotifications(viewer.userId, 3),
-    getUpcomingMeetings(viewer.userId, 3),
-  ]);
-
-  const TEAM_SECTIONS = ["RH Teams", "Support", "Build Match", "Video Editor"];
+  const { membership } = access;
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,44 +95,17 @@ export default async function HomePage() {
         <p className="text-lg text-muted">{membership.orgName}</p>
       </header>
 
-      {/*
-        Every card is the same fixed size (see DashboardCard's `sm:h-64` box) so the grid
-        reads as one tidy set. Content past that height is clipped — the full list is
-        always one click away on the card's own page.
-      */}
-      <div className="grid gap-6 sm:grid-cols-2">
-        <DashboardCard
-          title="Chats"
-          icon={<ChatIcon />}
-          action={{ href: "/chats", label: "View Chats" }}
-        >
-          {chats.length === 0 ? (
-            <EmptyState>No recent conversations.</EmptyState>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {chats.map((chat) => (
-                <li
-                  key={chat.conversationId}
-                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
-                >
-                  <span className="text-base font-medium">
-                    {chat.senderName ?? chat.title ?? "Conversation"}
-                  </span>
-                  {chat.body && (
-                    <span className="truncate text-base text-muted">&ldquo;{chat.body}&rdquo;</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <DashboardCard title="Chats" icon={<ChatIcon />} action={{ href: "/chats", label: "View Chats" }}>
+          <CardList rows={SAMPLE_CHATS} />
         </DashboardCard>
 
         <DashboardCard title="Announcements" icon={<AnnouncementIcon />}>
-          <EmptyState>Coming soon.</EmptyState>
+          <CardList rows={SAMPLE_ANNOUNCEMENTS} />
         </DashboardCard>
 
         <DashboardCard title="Quotes" icon={<QuoteIcon />}>
-          <EmptyState>Coming soon.</EmptyState>
+          <CardList rows={SAMPLE_QUOTES} />
         </DashboardCard>
 
         <DashboardCard
@@ -100,89 +113,19 @@ export default async function HomePage() {
           icon={<BellIcon />}
           action={{ href: "/notifications", label: "View all" }}
         >
-          {notifications.length === 0 ? (
-            <EmptyState>No notifications.</EmptyState>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {notifications.map((notification) => (
-                <li
-                  key={notification.id}
-                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
-                >
-                  <span
-                    className={
-                      notification.readAt === null
-                        ? "text-base font-semibold"
-                        : "text-base text-muted"
-                    }
-                  >
-                    {notification.title}
-                  </span>
-                  <span className="text-base text-muted">
-                    {formatRelativeTime(notification.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <CardList rows={SAMPLE_NOTIFICATIONS} />
         </DashboardCard>
 
         <DashboardCard title="Teams" icon={<UsersIcon />}>
-          <ul className="flex flex-col gap-3">
-            {TEAM_SECTIONS.map((name) => (
-              <li
-                key={name}
-                className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-b-0 last:pb-0"
-              >
-                <span className="text-base font-medium">{name}</span>
-                <span className="text-base text-muted">Coming soon</span>
-              </li>
-            ))}
-          </ul>
-        </DashboardCard>
-
-        <DashboardCard
-          title="Meetings"
-          icon={<MeetingIcon />}
-          action={{ href: "/meetings", label: "View Meetings" }}
-        >
-          {meetings.length === 0 ? (
-            <EmptyState>No upcoming meetings.</EmptyState>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {meetings.map((meeting) => (
-                <li
-                  key={meeting.id}
-                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
-                >
-                  <span className="text-base font-medium">
-                    {meeting.clientName ?? meeting.title}
-                  </span>
-                  <span className="text-base text-muted">
-                    {[meeting.companyName, formatMeetingTime(meeting.startsAt), meeting.purpose]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link
-            href="/meetings"
-            className="inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-[var(--radius-control)] bg-accent px-5 text-base font-semibold text-accent-fg hover:bg-accent-hover"
-          >
-            <PhoneIcon />
-            Start Meeting
-          </Link>
+          <CardList rows={TEAM_SECTIONS} />
         </DashboardCard>
 
         <DashboardCard
           title="Settings"
           icon={<SettingsIcon />}
           action={{ href: "/settings", label: "Open" }}
-          className="sm:col-span-2"
         >
-          <EmptyState>Your account, appearance, and sign out.</EmptyState>
+          <CardList rows={SETTINGS_ROWS} />
         </DashboardCard>
       </div>
     </div>

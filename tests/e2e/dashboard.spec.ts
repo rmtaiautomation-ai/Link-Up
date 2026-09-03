@@ -6,14 +6,14 @@ config({ path: ".env.local", quiet: true });
 /**
  * The home page — a plain grid of cards, proven in a real browser.
  *
- * The boss's redesign: no navigation bar, no header, a title and seven cards. Cards with
- * a real page behind them (Chats, Notification, Meetings, Settings) link to it; the rest
- * (Announcements, Quotes, and the four Teams sub-items) say "Coming soon" and do not
- * pretend to navigate.
+ * The boss's redesign: no navigation bar, no header, a title and six equal cards. Chats,
+ * Notification and Settings link to a page; Announcements, Quotes and Teams do not (no
+ * page behind them yet). Every card is filled with four sample rows so all six render at
+ * the same size — the sample data is temporary placeholder content, not live data.
  *
  * Layout, theme and the 16px floor are already covered generically for "/" by
  * tests/e2e/responsive.spec.ts. What this file adds: the card set, the "no chrome" rule,
- * the coming-soon honesty, the links, the real Settings page, and target size.
+ * the equal-size rule, the links, the real Settings page, and target size.
  */
 
 const DEMO_PASSWORD = "RobotsHelper!2026";
@@ -26,22 +26,16 @@ async function signIn(page: Page, email = "demo.admin@example.com", password = D
   await page.waitForURL("/");
 }
 
-const CARDS = [
-  "Chats",
-  "Announcements",
-  "Quotes",
-  "Notification",
-  "Teams",
-  "Meetings",
-  "Settings",
-] as const;
+const CARDS = ["Chats", "Announcements", "Quotes", "Notification", "Teams", "Settings"] as const;
 
 // ---------------------------------------------------------------------------
-test("the seven home cards exist", async ({ page }) => {
+test("the six home cards exist", async ({ page }) => {
   await signIn(page);
   for (const name of CARDS) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
+  // Meetings was removed.
+  await expect(page.getByRole("heading", { name: "Meetings", exact: true })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
@@ -93,16 +87,16 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
 });
 
 // ---------------------------------------------------------------------------
-test("cards with no page behind them say 'Coming soon' and do not link anywhere", async ({
-  page,
-}) => {
+test("cards with no page behind them are filled but do not link anywhere", async ({ page }) => {
   await signIn(page);
 
   for (const name of ["Announcements", "Quotes"] as const) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
-    await expect(card.getByText("Coming soon.")).toBeVisible();
+    // Filled with sample rows so every card is the same size...
+    await expect(card.locator("li")).toHaveCount(4);
+    // ...but there is no page behind them yet, so no link out.
     await expect(card.locator("a")).toHaveCount(0);
   }
 
@@ -116,13 +110,23 @@ test("cards with no page behind them say 'Coming soon' and do not link anywhere"
 });
 
 // ---------------------------------------------------------------------------
+test("every card carries the same number of rows, so all six are one size", async ({ page }) => {
+  await signIn(page);
+  for (const name of ["Chats", "Announcements", "Quotes", "Notification", "Teams", "Settings"]) {
+    const card = page.locator("section", {
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+    await expect(card.locator("li")).toHaveCount(4);
+  }
+});
+
+// ---------------------------------------------------------------------------
 test("cards with a real section link to it", async ({ page }) => {
   await signIn(page);
 
   for (const [heading, label, path] of [
     ["Chats", "View Chats", "/chats"],
     ["Notification", "View all", "/notifications"],
-    ["Meetings", "View Meetings", "/meetings"],
     ["Settings", "Open", "/settings"],
   ] as const) {
     const card = page.locator("section", {

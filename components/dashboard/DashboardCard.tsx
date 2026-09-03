@@ -36,21 +36,24 @@ export function DashboardCard({
   const headingId = `dashboard-card-${slugify(title)}`;
 
   return (
-    <section aria-labelledby={headingId} className={`flex flex-col ${className}`}>
+    <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={headingId} className="flex flex-1 items-center gap-2.5 text-lg font-semibold text-text">
+        <h2
+          id={headingId}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold text-text"
+        >
           <span
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"
           >
             {icon}
           </span>
-          {title}
+          <span className="truncate">{title}</span>
         </h2>
         {action && (
           <Link
             href={action.href}
-            className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] text-base font-medium text-accent hover:underline"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] text-base font-medium text-accent hover:underline"
           >
             {action.label}
           </Link>
@@ -58,7 +61,7 @@ export function DashboardCard({
       </div>
 
       <div
-        className={`mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-64 ${
+        className={`mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-80 ${
           action
             ? "transition-[transform,border-color] hover:-translate-y-0.5 hover:border-border-strong"
             : ""
