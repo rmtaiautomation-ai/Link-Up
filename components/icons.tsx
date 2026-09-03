@@ -176,6 +176,28 @@ export function SearchIcon(props: IconProps) {
   );
 }
 
+/** A megaphone — org-wide announcements. */
+export function AnnouncementIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 11a2 2 0 0 1 2-2h3l8-4v14l-8-4H5a2 2 0 0 1-2-2Z" />
+      <path d="M8 9v8" />
+      <path d="M19 9a4 4 0 0 1 0 6" />
+    </Icon>
+  );
+}
+
+/** A document — client quotes and estimates. */
+export function QuoteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6M9 17h4" />
+    </Icon>
+  );
+}
+
 export function PaperclipIcon(props: IconProps) {
   return (
     <Icon {...props}>

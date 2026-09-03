@@ -128,9 +128,9 @@ for (const theme of THEMES) {
       await signIn(page);
 
       await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
-      // Scoped to the header: the role also appears in the account table below, and an
-      // unscoped match would be ambiguous rather than wrong.
-      await expect(page.getByRole("banner").getByText("Administrator")).toBeVisible();
+      // The home page is a plain card grid now — no header, no navigation bar.
+      await expect(page.getByRole("navigation")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
 
       await assertNoHorizontalOverflow(page, vp.width);
       await assertTypeFloor(page);

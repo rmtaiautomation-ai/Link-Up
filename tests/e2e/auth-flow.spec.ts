@@ -62,6 +62,8 @@ test("sign out clears the session and blocks further access — including the ol
   const capturedToken = extractAccessToken(authCookie!.value);
   expect(capturedToken, "could not parse an access token out of the auth cookie").toBeTruthy();
 
+  // Sign out moved to the Settings page when the shell header was removed.
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("/login");
 

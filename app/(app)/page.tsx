@@ -1,88 +1,180 @@
+import Link from "next/link";
 import { getAccessState } from "@/lib/auth/access";
-import { getNeedsAttention } from "@/lib/dashboard/overview";
-import {
-  getClientBookings,
-  getFollowUps,
-  getNotifications,
-  getRecentChats,
-  getTeamMembers,
-  getUpcomingMeetings,
-} from "@/lib/dashboard/queries";
+import { getNotifications, getRecentChats, getUpcomingMeetings } from "@/lib/dashboard/queries";
 import { touchLastSeen } from "@/lib/dashboard/presence";
-import { NeedsAttentionBand } from "@/components/dashboard/NeedsAttentionBand";
-import { UpcomingMeetings } from "@/components/dashboard/UpcomingMeetings";
-import { ClientBookings } from "@/components/dashboard/ClientBookings";
-import { RecentChats } from "@/components/dashboard/RecentChats";
-import { FollowUps } from "@/components/dashboard/FollowUps";
-import { Team } from "@/components/dashboard/Team";
-import { Notifications } from "@/components/dashboard/Notifications";
-import { StartMeeting } from "@/components/dashboard/StartMeeting";
+import { formatMeetingTime, formatRelativeTime } from "@/lib/dashboard/format";
+import { DashboardCard, EmptyState } from "@/components/dashboard/DashboardCard";
+import {
+  AnnouncementIcon,
+  BellIcon,
+  ChatIcon,
+  MeetingIcon,
+  PhoneIcon,
+  QuoteIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "@/components/icons";
 
 /**
- * The Robots Helper Dashboard — Module 2.
+ * The Robots Helper home — a plain grid of cards, nothing more.
  *
- * "Show me what is happening and what needs my attention" (spec §20) is the whole job.
- * Every section below reads the SIGNED-IN user's own data through lib/dashboard/* —
- * nothing here is hard-coded, and nothing here can show one user another user's rows:
- * that is RLS's job, proven directly in tests/policy/dashboard.test.ts, not this page's.
+ * Every card is the SAME shape (`DashboardCard`): a title, an icon, and either a short
+ * preview of the signed-in user's own data or an honest "Coming soon." Cards with a real
+ * page behind them link to it; the rest do not pretend to.
+ *
+ * The four "Teams" sub-items and the Announcements / Quotes cards are named-but-not-built
+ * on purpose — the home screen shows the whole shape of the app, and says plainly which
+ * parts are not ready.
  */
-export default async function DashboardPage() {
+export default async function HomePage() {
   const access = await getAccessState();
   if (access.kind !== "allowed") return null; // The layout has already redirected.
 
   const { viewer, membership } = access;
 
-  // Presence (spec §10) is derived from this timestamp, never set by hand. Awaited
-  // before the reads below so a first-ever visit can immediately read back as
-  // "Available" rather than "Offline" for one render.
+  // Presence (spec §10) is derived from this timestamp, never set by hand. Kept even
+  // though the Teams card does not show presence yet: it is cheap, and it means the
+  // Team feature has fresh data the day it is built.
   await touchLastSeen(viewer.userId);
 
-  const [attention, meetings, bookings, chats, followUps, notifications, team] = await Promise.all([
-    getNeedsAttention(membership.orgId, viewer.userId),
-    getUpcomingMeetings(viewer.userId),
-    getClientBookings(membership.orgId),
+  const [chats, notifications, meetings] = await Promise.all([
     getRecentChats(viewer.userId),
-    getFollowUps(membership.orgId),
     getNotifications(viewer.userId),
-    getTeamMembers(viewer.userId),
+    getUpcomingMeetings(viewer.userId),
   ]);
 
+  const TEAM_SECTIONS = ["RH Teams", "Support", "Build Match", "Video Editor"];
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {viewer.fullName ? `Welcome, ${viewer.fullName.split(" ")[0]}` : "Welcome"}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome to Robots Helper</h1>
         <p className="text-lg text-muted">{membership.orgName}</p>
       </header>
 
-      <NeedsAttentionBand items={attention} />
+      <div className="grid gap-6 sm:grid-cols-2">
+        <DashboardCard
+          title="Chats"
+          icon={<ChatIcon />}
+          action={{ href: "/chats", label: "View Chats" }}
+        >
+          {chats.length === 0 ? (
+            <EmptyState>No recent conversations.</EmptyState>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {chats.map((chat) => (
+                <li
+                  key={chat.conversationId}
+                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
+                >
+                  <span className="text-base font-medium">
+                    {chat.senderName ?? chat.title ?? "Conversation"}
+                  </span>
+                  {chat.body && (
+                    <span className="truncate text-base text-muted">&ldquo;{chat.body}&rdquo;</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardCard>
 
-      {/*
-        Start Meeting appears twice in markup, never twice on screen: `md:hidden` shows
-        it right after Needs Attention on phone (spec §15 — the prominent action must
-        not sink to the bottom of a long single-column scroll); `hidden md:block` shows
-        the same component at the top of the right column from tablet width up.
-      */}
-      <div className="md:hidden">
-        <StartMeeting />
-      </div>
+        <DashboardCard title="Announcements" icon={<AnnouncementIcon />}>
+          <EmptyState>Coming soon.</EmptyState>
+        </DashboardCard>
 
-      <div className="grid gap-6 md:grid-cols-[2fr_1fr] md:items-start">
-        <div className="flex flex-col gap-6">
-          <UpcomingMeetings meetings={meetings} />
-          <ClientBookings bookings={bookings} />
-          <RecentChats chats={chats} />
-          <FollowUps followUps={followUps} />
-        </div>
+        <DashboardCard title="Quotes" icon={<QuoteIcon />}>
+          <EmptyState>Coming soon.</EmptyState>
+        </DashboardCard>
 
-        <div className="flex flex-col gap-6">
-          <div className="hidden md:block">
-            <StartMeeting />
-          </div>
-          <Team members={team} />
-          <Notifications notifications={notifications} />
-        </div>
+        <DashboardCard
+          title="Notification"
+          icon={<BellIcon />}
+          action={{ href: "/notifications", label: "View all" }}
+        >
+          {notifications.length === 0 ? (
+            <EmptyState>No notifications.</EmptyState>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {notifications.map((notification) => (
+                <li
+                  key={notification.id}
+                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
+                >
+                  <span
+                    className={
+                      notification.readAt === null
+                        ? "text-base font-semibold"
+                        : "text-base text-muted"
+                    }
+                  >
+                    {notification.title}
+                  </span>
+                  <span className="text-base text-muted">
+                    {formatRelativeTime(notification.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardCard>
+
+        <DashboardCard title="Teams" icon={<UsersIcon />}>
+          <ul className="flex flex-col gap-3">
+            {TEAM_SECTIONS.map((name) => (
+              <li
+                key={name}
+                className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-b-0 last:pb-0"
+              >
+                <span className="text-base font-medium">{name}</span>
+                <span className="text-base text-muted">Coming soon</span>
+              </li>
+            ))}
+          </ul>
+        </DashboardCard>
+
+        <DashboardCard
+          title="Meetings"
+          icon={<MeetingIcon />}
+          action={{ href: "/meetings", label: "View Meetings" }}
+        >
+          {meetings.length === 0 ? (
+            <EmptyState>No upcoming meetings.</EmptyState>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {meetings.map((meeting) => (
+                <li
+                  key={meeting.id}
+                  className="flex flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
+                >
+                  <span className="text-base font-medium">
+                    {meeting.clientName ?? meeting.title}
+                  </span>
+                  <span className="text-base text-muted">
+                    {[meeting.companyName, formatMeetingTime(meeting.startsAt), meeting.purpose]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link
+            href="/meetings"
+            className="inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-[var(--radius-control)] bg-accent px-5 text-base font-semibold text-accent-fg hover:bg-accent-hover"
+          >
+            <PhoneIcon />
+            Start Meeting
+          </Link>
+        </DashboardCard>
+
+        <DashboardCard
+          title="Settings"
+          icon={<SettingsIcon />}
+          action={{ href: "/settings", label: "Open" }}
+        >
+          <EmptyState>Your account, appearance, and sign out.</EmptyState>
+        </DashboardCard>
       </div>
     </div>
   );
