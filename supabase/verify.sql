@@ -122,6 +122,36 @@ with checks as (
   where n.nspname = 'public' and p.prosecdef and p.proname = 'can_manage_member'
 
   union all
+  select 'Module 3: team column-permission trigger exists',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'teams_enforce_column_permissions' and not tgisinternal
+
+  union all
+  select 'Module 3: enforce_team_column_permissions() is SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'enforce_team_column_permissions'
+
+  union all
+  select 'Module 3: teams.* permission keys present (4 expected)',
+         count(*)::text || ' found',
+         count(*) = 4
+  from public.permissions
+  where key in ('teams.create','teams.rename','teams.archive','teams.manage_members')
+
+  union all
+  select 'Module 3: teams and team_members still grant no DELETE',
+         count(*)::text || ' privilege(s) still granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public' and table_name in ('teams','team_members')
+    and privilege_type = 'DELETE' and grantee in ('authenticated','anon')
+
+  union all
   select 'auth.users triggers exist (2 expected)',
          count(*)::text || ' found',
          count(*) = 2

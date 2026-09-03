@@ -93,7 +93,18 @@ export async function setTeamMemberRole(
     return { ok: false, error: describeActionError(error, "That was not permitted.") };
   }
 
-  // Leader/member does not appear on the list page, so only the detail page needs it.
+  const { data: team } = await supabase.from("teams").select("org_id").eq("id", teamId).single();
+  if (team) {
+    await supabase.rpc("log_audit", {
+      p_org_id: team.org_id,
+      p_action: teamRole === "leader" ? "team.leader_assigned" : "team.leader_removed",
+      p_target_type: "team",
+      p_target_id: teamId,
+    });
+  }
+
+  // The leader list now shows on the teams list page too, not just the detail page.
   revalidatePath(`/teams/${teamId}`);
+  revalidatePath("/teams");
   return { ok: true };
 }

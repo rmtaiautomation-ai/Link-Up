@@ -76,9 +76,16 @@ function describeAction(action: string): string {
     "member.suspended": "Suspended a member",
     "member.activated": "Activated a member",
     "member.removed": "Removed a member",
+    "team.created": "Created a team",
+    "team.renamed": "Renamed a team",
+    "team.archived": "Archived a team",
+    "team.restored": "Restored a team",
     "team.member_added": "Added someone to a team",
     "team.member_removed": "Removed someone from a team",
+    "team.leader_assigned": "Made someone a team leader",
+    "team.leader_removed": "Removed team leader status",
     "primary_admin.seeded": "Primary Admin bootstrapped from app_config",
+    "primary_admin.transferred": "Transferred the Primary Admin role",
   };
   return labels[action] ?? action;
 }
