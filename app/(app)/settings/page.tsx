@@ -37,7 +37,7 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-account"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
         <h2 id="settings-account" className="text-lg font-semibold tracking-tight">
           Account
@@ -51,18 +51,20 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-appearance"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
         <h2 id="settings-appearance" className="text-lg font-semibold tracking-tight">
           Appearance
         </h2>
-        <p className="text-base text-muted">Choose a colour theme, or follow your device.</p>
+        <p className="text-base text-muted">
+          The app opens in dark. Choose Light or System (follow your device) if you prefer.
+        </p>
         <ThemeToggle />
       </section>
 
       <section
         aria-labelledby="settings-session"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
         <h2 id="settings-session" className="text-lg font-semibold tracking-tight">
           Session

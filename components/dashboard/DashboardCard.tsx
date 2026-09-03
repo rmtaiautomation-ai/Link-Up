@@ -3,14 +3,15 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 
 /**
- * The one card shape every Dashboard section uses (spec §3: "should not feel like
- * seven unrelated boxes... one organized workspace"). Consistent padding, border,
- * radius, shadow, heading level, icon slot, and footer-action slot come from here —
- * a section becomes this component with different children, not a bespoke box.
+ * The one card shape the home grid uses. The title, icon and any "view all" action sit
+ * in a header row ABOVE the visual box (matching the wireframe — a label over a card),
+ * and the box itself holds only the content. Every box is the same fixed size so the
+ * grid reads as one set, not seven boxes of different heights.
  *
- * A Server Component on purpose: no client hooks (useId is client-only), so the
- * heading id is derived from the title text instead — deterministic, and unique
- * within a page whose section titles are themselves unique.
+ * A Server Component on purpose: no client hooks (useId is client-only), so the heading
+ * id is derived from the title text instead — deterministic, and unique within a page
+ * whose card titles are themselves unique. The heading stays inside the <section> so it
+ * still labels it (aria-labelledby) and so tests can scope to a card by its heading.
  */
 function slugify(text: string): string {
   return text
@@ -35,13 +36,13 @@ export function DashboardCard({
   const headingId = `dashboard-card-${slugify(title)}`;
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={`flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] ${className}`}
-    >
+    <section aria-labelledby={headingId} className={`flex flex-col ${className}`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <span aria-hidden="true" className="text-muted">
+        <h2 id={headingId} className="flex flex-1 items-center gap-2.5 text-lg font-semibold text-text">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"
+          >
             {icon}
           </span>
           {title}
@@ -55,7 +56,16 @@ export function DashboardCard({
           </Link>
         )}
       </div>
-      {children}
+
+      <div
+        className={`mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-64 ${
+          action
+            ? "transition-[transform,border-color] hover:-translate-y-0.5 hover:border-border-strong"
+            : ""
+        }`}
+      >
+        {children}
+      </div>
     </section>
   );
 }

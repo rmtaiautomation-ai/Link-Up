@@ -20,11 +20,14 @@ export const viewport: Viewport = {
 };
 
 /**
- * Applies a previously chosen theme before first paint so an explicit choice
- * never flashes the other mode. No stored choice means the OS decides, which
- * the CSS already handles on its own.
+ * Applies the theme before first paint so a choice never flashes the other mode.
+ *
+ * The app defaults to dark: <html> is server-rendered with data-theme="dark", and this
+ * script only overrides that when the user has explicitly chosen otherwise — "light"
+ * pins light, "system" removes the attribute so the OS `prefers-color-scheme` decides,
+ * and anything else (including no stored value) keeps the dark default.
  */
-const themeInitScript = `try{var t=localStorage.getItem("rh-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t)}}catch(e){}`;
+const themeInitScript = `try{var t=localStorage.getItem("rh-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}else if(t==="system"){document.documentElement.removeAttribute("data-theme")}}catch(e){}`;
 
 /**
  * A skip link is the only way a keyboard user reaches the content without tabbing
@@ -43,7 +46,7 @@ function SkipLink() {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

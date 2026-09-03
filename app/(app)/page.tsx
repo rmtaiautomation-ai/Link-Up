@@ -49,23 +49,22 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome to Robots Helper</h1>
+      <header className="flex flex-col gap-3">
+        <span aria-hidden="true" className="block h-1 w-12 rounded-full bg-accent" />
+        <h1 className="text-3xl font-bold text-text">Welcome to Robots Helper</h1>
         <p className="text-lg text-muted">{membership.orgName}</p>
       </header>
 
       {/*
-        Every card is the same fixed size (`sm:h-72`) so the grid reads as one tidy set,
-        not seven boxes of different heights. Content that would run past that height is
-        clipped (`overflow-hidden`) — the full list is always one click away on the card's
-        own page.
+        Every card is the same fixed size (see DashboardCard's `sm:h-64` box) so the grid
+        reads as one tidy set. Content past that height is clipped — the full list is
+        always one click away on the card's own page.
       */}
       <div className="grid gap-6 sm:grid-cols-2">
         <DashboardCard
           title="Chats"
           icon={<ChatIcon />}
           action={{ href: "/chats", label: "View Chats" }}
-          className="overflow-hidden sm:h-72"
         >
           {chats.length === 0 ? (
             <EmptyState>No recent conversations.</EmptyState>
@@ -88,11 +87,11 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Announcements" icon={<AnnouncementIcon />} className="overflow-hidden sm:h-72">
+        <DashboardCard title="Announcements" icon={<AnnouncementIcon />}>
           <EmptyState>Coming soon.</EmptyState>
         </DashboardCard>
 
-        <DashboardCard title="Quotes" icon={<QuoteIcon />} className="overflow-hidden sm:h-72">
+        <DashboardCard title="Quotes" icon={<QuoteIcon />}>
           <EmptyState>Coming soon.</EmptyState>
         </DashboardCard>
 
@@ -100,7 +99,6 @@ export default async function HomePage() {
           title="Notification"
           icon={<BellIcon />}
           action={{ href: "/notifications", label: "View all" }}
-          className="overflow-hidden sm:h-72"
         >
           {notifications.length === 0 ? (
             <EmptyState>No notifications.</EmptyState>
@@ -129,7 +127,7 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Teams" icon={<UsersIcon />} className="overflow-hidden sm:h-72">
+        <DashboardCard title="Teams" icon={<UsersIcon />}>
           <ul className="flex flex-col gap-3">
             {TEAM_SECTIONS.map((name) => (
               <li
@@ -147,7 +145,6 @@ export default async function HomePage() {
           title="Meetings"
           icon={<MeetingIcon />}
           action={{ href: "/meetings", label: "View Meetings" }}
-          className="overflow-hidden sm:h-72"
         >
           {meetings.length === 0 ? (
             <EmptyState>No upcoming meetings.</EmptyState>
@@ -183,7 +180,7 @@ export default async function HomePage() {
           title="Settings"
           icon={<SettingsIcon />}
           action={{ href: "/settings", label: "Open" }}
-          className="overflow-hidden sm:col-span-2 sm:h-72"
+          className="sm:col-span-2"
         >
           <EmptyState>Your account, appearance, and sign out.</EmptyState>
         </DashboardCard>

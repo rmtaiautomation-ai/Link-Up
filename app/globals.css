@@ -42,9 +42,10 @@
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
 
-  /* Card elevation. Deliberately subtle — Section 14 asks for zero decoration, so this
-     separates a grouped panel from the page without reading as ornament. */
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  /* Card elevation. A soft, layered shadow plus a hairline top highlight so a card reads
+     as a raised object, not a bordered rectangle. */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(16, 24, 40, 0.06),
+    0 10px 24px -8px rgba(16, 24, 40, 0.12);
 }
 
 :root:not([data-theme="light"]) {
@@ -72,9 +73,10 @@
     --color-warning: #fcc86a;
     --color-warning-bg: #2a1f0d;
 
-    /* A shadow barely reads on a dark background; the raised surface colour plus a
-       visible border carries elevation instead. */
-    --shadow-card: none;
+    /* On dark, a soft cast shadow plus a faint top highlight is what makes a card read
+       as raised — the border alone looks flat. */
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
+      0 10px 28px -8px rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -102,7 +104,8 @@
   --color-warning: #fcc86a;
   --color-warning-bg: #2a1f0d;
 
-  --shadow-card: none;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 28px -8px rgba(0, 0, 0, 0.55);
 }
 
 /* Expose the tokens to Tailwind utilities: bg-bg, text-muted, border-border, ... */

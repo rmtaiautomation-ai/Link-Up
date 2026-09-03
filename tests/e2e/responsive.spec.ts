@@ -174,6 +174,19 @@ test("an explicit theme choice survives a reload without flashing", async ({ pag
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("with no stored preference, the app defaults to dark", async ({ page }) => {
+  // Clear any prior choice before the pre-paint script runs.
+  await page.addInitScript(() => {
+    try {
+      localStorage.removeItem("rh-theme");
+    } catch {
+      /* storage blocked */
+    }
+  });
+  await page.goto("/login");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
 test("keyboard users can reach and use the skip link", async ({ page }) => {
   await page.goto("/login");
   await page.keyboard.press("Tab");
