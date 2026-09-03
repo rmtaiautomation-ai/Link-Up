@@ -4,8 +4,12 @@ Internal team application. Built module by module under the rule:
 
 > **Build → Test → Fix → Retest → Pass → Approve → Next Module**
 
-Module 1 (Foundation, Organization, and Login) is the current scope. The plan is in
-[MODULE-1-PLAN.md](MODULE-1-PLAN.md); anything not in it is in [LATER-MODULES.md](LATER-MODULES.md).
+**Module 3 (People & Teams)** is the current scope — plan in
+[MODULE-3-PLAN.md](MODULE-3-PLAN.md), spec in [docs/MODULE-3-SPEC.md](docs/MODULE-3-SPEC.md).
+Module 1 (Foundation, Organization, Login) and Module 2 (Dashboard) are done — see
+[MODULE-1-PLAN.md](MODULE-1-PLAN.md), [MODULE-2-PLAN.md](MODULE-2-PLAN.md), and
+[docs/](docs/). Anything not in the current module's plan is in
+[LATER-MODULES.md](LATER-MODULES.md).
 
 ## Stack
 
