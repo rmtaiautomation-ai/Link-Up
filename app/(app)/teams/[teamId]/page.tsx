@@ -5,6 +5,7 @@ import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { TeamMemberRow, type TeamMemberData } from "./TeamMemberRow";
 import { AddTeamMember } from "./AddTeamMember";
+import { TeamAdminControls } from "./TeamAdminControls";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -29,7 +30,7 @@ export default async function TeamDetailPage({
 
   const { data: team } = await supabase
     .from("teams")
-    .select("id, name, org_id")
+    .select("id, name, org_id, archived_at")
     .eq("id", teamId)
     .maybeSingle();
 
@@ -56,6 +57,8 @@ export default async function TeamDetailPage({
     }) ?? [];
 
   const canManage = access.membership.permissions.includes("teams.manage_members");
+  const canRename = access.membership.permissions.includes("teams.rename");
+  const canArchive = access.membership.permissions.includes("teams.archive");
 
   let candidates: { userId: string; label: string }[] = [];
   if (canManage) {
@@ -76,16 +79,28 @@ export default async function TeamDetailPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/teams" className="text-base font-medium text-accent underline underline-offset-4">
-        ← All teams
+      <Link
+        href="/teams"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-medium text-accent hover:underline"
+      >
+        <span aria-hidden="true">&larr;</span> All teams
       </Link>
 
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{team.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{team.name}</h1>
         <p className="text-lg text-muted">
-          {members.length} {members.length === 1 ? "member" : "members"}
+          {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
+          {team.archived_at ? "Archived" : "Active"}
         </p>
       </header>
+
+      <TeamAdminControls
+        teamId={teamId}
+        teamName={team.name}
+        isArchived={team.archived_at !== null}
+        canRename={canRename}
+        canArchive={canArchive}
+      />
 
       {error && (
         <p role="alert" className="text-base text-danger">

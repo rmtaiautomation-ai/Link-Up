@@ -1,4 +1,5 @@
 import { getAccessState } from "@/lib/auth/access";
+import { createClient } from "@/lib/supabase/server";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
   AnnouncementIcon,
@@ -15,7 +16,7 @@ import {
  * TEMPORARY DATA: Chats / Announcements / Quotes / Notification below are hand-written
  * sample rows, not live data. They exist so the card sizing and layout can be reviewed
  * with every card full and identical. Each SAMPLE_* array gets swapped for a real query
- * when that section is actually built.
+ * when that section is actually built. The Teams card IS live as of Module 3.
  *
  * Every card renders the same shape — a four-item list of `primary` + `secondary` — and
  * DashboardCard pins the box to a fixed height (`sm:h-80`), so the six cards are exactly
@@ -50,17 +51,10 @@ const SAMPLE_NOTIFICATIONS: { primary: string; secondary: string }[] = [
   { primary: "Follow-up due today — XYZ Roofing", secondary: "1d ago" },
 ];
 
-const TEAM_SECTIONS: { primary: string; secondary: string }[] = [
-  { primary: "RH Teams", secondary: "Coming soon" },
-  { primary: "Support", secondary: "Coming soon" },
-  { primary: "Build Match", secondary: "Coming soon" },
-  { primary: "Video Editor", secondary: "Coming soon" },
-];
-
 const SETTINGS_ROWS: { primary: string; secondary: string }[] = [
   { primary: "Account", secondary: "Name, email, and role" },
   { primary: "Appearance", secondary: "Light, dark, or follow device" },
-  { primary: "Organization", secondary: "Coming soon" },
+  { primary: "Organization", secondary: "People & teams" },
   { primary: "Session", secondary: "Sign out" },
 ];
 
@@ -86,6 +80,33 @@ export default async function HomePage() {
   if (access.kind !== "allowed") return null; // The layout has already redirected.
 
   const { membership } = access;
+
+  // The Teams card is live: the caller's active teams with member counts, most-populated
+  // first, capped to what fits the card. "Manage" opens the full Teams area.
+  const supabase = await createClient();
+  const { data: teamRowsRaw } = await supabase
+    .from("teams")
+    .select("id, name")
+    .eq("org_id", membership.orgId)
+    .is("archived_at", null)
+    .order("name");
+  const { data: teamMemberRows } = await supabase
+    .from("team_members")
+    .select("team_id")
+    .is("removed_at", null);
+
+  const teamCounts = new Map<string, number>();
+  for (const row of teamMemberRows ?? []) {
+    teamCounts.set(row.team_id, (teamCounts.get(row.team_id) ?? 0) + 1);
+  }
+  const teamRows = (teamRowsRaw ?? [])
+    .map((t) => ({ name: t.name, count: teamCounts.get(t.id) ?? 0 }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 4)
+    .map((t) => ({
+      primary: t.name,
+      secondary: `${t.count} ${t.count === 1 ? "member" : "members"}`,
+    }));
 
   return (
     <div className="flex flex-col gap-8">
@@ -116,8 +137,12 @@ export default async function HomePage() {
           <CardList rows={SAMPLE_NOTIFICATIONS} />
         </DashboardCard>
 
-        <DashboardCard title="Teams" icon={<UsersIcon />}>
-          <CardList rows={TEAM_SECTIONS} />
+        <DashboardCard title="Teams" icon={<UsersIcon />} action={{ href: "/teams", label: "Manage" }}>
+          {teamRows.length === 0 ? (
+            <p className="text-base text-muted">No teams yet.</p>
+          ) : (
+            <CardList rows={teamRows} />
+          )}
         </DashboardCard>
 
         <DashboardCard

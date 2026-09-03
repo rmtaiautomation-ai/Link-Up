@@ -33,7 +33,7 @@ export function AddTeamMember({
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
           disabled={pending}
-          className="min-h-10 rounded-[var(--radius-control)] border border-border-strong bg-surface-raised px-2 text-base"
+          className="min-h-11 rounded-[var(--radius-control)] border border-border-strong bg-surface-raised px-2 text-base"
           aria-label="Person to add to this team"
         >
           {candidates.map((c) => (

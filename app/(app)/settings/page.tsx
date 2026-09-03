@@ -50,6 +50,30 @@ export default async function SettingsPage() {
       </section>
 
       <section
+        aria-labelledby="settings-organization"
+        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
+      >
+        <h2 id="settings-organization" className="text-lg font-semibold tracking-tight">
+          Organization
+        </h2>
+        <p className="text-base text-muted">Who is in Robots Helper, and what teams they belong to.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/people"
+            className="inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-control)] border border-border-strong px-4 text-base font-medium hover:bg-surface"
+          >
+            People
+          </Link>
+          <Link
+            href="/teams"
+            className="inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-control)] border border-border-strong px-4 text-base font-medium hover:bg-surface"
+          >
+            Teams
+          </Link>
+        </div>
+      </section>
+
+      <section
         aria-labelledby="settings-appearance"
         className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
