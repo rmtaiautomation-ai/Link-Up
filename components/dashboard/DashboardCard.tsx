@@ -23,11 +23,13 @@ export function DashboardCard({
   title,
   icon,
   action,
+  className = "",
   children,
 }: {
   title: string;
   icon: ReactNode;
   action?: { href: Route; label: string };
+  className?: string;
   children: ReactNode;
 }) {
   const headingId = `dashboard-card-${slugify(title)}`;
@@ -35,7 +37,7 @@ export function DashboardCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+      className={`flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] ${className}`}
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold tracking-tight">

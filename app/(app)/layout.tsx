@@ -22,12 +22,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
         {children}
       </main>
 
       <footer className="border-t border-border px-6 py-6">
-        <p className="mx-auto w-full max-w-5xl text-base text-muted">Robots Helper</p>
+        <p className="mx-auto w-full max-w-4xl text-base text-muted">Robots Helper</p>
       </footer>
     </div>
   );
