@@ -87,7 +87,7 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
 });
 
 // ---------------------------------------------------------------------------
-test("cards with no page behind them are filled but do not link anywhere", async ({ page }) => {
+test("Announcements and Quotes are filled but do not link anywhere yet", async ({ page }) => {
   await signIn(page);
 
   for (const name of ["Announcements", "Quotes"] as const) {
@@ -99,25 +99,26 @@ test("cards with no page behind them are filled but do not link anywhere", async
     // ...but there is no page behind them yet, so no link out.
     await expect(card.locator("a")).toHaveCount(0);
   }
-
-  const teams = page.locator("section", {
-    has: page.getByRole("heading", { name: "Teams", exact: true }),
-  });
-  for (const sub of ["RH Teams", "Support", "Build Match", "Video Editor"]) {
-    await expect(teams.getByText(sub, { exact: true })).toBeVisible();
-  }
-  await expect(teams.getByText("Coming soon")).toHaveCount(4);
 });
 
 // ---------------------------------------------------------------------------
-test("every card carries the same number of rows, so all six are one size", async ({ page }) => {
+test("the sample-data cards carry four rows so they are one size", async ({ page }) => {
   await signIn(page);
-  for (const name of ["Chats", "Announcements", "Quotes", "Notification", "Teams", "Settings"]) {
+  // Teams is excluded: it is live as of Module 3, so its row count is however many
+  // active teams the org has (capped at 4).
+  for (const name of ["Chats", "Announcements", "Quotes", "Notification", "Settings"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
     await expect(card.locator("li")).toHaveCount(4);
   }
+
+  const teams = page.locator("section", {
+    has: page.getByRole("heading", { name: "Teams", exact: true }),
+  });
+  const teamRowCount = await teams.locator("li").count();
+  expect(teamRowCount).toBeGreaterThan(0);
+  expect(teamRowCount).toBeLessThanOrEqual(4);
 });
 
 // ---------------------------------------------------------------------------
@@ -127,6 +128,7 @@ test("cards with a real section link to it", async ({ page }) => {
   for (const [heading, label, path] of [
     ["Chats", "View Chats", "/chats"],
     ["Notification", "View all", "/notifications"],
+    ["Teams", "Manage", "/teams"],
     ["Settings", "Open", "/settings"],
   ] as const) {
     const card = page.locator("section", {

@@ -25,6 +25,10 @@ export function Field({ label, name, hint, className = "", ...props }: FieldProp
         id={name}
         name={name}
         aria-describedby={hintId}
+        // Chrome writes a caret-color onto the input after mount, which the server has no
+        // way to predict — the same browser behaviour Module 2 documented for its search
+        // placeholder. Suppresses only that one attribute-level warning on this element.
+        suppressHydrationWarning
         className={
           "min-h-12 rounded-[var(--radius-control)] border border-border-strong bg-surface-raised " +
           "px-4 text-base text-text placeholder:text-muted " +

@@ -68,6 +68,26 @@ begin
     on conflict (team_id, user_id) do nothing;
   end if;
 
+  -- Module 3: put demo.member (Alan Turing) on two more teams and give demo.leader
+  -- (Grace Hopper) a leader role, so the People directory demonstrates "one person, many
+  -- teams, shown once" (spec §4) and the Teams list shows a real leader. Idempotent adds,
+  -- never a delete.
+  insert into public.team_members (team_id, user_id, team_role)
+  select t.id, v_member_id, 'member'
+  from public.teams t
+  where t.org_id = v_org_id and t.archived_at is null and t.id <> v_team_id
+  order by t.name
+  limit 2
+  on conflict (team_id, user_id) do nothing;
+
+  insert into public.team_members (team_id, user_id, team_role)
+  select t.id, v_leader_id, 'leader'
+  from public.teams t
+  where t.org_id = v_org_id and t.archived_at is null and t.id <> v_team_id
+  order by t.name
+  limit 1
+  on conflict (team_id, user_id) do update set team_role = 'leader';
+
   -- ---------------------------------------------------------------------------
   -- Wipe this org's prior Module 2 preview rows so the script is safe to re-run.
   -- Child rows first, so nothing hits a foreign-key violation on the way out.

@@ -85,6 +85,9 @@ export function TeamsManager({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search teams by name"
         aria-label="Search teams"
+        // Chrome writes a caret-color onto text inputs after mount, which the server
+        // cannot predict — same as the Module 2 search placeholder note.
+        suppressHydrationWarning
         className="min-h-12 rounded-[var(--radius-control)] border border-border-strong bg-surface-raised px-4 text-base text-text placeholder:text-muted"
       />
 
