@@ -85,6 +85,15 @@ const PAIRS: { fg: string; bg: string; label: string; min: number }[] = [
   { fg: "--color-accent", bg: "--color-bg", label: "accent text on page", min: AA_TEXT },
   { fg: "--color-accent", bg: "--color-surface", label: "accent text on surface", min: AA_TEXT },
 
+  // The home cards' shared 6px border — one plain colour on all six, non-text so 3:1.
+  {
+    fg: "--color-accent",
+    bg: "--color-surface-raised",
+    label: "home card border on its own card",
+    min: AA_LARGE,
+  },
+  { fg: "--color-accent", bg: "--color-bg", label: "home card border on page", min: AA_LARGE },
+
   // The primary button: its label against its own fill.
   { fg: "--color-accent-fg", bg: "--color-accent", label: "button label on accent", min: AA_TEXT },
 

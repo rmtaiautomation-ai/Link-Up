@@ -11,7 +11,9 @@ import type { ReactNode } from "react";
  * When a card has somewhere to go, the ENTIRE box is the link — not a small "View all"
  * text in the corner. A 320px box is a far easier target than a one-line link, which
  * matters here: this app is read by a 67-year-old with low vision (also why every card
- * gets its own thick, coloured border — see ACCENTS below).
+ * gets a thick 6px border — see ACCENTS below). The border is one plain colour, the same
+ * on all six cards — simple and easy to scan; only the small icon chip in the header
+ * keeps a per-card identity colour.
  *
  * A Server Component on purpose: no client hooks (useId is client-only), so the heading
  * id is derived from the title text instead — deterministic, and unique within a page
@@ -26,26 +28,21 @@ function slugify(text: string): string {
 }
 
 /**
- * One identity colour per home card. Each token is defined in app/globals.css for both
- * themes and measured by tests/design/contrast.test.ts; none of them reuse an existing
- * status colour (danger/warning/success), so a card's colour never reads as a system
- * state.
+ * One identity colour per home card, used for the small icon chip only. Each token is
+ * defined in app/globals.css for both themes and measured by tests/design/contrast.test.ts;
+ * none of them reuse an existing status colour (danger/warning/success), so a card's
+ * colour never reads as a system state. The card BORDER is not part of this — every card
+ * shares the same plain accent-coloured border (see boxClassName below), per feedback:
+ * six different border colours read as busy; one consistent colour is simpler and still
+ * clearly visible.
  */
 const ACCENTS = {
-  meetings: { border: "border-card-meetings", chipBg: "bg-card-meetings/15", chipText: "text-card-meetings" },
-  notification: {
-    border: "border-card-notification",
-    chipBg: "bg-card-notification/15",
-    chipText: "text-card-notification",
-  },
-  teams: { border: "border-card-teams", chipBg: "bg-card-teams/15", chipText: "text-card-teams" },
-  followups: {
-    border: "border-card-followups",
-    chipBg: "bg-card-followups/15",
-    chipText: "text-card-followups",
-  },
-  quotes: { border: "border-card-quotes", chipBg: "bg-card-quotes/15", chipText: "text-card-quotes" },
-  chats: { border: "border-card-chats", chipBg: "bg-card-chats/15", chipText: "text-card-chats" },
+  meetings: { chipBg: "bg-card-meetings/15", chipText: "text-card-meetings" },
+  notification: { chipBg: "bg-card-notification/15", chipText: "text-card-notification" },
+  teams: { chipBg: "bg-card-teams/15", chipText: "text-card-teams" },
+  followups: { chipBg: "bg-card-followups/15", chipText: "text-card-followups" },
+  quotes: { chipBg: "bg-card-quotes/15", chipText: "text-card-quotes" },
+  chats: { chipBg: "bg-card-chats/15", chipText: "text-card-chats" },
 } as const;
 
 export type CardAccent = keyof typeof ACCENTS;
@@ -70,8 +67,10 @@ export function DashboardCard({
   const headingId = `dashboard-card-${slugify(title)}`;
   const palette = accent ? ACCENTS[accent] : null;
 
+  // One plain border colour, shared by all six cards — thick (6px) for visibility, but a
+  // single colour rather than one per card so the grid reads as calm, not busy.
   const boxClassName = `mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-80 ${
-    palette ? `border-[6px] ${palette.border}` : "border border-border"
+    palette ? "border-[6px] border-accent" : "border border-border"
   } ${href ? "transition-transform hover:-translate-y-0.5" : ""}`;
 
   return (
