@@ -125,6 +125,7 @@ export default async function HomePage() {
         <DashboardCard
           title="Meetings"
           icon={<MeetingIcon />}
+          accent="meetings"
           action={{ href: "/meetings", label: "View Meetings" }}
         >
           {meetingRows.length === 0 ? (
@@ -137,12 +138,18 @@ export default async function HomePage() {
         <DashboardCard
           title="Notification"
           icon={<BellIcon />}
+          accent="notification"
           action={{ href: "/notifications", label: "View all" }}
         >
           <CardList rows={SAMPLE_NOTIFICATIONS} />
         </DashboardCard>
 
-        <DashboardCard title="Teams" icon={<UsersIcon />} action={{ href: "/teams", label: "Manage" }}>
+        <DashboardCard
+          title="Teams"
+          icon={<UsersIcon />}
+          accent="teams"
+          action={{ href: "/teams", label: "Manage" }}
+        >
           {teamRows.length === 0 ? (
             <p className="text-base text-muted">No teams yet.</p>
           ) : (
@@ -150,7 +157,7 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Follow-ups" icon={<CheckCircleIcon />}>
+        <DashboardCard title="Follow-ups" icon={<CheckCircleIcon />} accent="followups">
           {followUpRows.length === 0 ? (
             <p className="text-base text-muted">No active follow-ups.</p>
           ) : (
@@ -158,11 +165,16 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Quotes" icon={<QuoteIcon />}>
+        <DashboardCard title="Quotes" icon={<QuoteIcon />} accent="quotes">
           <CardList rows={SAMPLE_QUOTES} />
         </DashboardCard>
 
-        <DashboardCard title="Chats" icon={<ChatIcon />} action={{ href: "/chats", label: "View Chats" }}>
+        <DashboardCard
+          title="Chats"
+          icon={<ChatIcon />}
+          accent="chats"
+          action={{ href: "/chats", label: "View Chats" }}
+        >
           <CardList rows={SAMPLE_CHATS} />
         </DashboardCard>
       </div>

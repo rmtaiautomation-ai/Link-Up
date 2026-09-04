@@ -42,6 +42,21 @@
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
 
+  /* Home-card identity colours — Module 3 UI pass. A dedicated palette for the six home
+     cards, deliberately NOT the same values as the status colours above: a card's colour
+     is decoration/identity, not a system state, and reusing --color-danger's exact red
+     for "Notification" would make it look like an error. Named by the card's role, not
+     its hue, so the intent stays honest if a card's colour ever changes.
+     Every value measured >= 5.3:1 against both --color-bg and --color-surface-raised in
+     its own theme — well past the 3:1 a border needs, given the reason for this palette
+     (a 67-year-old reader with low vision). See tests/design/contrast.test.ts. */
+  --color-card-meetings: #3b5bdb;
+  --color-card-notification: #c2255c;
+  --color-card-teams: #0a6e80;
+  --color-card-followups: #b8410a;
+  --color-card-quotes: #1f7a34;
+  --color-card-chats: #9c36b5;
+
   /* Card elevation. A soft, layered shadow plus a hairline top highlight so a card reads
      as a raised object, not a bordered rectangle. */
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(16, 24, 40, 0.06),
@@ -72,6 +87,13 @@
     --color-success-bg: #0f2419;
     --color-warning: #fcc86a;
     --color-warning-bg: #2a1f0d;
+
+    --color-card-meetings: #91a7ff;
+    --color-card-notification: #ff8fa3;
+    --color-card-teams: #66d9e8;
+    --color-card-followups: #ffa94d;
+    --color-card-quotes: #69db7c;
+    --color-card-chats: #e599f7;
 
     /* On dark, a soft cast shadow plus a faint top highlight is what makes a card read
        as raised — the border alone looks flat. */
@@ -104,6 +126,13 @@
   --color-warning: #fcc86a;
   --color-warning-bg: #2a1f0d;
 
+  --color-card-meetings: #91a7ff;
+  --color-card-notification: #ff8fa3;
+  --color-card-teams: #66d9e8;
+  --color-card-followups: #ffa94d;
+  --color-card-quotes: #69db7c;
+  --color-card-chats: #e599f7;
+
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
     0 10px 28px -8px rgba(0, 0, 0, 0.55);
 }
@@ -127,6 +156,13 @@
   --color-success-bg: var(--color-success-bg);
   --color-warning: var(--color-warning);
   --color-warning-bg: var(--color-warning-bg);
+
+  --color-card-meetings: var(--color-card-meetings);
+  --color-card-notification: var(--color-card-notification);
+  --color-card-teams: var(--color-card-teams);
+  --color-card-followups: var(--color-card-followups);
+  --color-card-quotes: var(--color-card-quotes);
+  --color-card-chats: var(--color-card-chats);
 
   /* Type scale. 1rem = 16px is the floor; nothing in the app goes below it. */
   --text-base: 1rem;

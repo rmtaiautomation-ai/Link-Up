@@ -142,6 +142,28 @@ const PAIRS: { fg: string; bg: string; label: string; min: number }[] = [
     min: AA_LARGE,
   },
   { fg: "--color-danger", bg: "--color-surface", label: "'offline' dot on card", min: AA_LARGE },
+
+  // Home-card identity colours (border + icon on each of the six home cards). Non-text
+  // UI boundaries, so 3:1 — but chosen deliberately higher (see globals.css) for a
+  // reader with low vision, and this test is what keeps that margin from eroding later.
+  ...(
+    [
+      ["--color-card-meetings", "meetings"],
+      ["--color-card-notification", "notification"],
+      ["--color-card-teams", "teams"],
+      ["--color-card-followups", "follow-ups"],
+      ["--color-card-quotes", "quotes"],
+      ["--color-card-chats", "chats"],
+    ] as const
+  ).flatMap(([token, label]) => [
+    { fg: token, bg: "--color-bg", label: `${label} card colour on page`, min: AA_LARGE },
+    {
+      fg: token,
+      bg: "--color-surface-raised",
+      label: `${label} card colour on its own card`,
+      min: AA_LARGE,
+    },
+  ]),
 ];
 
 describe.each([
