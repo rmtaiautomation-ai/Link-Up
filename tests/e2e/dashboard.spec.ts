@@ -49,7 +49,7 @@ test("the six home cards exist, in order", async ({ page }) => {
 test("the home page has no navigation bar", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("navigation")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Robots Helper" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -158,10 +158,6 @@ test("the top-right Settings icon opens the Settings page", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.getByText("demo.admin@example.com")).toBeVisible();
   await expect(page.getByText("Administrator")).toBeVisible();
-  // The three-state theme control.
-  await expect(page.getByRole("button", { name: "Light" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "System" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Dark" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   // And a way back to the card grid, since there is no nav bar.
   await expect(page.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
@@ -176,7 +172,7 @@ test("the Chats card opens its placeholder, which links back to the home grid", 
   await page.waitForURL("/chats");
   await page.getByRole("link", { name: "Home" }).click();
   await page.waitForURL("/");
-  await expect(page.getByRole("heading", { name: "Robots Helper" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -215,11 +211,10 @@ test.describe("accessibility — keyboard and target size", () => {
     expect(settingsBox?.width, "Settings icon width").toBeGreaterThanOrEqual(44);
     expect(settingsBox?.height, "Settings icon height").toBeGreaterThanOrEqual(44);
 
-    for (const label of ["Light", "System", "Dark"] as const) {
-      const button = page.getByRole("button", { name: label, exact: true });
-      const box = await button.boundingBox();
-      expect(box?.width, `${label} toggle width`).toBeGreaterThanOrEqual(44);
-      expect(box?.height, `${label} toggle height`).toBeGreaterThanOrEqual(44);
-    }
+    // The single light/dark toggle button — its accessible name changes with the mode.
+    const themeButton = page.getByRole("button", { name: /switch to (light|dark)/i });
+    const themeBox = await themeButton.boundingBox();
+    expect(themeBox?.width, "theme toggle width").toBeGreaterThanOrEqual(44);
+    expect(themeBox?.height, "theme toggle height").toBeGreaterThanOrEqual(44);
   });
 });

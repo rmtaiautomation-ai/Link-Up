@@ -71,7 +71,7 @@ export function DashboardCard({
   const palette = accent ? ACCENTS[accent] : null;
 
   const boxClassName = `mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-80 ${
-    palette ? `border-[3px] ${palette.border}` : "border border-border"
+    palette ? `border-[6px] ${palette.border}` : "border border-border"
   } ${href ? "transition-transform hover:-translate-y-0.5" : ""}`;
 
   return (

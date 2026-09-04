@@ -80,8 +80,8 @@ export default async function SettingsPage() {
           Appearance
         </h2>
         <p className="text-base text-muted">
-          The app opens in dark. Use the theme toggle at the top of any page to choose Light
-          or System (follow your device) instead.
+          The app opens in dark. Use the light/dark switch at the top of any page to change
+          it.
         </p>
       </section>
 

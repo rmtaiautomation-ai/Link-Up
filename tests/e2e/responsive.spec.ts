@@ -127,7 +127,7 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await signIn(page);
 
-      await expect(page.getByRole("heading", { name: "Robots Helper", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD", exact: true })).toBeVisible();
       // The home page is a plain card grid now — no header, no navigation bar.
       await expect(page.getByRole("navigation")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
@@ -142,36 +142,35 @@ for (const theme of THEMES) {
   }
 }
 
-test("the theme control actually switches the rendered colours", async ({ page }) => {
+test("the theme toggle actually switches the rendered colours", async ({ page }) => {
   await page.goto("/login");
 
-  // Start from the OS default with no explicit choice stored.
+  // Start from the server default: dark.
   await page.evaluate(() => {
     localStorage.removeItem("rh-theme");
-    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", "dark");
   });
-
-  await page.getByRole("button", { name: "Dark" }).click();
+  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-  await page.getByRole("button", { name: "Light" }).click();
+  // One button, and clicking it flips straight to the other mode.
+  await page.getByRole("button", { name: /switch to light/i }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   expect(darkBg).not.toBe(lightBg);
 
-  // "System" must hand control back rather than pinning a mode.
-  await page.getByRole("button", { name: "System" }).click();
-  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  await page.getByRole("button", { name: /switch to dark/i }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("an explicit theme choice survives a reload without flashing", async ({ page }) => {
   await page.goto("/login");
-  await page.getByRole("button", { name: "Dark" }).click();
+  await page.getByRole("button", { name: /switch to light/i }).click();
   await page.reload();
   // Applied by the inline script before first paint, so it is already correct on load.
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("with no stored preference, the app defaults to dark", async ({ page }) => {
