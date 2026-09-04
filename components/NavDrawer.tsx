@@ -88,14 +88,16 @@ export function NavDrawer() {
     // independently `fixed` now, so only their own real, visible area can ever be hit.
     <div ref={rootRef} className="contents" onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)} onKeyDown={onKeyDown}>
       {/* Always visible, regardless of open state: the one guaranteed way to reach the
-          drawer without relying on a precise hover. */}
+          drawer without relying on a precise hover. Full viewport height (not just a
+          small tab) so hovering ANYWHERE along the left edge — not one exact spot — pulls
+          the drawer out; the width stays the same 44px real target. */}
       <button
         type="button"
         onClick={() => setPinned((value) => !value)}
         aria-expanded={open}
         aria-controls="nav-drawer-panel"
         aria-label={open ? "Close navigation" : "Open navigation"}
-        className="fixed top-1/2 left-0 z-50 flex h-16 w-11 -translate-y-1/2 items-center justify-center rounded-r-[var(--radius-control)] border border-l-0 border-border bg-surface-raised text-muted shadow-[var(--shadow-card)] hover:text-text"
+        className="fixed inset-y-0 left-0 z-50 flex w-11 items-center justify-center border-r border-border bg-surface-raised text-muted shadow-[var(--shadow-card)] hover:text-text"
       >
         <ChevronRightIcon
           className={`transition-transform ${open ? "rotate-180" : ""}`}
