@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
-import { NavDrawer } from "@/components/NavDrawer";
+import { TopNav } from "@/components/TopNav";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -9,10 +9,11 @@ import { NavDrawer } from "@/components/NavDrawer";
  * check. This is the authoritative one: it asks the database whether the caller is an
  * active member, and RLS is what answers.
  *
- * The only shared chrome is the nav drawer (components/NavDrawer.tsx): a slim handle
- * pinned to the left edge of every page, `fixed` so it sits above the content rather than
- * pushing it — the page never loses width to it, closed or open. The brand mark, Home and
- * the four card destinations, the theme toggle, and Settings all live inside it.
+ * The only shared chrome is the top bar (components/TopNav.tsx): the brand mark, the
+ * theme toggle, and Settings, all grouped on the left — no nav links. It is `fixed` and
+ * auto-hides on scroll down, so `main` reserves its 64px height as static top padding
+ * (`pt-24`) rather than the bar taking real space in flow — content never jumps when it
+ * shows or hides.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const access = await getAccessState();
@@ -24,9 +25,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <NavDrawer />
+      <TopNav />
 
-      <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-6 pt-7 pb-10">
+      <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-6 pt-24 pb-10">
         {children}
       </main>
 

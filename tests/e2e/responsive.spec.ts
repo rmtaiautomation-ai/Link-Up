@@ -128,9 +128,8 @@ for (const theme of THEMES) {
       await signIn(page);
 
       await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD", exact: true })).toBeVisible();
-      // The nav drawer is `fixed` and closed by default — present, but off-canvas, so it
-      // never pushes the card grid around at any width. See tests/e2e/navdrawer.spec.ts.
-      await expect(page.locator("#nav-drawer-panel")).toHaveAttribute("aria-hidden", "true");
+      // The top bar is `fixed`, so it never pushes the card grid around at any width.
+      await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
 
       await assertNoHorizontalOverflow(page, vp.width);

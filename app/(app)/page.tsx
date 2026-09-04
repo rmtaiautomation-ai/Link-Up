@@ -120,9 +120,6 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10">
-      {/* The nav drawer no longer sits in the page's own top row (it is `fixed`, off
-          layout), so this space is free — the title uses it instead of the cards, which
-          keep their exact size (sm:h-80) unchanged. */}
       <header className="flex flex-col items-center gap-3 text-center">
         <h1 className="text-4xl font-bold tracking-tight text-text sm:text-5xl">RH TEAM DASHBOARD</h1>
       </header>

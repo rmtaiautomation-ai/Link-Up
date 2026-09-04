@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
  * the home-page cards that have no page behind them yet). One component so a placeholder
  * cannot quietly grow a real control by accident: there is nowhere in here to put one.
  *
- * The only interactive element is the "Home" link — a direct way back to the card grid
- * that doesn't depend on finding the nav drawer's edge handle.
+ * The only interactive element is the "Home" link — the top bar carries no nav links, so
+ * this is the way back to the card grid.
  */
 export function ComingSoon({
   title,

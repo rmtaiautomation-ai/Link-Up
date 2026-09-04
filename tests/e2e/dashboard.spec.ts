@@ -14,15 +14,14 @@ config({ path: ".env.local", quiet: true });
  * reader with low vision. Follow-ups and Quotes have no page yet, so they stay plain,
  * non-clickable boxes.
  *
- * The only shared chrome is the nav drawer (components/NavDrawer.tsx): `fixed`, so it
- * never takes width away from the page — closed or open, the card grid is the same size.
- * It carries the brand mark, Home + the four card destinations, the theme toggle, and
- * Settings. tests/e2e/navdrawer.spec.ts covers the drawer itself in depth; this file only
- * checks that it exists and that Settings/theme are reachable through it.
+ * The only shared chrome is the top bar (components/TopNav.tsx): the brand mark, the
+ * theme toggle, and Settings, all grouped on the left — no nav links. It is `fixed` and
+ * auto-hides on scroll down / reappears on scroll up; tests/e2e/topnav.spec.ts covers that
+ * behaviour in depth, this file only checks that Settings/theme are reachable.
  *
  * Layout, theme and the 16px floor are already covered generically for "/" by
  * tests/e2e/responsive.spec.ts. What this file adds: the card set, the equal-size rule,
- * the whole-card-link rule, reaching Settings/theme through the drawer, and target size.
+ * the whole-card-link rule, reaching Settings/theme, and target size.
  */
 
 const DEMO_PASSWORD = "RobotsHelper!2026";
@@ -44,26 +43,19 @@ test("the six home cards exist, in order", async ({ page }) => {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
   // Announcements and the Settings card were retired from the grid — Settings moved into
-  // the nav drawer.
+  // the top bar.
   await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
-test("the home page has the nav drawer, off-canvas and inert by default, and the title", async ({
-  page,
-}) => {
+test("the home page has the top bar and the title, and no nav links at all", async ({ page }) => {
   await signIn(page);
-
-  // A CSS-id locator finds it regardless of open state; a role query would not — see
-  // tests/e2e/navdrawer.spec.ts for why (aria-hidden + inert while closed).
-  const panel = page.locator("#nav-drawer-panel");
-  await expect(panel).toHaveCount(1);
-  await expect(panel).toHaveAttribute("aria-hidden", "true");
-
-  const box = await panel.boundingBox();
-  expect(box, "drawer panel should still be in the DOM").toBeTruthy();
-  expect(box!.x + box!.width, "drawer panel should be fully off the left edge").toBeLessThanOrEqual(0);
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /switch to (light|dark)/i })).toBeVisible();
+  // The bar carries no nav links — Home/Meetings/etc. are reached only via the cards.
+  await expect(page.getByRole("link", { name: "Meetings", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
 
   await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();
 });
@@ -166,9 +158,8 @@ test("the sample-data cards carry four rows so they are one size", async ({ page
 });
 
 // ---------------------------------------------------------------------------
-test("Settings, reached through the nav drawer, opens the Settings page", async ({ page }) => {
+test("the Settings icon in the top bar opens the Settings page", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.waitForURL("/settings");
 
@@ -176,7 +167,7 @@ test("Settings, reached through the nav drawer, opens the Settings page", async 
   await expect(page.getByText("demo.admin@example.com")).toBeVisible();
   await expect(page.getByText("Administrator")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  // And a way back to the card grid, in addition to the drawer.
+  // And a way back to the card grid, since the top bar carries no nav links.
   await expect(page.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
 });
 
@@ -217,16 +208,10 @@ test.describe("accessibility — keyboard and target size", () => {
     }
   });
 
-  test("the nav drawer's handle, theme toggle and Settings link are named and sized correctly", async ({
+  test("the top bar's theme toggle and Settings link are named and sized correctly", async ({
     page,
   }) => {
     await signIn(page);
-
-    const handle = page.getByRole("button", { name: "Open navigation" });
-    const handleBox = await handle.boundingBox();
-    expect(handleBox?.width, "drawer handle width").toBeGreaterThanOrEqual(44);
-    expect(handleBox?.height, "drawer handle height").toBeGreaterThanOrEqual(44);
-    await handle.click();
 
     const settingsLink = page.getByRole("link", { name: "Settings", exact: true });
     await expect(settingsLink).toHaveAttribute("href", "/settings");
