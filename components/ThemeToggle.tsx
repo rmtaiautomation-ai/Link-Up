@@ -40,10 +40,13 @@ const getServerSnapshot = (): Theme => "dark";
  * One button, two states — light or dark, nothing in between.
  *
  * A single glyph shows the mode that is currently applied; clicking it flips straight to
- * the other one. Simpler than a three-way "System" control, and a single 44x44 target is
+ * the other one. Simpler than a three-way "System" control, and a single 44px target is
  * easier to find and hit than a row of three, which matters for a reader with low vision.
+ *
+ * `full`: a full-width row with a text label, matching the other rows in the nav drawer,
+ * instead of the compact 44x44 icon-only button used standalone (e.g. the login page).
  */
-export function ThemeToggle() {
+export function ThemeToggle({ full = false }: { full?: boolean }) {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const isDark = theme === "dark";
 
@@ -59,16 +62,34 @@ export function ThemeToggle() {
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }
 
+  const label = isDark ? "Dark mode: switch to light" : "Light mode: switch to dark";
+  const Glyph = isDark ? MoonIcon : SunIcon;
+
+  if (full) {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={isDark}
+        aria-label={label}
+        className="flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-base font-medium text-muted hover:bg-surface hover:text-text"
+      >
+        <Glyph aria-hidden="true" className="shrink-0" width={20} height={20} />
+        {isDark ? "Dark mode" : "Light mode"}
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={toggle}
       aria-pressed={isDark}
-      aria-label={isDark ? "Dark mode: switch to light" : "Light mode: switch to dark"}
+      aria-label={label}
       title={isDark ? "Dark mode" : "Light mode"}
       className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface-raised hover:text-text"
     >
-      {isDark ? <MoonIcon /> : <SunIcon />}
+      <Glyph />
     </button>
   );
 }
