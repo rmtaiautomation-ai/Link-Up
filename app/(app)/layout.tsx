@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { SettingsIcon } from "@/components/icons";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -8,9 +11,10 @@ import { getAccessState } from "@/lib/auth/access";
  * check. This is the authoritative one: it asks the database whether the caller is an
  * active member, and RLS is what answers.
  *
- * There is deliberately no header or navigation bar here any more. The home page (`/`)
- * is a plain grid of cards, and every other screen carries its own "Home" link back.
- * Account details, the theme toggle and Sign out moved to `/settings`.
+ * There is still no navigation bar — the home page (`/`) is a plain grid of cards, and
+ * every other screen carries its own "Home" link back. The only shared chrome is a
+ * top-right icon pair, on every page: the theme toggle, and a Settings icon linking to
+ * `/settings` (which still holds the full account details and Sign out).
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const access = await getAccessState();
@@ -22,6 +26,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-end gap-2 px-6 pt-6">
+        <ThemeToggle />
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface-raised hover:text-text"
+        >
+          <SettingsIcon />
+        </Link>
+      </div>
+
       <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
         {children}
       </main>

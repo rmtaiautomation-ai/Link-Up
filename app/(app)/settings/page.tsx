@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
 import { RoleBadge } from "@/components/RoleBadge";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { SignOutIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -81,9 +80,9 @@ export default async function SettingsPage() {
           Appearance
         </h2>
         <p className="text-base text-muted">
-          The app opens in dark. Choose Light or System (follow your device) if you prefer.
+          The app opens in dark. Use the theme toggle at the top of any page to choose Light
+          or System (follow your device) instead.
         </p>
-        <ThemeToggle />
       </section>
 
       <section

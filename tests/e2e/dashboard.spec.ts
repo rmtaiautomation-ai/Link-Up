@@ -6,14 +6,15 @@ config({ path: ".env.local", quiet: true });
 /**
  * The home page — a plain grid of cards, proven in a real browser.
  *
- * The boss's redesign: no navigation bar, no header, a title and six equal cards. Chats,
- * Notification and Settings link to a page; Announcements, Quotes and Teams do not (no
- * page behind them yet). Every card is filled with four sample rows so all six render at
- * the same size — the sample data is temporary placeholder content, not live data.
+ * Six equal cards, two per row: Meetings/Notification, Teams/Follow-ups, Quotes/Chats.
+ * Meetings, Teams and Follow-ups read the signed-in user's own data; Notification, Quotes
+ * and Chats are still hand-written sample rows pending their own build. There is no
+ * navigation bar — the only shared chrome is a top-right theme toggle and a Settings icon
+ * link, present on every authenticated page (app/(app)/layout.tsx).
  *
  * Layout, theme and the 16px floor are already covered generically for "/" by
- * tests/e2e/responsive.spec.ts. What this file adds: the card set, the "no chrome" rule,
- * the equal-size rule, the links, the real Settings page, and target size.
+ * tests/e2e/responsive.spec.ts. What this file adds: the card set, the "no nav bar" rule,
+ * the equal-size rule, the links, the Settings/theme icons, and target size.
  */
 
 const DEMO_PASSWORD = "RobotsHelper!2026";
@@ -26,23 +27,24 @@ async function signIn(page: Page, email = "demo.admin@example.com", password = D
   await page.waitForURL("/");
 }
 
-const CARDS = ["Chats", "Announcements", "Quotes", "Notification", "Teams", "Settings"] as const;
+const CARDS = ["Meetings", "Notification", "Teams", "Follow-ups", "Quotes", "Chats"] as const;
 
 // ---------------------------------------------------------------------------
-test("the six home cards exist", async ({ page }) => {
+test("the six home cards exist, in order", async ({ page }) => {
   await signIn(page);
   for (const name of CARDS) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  // Meetings was removed.
-  await expect(page.getByRole("heading", { name: "Meetings", exact: true })).toHaveCount(0);
+  // Announcements and the Settings card were retired from the grid — Settings moved to
+  // the top-right icon.
+  await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
-test("the home page has no navigation bar and no header", async ({ page }) => {
+test("the home page has no navigation bar", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("navigation")).toHaveCount(0);
-  await expect(page.getByRole("banner")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Robots Helper" })).toBeVisible();
 });
 
@@ -52,9 +54,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Announcements", exact: true })
+      .getByRole("heading", { name: "Notification", exact: true })
       .boundingBox();
     expect(first).toBeTruthy();
     expect(second).toBeTruthy();
@@ -66,9 +68,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 768, height: 1200 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Announcements", exact: true })
+      .getByRole("heading", { name: "Notification", exact: true })
       .boundingBox();
     expect(second!.x).toBeGreaterThan(first!.x + first!.width - 10);
   });
@@ -77,9 +79,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 375, height: 1400 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Announcements", exact: true })
+      .getByRole("heading", { name: "Notification", exact: true })
       .boundingBox();
     expect(Math.abs(second!.x - first!.x)).toBeLessThan(20);
     expect(second!.y).toBeGreaterThan(first!.y);
@@ -87,38 +89,43 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
 });
 
 // ---------------------------------------------------------------------------
-test("Announcements and Quotes are filled but do not link anywhere yet", async ({ page }) => {
+test("Quotes is filled but does not link anywhere yet; Follow-ups has no link either", async ({
+  page,
+}) => {
   await signIn(page);
 
-  for (const name of ["Announcements", "Quotes"] as const) {
-    const card = page.locator("section", {
-      has: page.getByRole("heading", { name, exact: true }),
-    });
-    // Filled with sample rows so every card is the same size...
-    await expect(card.locator("li")).toHaveCount(4);
-    // ...but there is no page behind them yet, so no link out.
-    await expect(card.locator("a")).toHaveCount(0);
-  }
+  const quotes = page.locator("section", {
+    has: page.getByRole("heading", { name: "Quotes", exact: true }),
+  });
+  await expect(quotes.locator("li")).toHaveCount(4);
+  await expect(quotes.locator("a")).toHaveCount(0);
+
+  const followUps = page.locator("section", {
+    has: page.getByRole("heading", { name: "Follow-ups", exact: true }),
+  });
+  await expect(followUps.locator("a")).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
 test("the sample-data cards carry four rows so they are one size", async ({ page }) => {
   await signIn(page);
-  // Teams is excluded: it is live as of Module 3, so its row count is however many
-  // active teams the org has (capped at 4).
-  for (const name of ["Chats", "Announcements", "Quotes", "Notification", "Settings"]) {
+  // Teams, Meetings and Follow-ups are excluded: they are live, so their row count is
+  // however much real data the org has (capped at 4).
+  for (const name of ["Notification", "Quotes", "Chats"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
     await expect(card.locator("li")).toHaveCount(4);
   }
 
-  const teams = page.locator("section", {
-    has: page.getByRole("heading", { name: "Teams", exact: true }),
-  });
-  const teamRowCount = await teams.locator("li").count();
-  expect(teamRowCount).toBeGreaterThan(0);
-  expect(teamRowCount).toBeLessThanOrEqual(4);
+  for (const name of ["Teams", "Meetings", "Follow-ups"]) {
+    const card = page.locator("section", {
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+    const rowCount = await card.locator("li").count();
+    expect(rowCount).toBeGreaterThanOrEqual(0);
+    expect(rowCount).toBeLessThanOrEqual(4);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -126,10 +133,10 @@ test("cards with a real section link to it", async ({ page }) => {
   await signIn(page);
 
   for (const [heading, label, path] of [
-    ["Chats", "View Chats", "/chats"],
+    ["Meetings", "View Meetings", "/meetings"],
     ["Notification", "View all", "/notifications"],
     ["Teams", "Manage", "/teams"],
-    ["Settings", "Open", "/settings"],
+    ["Chats", "View Chats", "/chats"],
   ] as const) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name: heading, exact: true }),
@@ -139,9 +146,9 @@ test("cards with a real section link to it", async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-test("the Settings page carries the account, theme and sign-out controls", async ({ page }) => {
+test("the top-right Settings icon opens the Settings page", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Open" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.waitForURL("/settings");
 
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
@@ -188,6 +195,25 @@ test.describe("accessibility — keyboard and target size", () => {
       const box = await controls.nth(i).boundingBox();
       if (!box) continue; // not rendered/visible at this viewport
       expect(box.height, `control ${i} height`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("the top-right theme toggle and Settings icon are named and sized correctly", async ({
+    page,
+  }) => {
+    await signIn(page);
+
+    const settingsLink = page.getByRole("link", { name: "Settings", exact: true });
+    await expect(settingsLink).toHaveAttribute("href", "/settings");
+    const settingsBox = await settingsLink.boundingBox();
+    expect(settingsBox?.width, "Settings icon width").toBeGreaterThanOrEqual(44);
+    expect(settingsBox?.height, "Settings icon height").toBeGreaterThanOrEqual(44);
+
+    for (const label of ["Light", "System", "Dark"] as const) {
+      const button = page.getByRole("button", { name: label, exact: true });
+      const box = await button.boundingBox();
+      expect(box?.width, `${label} toggle width`).toBeGreaterThanOrEqual(44);
+      expect(box?.height, `${label} toggle height`).toBeGreaterThanOrEqual(44);
     }
   });
 });

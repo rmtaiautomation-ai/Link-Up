@@ -1,42 +1,33 @@
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
+import { getFollowUps, getUpcomingMeetings } from "@/lib/dashboard/queries";
+import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
 import { Logo } from "@/components/Logo";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
-  AnnouncementIcon,
   BellIcon,
   ChatIcon,
+  CheckCircleIcon,
+  MeetingIcon,
   QuoteIcon,
-  SettingsIcon,
   UsersIcon,
 } from "@/components/icons";
 
 /**
- * The Robots Helper home — a grid of six equal cards.
+ * The Robots Helper home — a grid of six equal cards, two per row:
+ *   Meetings · Notification
+ *   Teams · Follow-ups
+ *   Quotes · Chats
  *
- * TEMPORARY DATA: Chats / Announcements / Quotes / Notification below are hand-written
- * sample rows, not live data. They exist so the card sizing and layout can be reviewed
- * with every card full and identical. Each SAMPLE_* array gets swapped for a real query
- * when that section is actually built. The Teams card IS live as of Module 3.
+ * TEMPORARY DATA: Quotes, Notification and Chats below are still hand-written sample
+ * rows, not live queries — each exists so the card keeps the same size as its live
+ * siblings until that section is actually built. Meetings, Teams and Follow-ups read the
+ * signed-in user's own data.
  *
  * Every card renders the same shape — a four-item list of `primary` + `secondary` — and
  * DashboardCard pins the box to a fixed height (`sm:h-80`), so the six cards are exactly
  * one size on desktop and tablet.
  */
-
-const SAMPLE_CHATS: { primary: string; secondary: string }[] = [
-  { primary: "Alan Turing", secondary: "“The staging build is green — ready for review.”" },
-  { primary: "Grace Hopper", secondary: "“Pushed the intake-form automation, take a look.”" },
-  { primary: "Ada Lovelace", secondary: "“Can we move the 3 PM sync to tomorrow?”" },
-  { primary: "Katherine Johnson", secondary: "“Client approved the revised estimate.”" },
-];
-
-const SAMPLE_ANNOUNCEMENTS: { primary: string; secondary: string }[] = [
-  { primary: "Office closed Friday for the long weekend", secondary: "Posted 2d ago" },
-  { primary: "New expense policy takes effect Oct 1", secondary: "Posted 4d ago" },
-  { primary: "Q3 all-hands recording is now available", secondary: "Posted 1w ago" },
-  { primary: "Welcome to the team, Priya Nair", secondary: "Posted 1w ago" },
-];
 
 const SAMPLE_QUOTES: { primary: string; secondary: string }[] = [
   { primary: "Sunrise Solar — $12,400", secondary: "Sent · awaiting approval" },
@@ -52,11 +43,11 @@ const SAMPLE_NOTIFICATIONS: { primary: string; secondary: string }[] = [
   { primary: "Follow-up due today — XYZ Roofing", secondary: "1d ago" },
 ];
 
-const SETTINGS_ROWS: { primary: string; secondary: string }[] = [
-  { primary: "Account", secondary: "Name, email, and role" },
-  { primary: "Appearance", secondary: "Light, dark, or follow device" },
-  { primary: "Organization", secondary: "People & teams" },
-  { primary: "Session", secondary: "Sign out" },
+const SAMPLE_CHATS: { primary: string; secondary: string }[] = [
+  { primary: "Alan Turing", secondary: "“The staging build is green — ready for review.”" },
+  { primary: "Grace Hopper", secondary: "“Pushed the intake-form automation, take a look.”" },
+  { primary: "Ada Lovelace", secondary: "“Can we move the 3 PM sync to tomorrow?”" },
+  { primary: "Katherine Johnson", secondary: "“Client approved the revised estimate.”" },
 ];
 
 /** One row shape for every card, so all six fill to the same height. */
@@ -80,11 +71,10 @@ export default async function HomePage() {
   const access = await getAccessState();
   if (access.kind !== "allowed") return null; // The layout has already redirected.
 
-  const { membership } = access;
-
-  // The Teams card is live: the caller's active teams with member counts, most-populated
-  // first, capped to what fits the card. "Manage" opens the full Teams area.
+  const { viewer, membership } = access;
   const supabase = await createClient();
+
+  // The Teams card: the caller's active teams with member counts, most-populated first.
   const { data: teamRowsRaw } = await supabase
     .from("teams")
     .select("id, name")
@@ -109,6 +99,21 @@ export default async function HomePage() {
       secondary: `${t.count} ${t.count === 1 ? "member" : "members"}`,
     }));
 
+  const [meetings, followUps] = await Promise.all([
+    getUpcomingMeetings(viewer.userId, 4),
+    getFollowUps(membership.orgId, 4),
+  ]);
+
+  const meetingRows = meetings.map((m) => ({
+    primary: m.clientName ?? m.title,
+    secondary: [m.companyName, formatMeetingTime(m.startsAt), m.purpose].filter(Boolean).join(" · "),
+  }));
+
+  const followUpRows = followUps.map((f) => ({
+    primary: f.companyName ?? f.clientName,
+    secondary: `${f.label} · ${formatDueDate(f.dueOn)}`,
+  }));
+
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col items-center gap-3 text-center">
@@ -117,16 +122,16 @@ export default async function HomePage() {
       </header>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <DashboardCard title="Chats" icon={<ChatIcon />} action={{ href: "/chats", label: "View Chats" }}>
-          <CardList rows={SAMPLE_CHATS} />
-        </DashboardCard>
-
-        <DashboardCard title="Announcements" icon={<AnnouncementIcon />}>
-          <CardList rows={SAMPLE_ANNOUNCEMENTS} />
-        </DashboardCard>
-
-        <DashboardCard title="Quotes" icon={<QuoteIcon />}>
-          <CardList rows={SAMPLE_QUOTES} />
+        <DashboardCard
+          title="Meetings"
+          icon={<MeetingIcon />}
+          action={{ href: "/meetings", label: "View Meetings" }}
+        >
+          {meetingRows.length === 0 ? (
+            <p className="text-base text-muted">No upcoming meetings.</p>
+          ) : (
+            <CardList rows={meetingRows} />
+          )}
         </DashboardCard>
 
         <DashboardCard
@@ -145,12 +150,20 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard
-          title="Settings"
-          icon={<SettingsIcon />}
-          action={{ href: "/settings", label: "Open" }}
-        >
-          <CardList rows={SETTINGS_ROWS} />
+        <DashboardCard title="Follow-ups" icon={<CheckCircleIcon />}>
+          {followUpRows.length === 0 ? (
+            <p className="text-base text-muted">No active follow-ups.</p>
+          ) : (
+            <CardList rows={followUpRows} />
+          )}
+        </DashboardCard>
+
+        <DashboardCard title="Quotes" icon={<QuoteIcon />}>
+          <CardList rows={SAMPLE_QUOTES} />
+        </DashboardCard>
+
+        <DashboardCard title="Chats" icon={<ChatIcon />} action={{ href: "/chats", label: "View Chats" }}>
+          <CardList rows={SAMPLE_CHATS} />
         </DashboardCard>
       </div>
     </div>
