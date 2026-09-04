@@ -8,13 +8,17 @@ config({ path: ".env.local", quiet: true });
  *
  * Six equal cards, two per row: Meetings/Notification, Teams/Follow-ups, Quotes/Chats.
  * Meetings, Teams and Follow-ups read the signed-in user's own data; Notification, Quotes
- * and Chats are still hand-written sample rows pending their own build. There is no
- * navigation bar — the only shared chrome is a top-right theme toggle and a Settings icon
- * link, present on every authenticated page (app/(app)/layout.tsx).
+ * and Chats are still hand-written sample rows pending their own build. Meetings,
+ * Notification, Teams and Chats each have a real page, and the WHOLE card box is the link
+ * to it (no separate "View all" / "Manage" text) — a big target beats a small one for a
+ * reader with low vision. Follow-ups and Quotes have no page yet, so they stay plain,
+ * non-clickable boxes. There is no navigation bar — the only shared chrome is a top-right
+ * theme toggle and a Settings icon link, present on every authenticated page
+ * (app/(app)/layout.tsx).
  *
  * Layout, theme and the 16px floor are already covered generically for "/" by
  * tests/e2e/responsive.spec.ts. What this file adds: the card set, the "no nav bar" rule,
- * the equal-size rule, the links, the Settings/theme icons, and target size.
+ * the equal-size rule, the whole-card-link rule, the Settings/theme icons, and target size.
  */
 
 const DEMO_PASSWORD = "RobotsHelper!2026";
@@ -89,21 +93,38 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
 });
 
 // ---------------------------------------------------------------------------
-test("Quotes is filled but does not link anywhere yet; Follow-ups has no link either", async ({
+test("the four cards with a real page are one whole clickable link, the other two are not", async ({
   page,
 }) => {
   await signIn(page);
+  const LINKED: Record<string, string> = {
+    Meetings: "/meetings",
+    Notification: "/notifications",
+    Teams: "/teams",
+    Chats: "/chats",
+  };
 
-  const quotes = page.locator("section", {
-    has: page.getByRole("heading", { name: "Quotes", exact: true }),
-  });
-  await expect(quotes.locator("li")).toHaveCount(4);
-  await expect(quotes.locator("a")).toHaveCount(0);
+  for (const name of CARDS) {
+    const card = page.locator("section", {
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+    const href = LINKED[name];
+    if (href) {
+      // Exactly one link — the whole box — no separate "View all" / "Manage" text.
+      const link = card.getByRole("link", { name: `Open ${name}`, exact: true });
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute("href", href);
+    } else {
+      await expect(card.locator("a")).toHaveCount(0);
+    }
+  }
+});
 
-  const followUps = page.locator("section", {
-    has: page.getByRole("heading", { name: "Follow-ups", exact: true }),
-  });
-  await expect(followUps.locator("a")).toHaveCount(0);
+// ---------------------------------------------------------------------------
+test("clicking the Teams card opens the Teams page", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Open Teams", exact: true }).click();
+  await page.waitForURL("/teams");
 });
 
 // ---------------------------------------------------------------------------
@@ -129,23 +150,6 @@ test("the sample-data cards carry four rows so they are one size", async ({ page
 });
 
 // ---------------------------------------------------------------------------
-test("cards with a real section link to it", async ({ page }) => {
-  await signIn(page);
-
-  for (const [heading, label, path] of [
-    ["Meetings", "View Meetings", "/meetings"],
-    ["Notification", "View all", "/notifications"],
-    ["Teams", "Manage", "/teams"],
-    ["Chats", "View Chats", "/chats"],
-  ] as const) {
-    const card = page.locator("section", {
-      has: page.getByRole("heading", { name: heading, exact: true }),
-    });
-    await expect(card.getByRole("link", { name: label })).toHaveAttribute("href", path);
-  }
-});
-
-// ---------------------------------------------------------------------------
 test("the top-right Settings icon opens the Settings page", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
@@ -164,9 +168,11 @@ test("the top-right Settings icon opens the Settings page", async ({ page }) => 
 });
 
 // ---------------------------------------------------------------------------
-test("a placeholder section links back to the home grid", async ({ page }) => {
+test("the Chats card opens its placeholder, which links back to the home grid", async ({
+  page,
+}) => {
   await signIn(page);
-  await page.getByRole("link", { name: "View Chats" }).click();
+  await page.getByRole("link", { name: "Open Chats", exact: true }).click();
   await page.waitForURL("/chats");
   await page.getByRole("link", { name: "Home" }).click();
   await page.waitForURL("/");

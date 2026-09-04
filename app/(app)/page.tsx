@@ -24,6 +24,11 @@ import {
  * siblings until that section is actually built. Meetings, Teams and Follow-ups read the
  * signed-in user's own data.
  *
+ * Meetings, Notification, Teams and Chats each have a real page to go to — the whole card
+ * box is the link (no separate "View all" / "Manage" text), per feedback: a big target
+ * beats a small one for a reader with low vision. Follow-ups and Quotes have no page yet,
+ * so they stay plain, non-clickable boxes.
+ *
  * Every card renders the same shape — a four-item list of `primary` + `secondary` — and
  * DashboardCard pins the box to a fixed height (`sm:h-80`), so the six cards are exactly
  * one size on desktop and tablet.
@@ -122,12 +127,7 @@ export default async function HomePage() {
       </header>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <DashboardCard
-          title="Meetings"
-          icon={<MeetingIcon />}
-          accent="meetings"
-          action={{ href: "/meetings", label: "View Meetings" }}
-        >
+        <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
           {meetingRows.length === 0 ? (
             <p className="text-base text-muted">No upcoming meetings.</p>
           ) : (
@@ -135,21 +135,11 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard
-          title="Notification"
-          icon={<BellIcon />}
-          accent="notification"
-          action={{ href: "/notifications", label: "View all" }}
-        >
+        <DashboardCard title="Notification" icon={<BellIcon />} accent="notification" href="/notifications">
           <CardList rows={SAMPLE_NOTIFICATIONS} />
         </DashboardCard>
 
-        <DashboardCard
-          title="Teams"
-          icon={<UsersIcon />}
-          accent="teams"
-          action={{ href: "/teams", label: "Manage" }}
-        >
+        <DashboardCard title="Teams" icon={<UsersIcon />} accent="teams" href="/teams">
           {teamRows.length === 0 ? (
             <p className="text-base text-muted">No teams yet.</p>
           ) : (
@@ -169,12 +159,7 @@ export default async function HomePage() {
           <CardList rows={SAMPLE_QUOTES} />
         </DashboardCard>
 
-        <DashboardCard
-          title="Chats"
-          icon={<ChatIcon />}
-          accent="chats"
-          action={{ href: "/chats", label: "View Chats" }}
-        >
+        <DashboardCard title="Chats" icon={<ChatIcon />} accent="chats" href="/chats">
           <CardList rows={SAMPLE_CHATS} />
         </DashboardCard>
       </div>
