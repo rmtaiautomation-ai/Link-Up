@@ -1,5 +1,6 @@
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
+import { Logo } from "@/components/Logo";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
   AnnouncementIcon,
@@ -110,10 +111,9 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <span aria-hidden="true" className="block h-1 w-12 rounded-full bg-accent" />
-        <h1 className="text-3xl font-bold text-text">Welcome to Robots Helper</h1>
-        <p className="text-lg text-muted">{membership.orgName}</p>
+      <header className="flex flex-col items-center gap-3 text-center">
+        <Logo size={48} />
+        <h1 className="text-3xl font-bold text-text">Robots Helper</h1>
       </header>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">

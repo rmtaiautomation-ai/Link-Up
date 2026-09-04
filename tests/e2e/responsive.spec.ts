@@ -127,7 +127,7 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await signIn(page);
 
-      await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Robots Helper", exact: true })).toBeVisible();
       // The home page is a plain card grid now — no header, no navigation bar.
       await expect(page.getByRole("navigation")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();

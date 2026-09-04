@@ -43,7 +43,7 @@ test("the home page has no navigation bar and no header", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(page.getByRole("banner")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Welcome to Robots Helper" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Robots Helper" })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -163,7 +163,7 @@ test("a placeholder section links back to the home grid", async ({ page }) => {
   await page.waitForURL("/chats");
   await page.getByRole("link", { name: "Home" }).click();
   await page.waitForURL("/");
-  await expect(page.getByRole("heading", { name: "Welcome to Robots Helper" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Robots Helper" })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
