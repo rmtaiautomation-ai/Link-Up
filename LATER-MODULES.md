@@ -5,30 +5,44 @@ arrives mid-build that matches an entry here, it gets written down here and buil
 not get quietly added to the current module.
 
 Progress: **Module 1** (Foundation, Organization, Login) — done. **Module 2** (Dashboard) —
-done, approved. **Module 3** (People & Teams) — in progress (`MODULE-3-PLAN.md`).
+done, approved. **Module 3** (People & Teams) — done, approved 2026-09-07
+(`docs/MODULE-3-COMPLETION-REPORT.md`). **Module 4** (Chat & Conversations) — in progress
+(`MODULE-4-PLAN.md`).
 
 ## Deferred features
 
 | Feature | Notes captured so far |
 |---|---|
 | Dashboard (the dashboard itself, and its widgets) | Module 2 |
-| Chat, message reactions | — |
-| Voice messages, voice transcription | — |
-| Read Aloud (TTS) interface | Permission key `accessibility.read_aloud` exists in Module 1; the interface does not |
 | 2FA enrolment UI, AAL2 step-up, recovery codes | Schema flag + role requirement exist in Module 1; the flow does not |
-| Jitsi meetings, meeting recording | — |
-| Cal.com scheduling | — |
-| Client records, client pipeline | — |
-| Notifications | — |
-| Google Drive integration | — |
-| Global search | — |
+| Jitsi meetings, meeting lobby, meeting recording, client guest access | Module 4 spec §41 — still out |
+| Cal.com scheduling | Module 4 spec §41 — still out |
+| Client records, client pipeline | Module 4 spec §41 — still out |
+| Notifications (the engine and the advanced system) | Module 4 spec §41. The `notifications` table exists from Module 2; the delivery engine does not |
+| Google Drive integration | Module 4 spec §11/§41: Drive is the intended long-term home for chat attachments, but the folder-organisation system is a later module. Module 4's attachment architecture is built to stay compatible |
+| Global search | Module 4 spec §41. Voice transcripts are stored partly so this is possible later (§19) |
 | Follow-up system | — |
-| Team invitations UI | Invited status exists in the schema; the UI does not. Module 3 spec §30: invite-by-email + generate-invite-link are a later module; Module 3's People/Teams architecture stays compatible |
-| Permanent team deletion | Module 3 spec §17: Primary-Admin-only, strong confirmation. Deferred from Module 3 — archive/restore only; `DELETE` is revoked DB-wide. Build when it can be done safely |
-| Chat / Call from People & Teams screens | Module 3 spec §28: placeholders only in Module 3; real Chat is Module 4 |
-| Full admin settings screens | — |
-| PWA / offline | Nothing in Module 1 blocks it (`app/manifest.ts` later) |
-| Hosting / deployment | Deferred per plan §1.6d — local only for Module 1 |
+| Team invitations UI | Invited status exists in the schema; the UI does not. Module 3 spec §30 / Module 4 spec §41: invite-by-email + invite-link are a later module |
+| Permanent team deletion | Module 3 spec §17: Primary-Admin-only, strong confirmation. Archive/restore only for now; `DELETE` is revoked DB-wide. Build when it can be done safely |
+| Full admin settings screens | Module 4 spec §41 — still out |
+| Complete realtime presence system | Module 4 spec §26: Chat stays compatible with the Modules 1–3 status model; the full presence system is refined later |
+| PWA / offline app shell | Nothing blocks it (`app/manifest.ts` later). Note: Module 4 does build *chat* offline handling (spec §39) — that is not the same thing as making the whole app a PWA |
+| Hosting / deployment | Deferred per Module 1 plan §1.6d — local only so far |
+
+## Excluded by design — not deferred
+
+These were **decided against**, not postponed. Do not build them later thinking they were simply
+out of time.
+
+| Thing | Why |
+|---|---|
+| Message threads / nested replies / a Reply action | Module 4 spec §1, §3, §14 — one chronological stream per conversation, deliberately |
+| Read / Seen status ("Seen at 9:42 PM") | Module 4 spec §23 — Sent and Delivered only, deliberately |
+| Extra team channels (General, Announcements, Projects, Random, AI Agent, Client Outreach) | Module 4 spec §28 — exactly one shared conversation per team |
+| An "Edited" label on edited messages | Module 4 spec §20 — the message just shows its corrected version |
+| "Message deleted" tombstones | Module 4 spec §21 — a deleted message disappears completely from the conversation |
+| GIF search, stickers, a formatting toolbar | Module 4 spec §10 — keep the composer simple |
+| Read Aloud as a team-wide feature | Module 4 spec §15 — it is an accessibility feature for the Primary Admin specifically, and must not exist in anyone else's interface |
 
 ## Notes for later
 
@@ -39,3 +53,15 @@ _(Add dated notes here when something is deferred mid-build, so the reason is no
   need; `DELETE` stays revoked from every application role. The invitation workflow's
   future shapes (invite-by-email, invite-link) are compatible with Module 3's
   `org_members.status = 'invited'` and the `team_members` many-to-many.
+
+- **2026-09-07** — Module 4 confirms **100 MB attachments are not reachable on the current
+  plan**. Supabase's Free plan hard-caps a single upload at **50 MB** (1 GB total storage);
+  the spec asks for 100 MB (§11). Module 4 builds the whole mechanism with the limit as a
+  single constant, shipping at 50 MB, so raising it to 100 MB is a one-number change if
+  Horace approves Supabase Pro (~$25/mo). Flagged for his decision in the completion report.
+
+- **2026-09-07** — Module 4 uses **browser-native speech recognition** for voice transcripts
+  and browser-native speech synthesis for Read Aloud. Documented API cost: **$0**. The
+  trade-off is Chrome/Edge only; audio always remains playable regardless, and an
+  untranscribable recording is a first-class state rather than a failure. Swapping in a paid
+  transcription API later touches one module, not the schema.

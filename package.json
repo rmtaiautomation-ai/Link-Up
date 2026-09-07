@@ -36,7 +36,8 @@
     "test:policy": "vitest run",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "seed:demo": "node scripts/seed-demo-users.mjs"
+    "seed:demo": "node scripts/seed-demo-users.mjs",
+    "build:sql": "node scripts/build-sql.mjs"
   },
   "private": true
 }

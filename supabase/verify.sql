@@ -52,13 +52,17 @@ with checks as (
   where n.nspname = 'public' and p.prosecdef and p.proname = 'is_conversation_participant'
 
   union all
-  select 'Module 2 tables reject writes (INSERT/UPDATE/DELETE all revoked)',
+  -- Module 4 note: 'messages' deliberately leaves this list. The chat module grants
+  -- INSERT and UPDATE on it (never DELETE), gated by the participation policies and the
+  -- enforce_message_column_permissions trigger. Every other Module 2 table is still
+  -- read-only, and this check proves none of them quietly gained a write path.
+  select 'Module 2 read-only tables still reject writes (messages excluded — see Module 4)',
          count(*)::text || ' privilege(s) still granted',
          count(*) = 0
   from information_schema.table_privileges
   where table_schema = 'public'
     and table_name in ('meetings','meeting_participants','client_bookings','conversations',
-                       'conversation_participants','messages','client_follow_ups','notifications')
+                       'conversation_participants','client_follow_ups','notifications')
     and privilege_type in ('INSERT','UPDATE','DELETE')
     and grantee in ('authenticated','anon')
 
@@ -229,6 +233,98 @@ with checks as (
          value not like 'REPLACE_WITH%'
   from public.app_config where key = 'primary_admin_email'
 
+
+  union all
+  select 'Module 4: chat tables created (4 expected)',
+         count(*)::text || ' found',
+         count(*) = 4
+  from pg_tables
+  where schemaname = 'public'
+    and tablename in ('message_reactions','message_attachments','voice_messages','message_deliveries')
+
+  union all
+  select 'Module 4: message column-permission trigger exists',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'messages_enforce_column_permissions' and not tgisinternal
+
+  union all
+  select 'Module 4: last_message_at trigger exists',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'messages_touch_conversation' and not tgisinternal
+
+  union all
+  select 'Module 4: chat functions are SECURITY DEFINER (6 expected)',
+         count(*)::text || ' found',
+         count(*) = 6
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef
+    and p.proname in ('can_access_message','message_org_id','is_message_sender',
+                      'open_direct_conversation','team_conversation_id','read_aloud_message')
+
+  union all
+  select 'Module 4: messages.delete_any exists and is Primary-Admin-only by default',
+         count(*)::text || ' role default(s) — expected 1 (primary_admin)',
+         count(*) = 1
+  from public.role_permissions
+  where permission_key = 'messages.delete_any'
+
+  union all
+  select 'Module 4: Administrator does not hold messages.delete_any by default',
+         count(*)::text || ' found (expected 0)',
+         count(*) = 0
+  from public.role_permissions
+  where role = 'administrator' and permission_key = 'messages.delete_any'
+
+  union all
+  select 'Module 4: chat tables still grant no DELETE',
+         count(*)::text || ' privilege(s) still granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public'
+    and table_name in ('messages','message_reactions','message_attachments',
+                       'voice_messages','message_deliveries')
+    and privilege_type = 'DELETE' and grantee in ('authenticated','anon')
+
+  union all
+  -- Creation must stay funnelled through open_direct_conversation() and
+  -- team_conversation_id(); a direct INSERT grant here would be a second, untested door.
+  select 'Module 4: conversations still reject direct writes',
+         count(*)::text || ' privilege(s) still granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public'
+    and table_name in ('conversations','conversation_participants')
+    and privilege_type in ('INSERT','UPDATE','DELETE')
+    and grantee in ('authenticated','anon')
+
+  union all
+  select 'Module 4: one conversation per team is enforced by a unique index',
+         coalesce(max(indexname), 'MISSING'),
+         count(*) = 1
+  from pg_indexes
+  where schemaname = 'public' and indexname = 'conversations_one_per_team'
+
+  union all
+  select 'Module 4: chat-attachments bucket exists and is private',
+         coalesce(max(case when public then 'PUBLIC — should be private'
+                           else 'private, limit ' || (file_size_limit / 1048576)::text || ' MB' end),
+                  'MISSING'),
+         count(*) filter (where not public) = 1
+  from storage.buckets
+  where id = 'chat-attachments'
+
+  union all
+  select 'Module 4: realtime publishes the chat tables (3 expected)',
+         count(*)::text || ' found',
+         count(*) = 3
+  from pg_publication_tables
+  where pubname = 'supabase_realtime' and schemaname = 'public'
+    and tablename in ('messages','message_reactions','message_deliveries')
 )
 select case when ok then 'PASS' else 'FAIL' end as result, check_name, detail
 from checks
