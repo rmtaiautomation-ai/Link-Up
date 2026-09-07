@@ -42,19 +42,20 @@ begin
   delete from public.member_permissions
   where org_member_id in (select id from public.org_members where org_id = any(v_org_ids));
 
-  delete from public.team_members
-  where team_id in (select id from public.teams where org_id = any(v_org_ids));
-
-  delete from public.teams where org_id = any(v_org_ids);
-
-  -- Module 2 Dashboard fixtures. Child rows (participants, messages) go first, then
-  -- the tables org_members/organizations are actually referenced by, so the deletes
-  -- below don't hit a foreign-key violation on the way out.
+  -- Conversations go BEFORE teams: Module 4 gave a team conversation a team_id foreign
+  -- key, so deleting a test team while its conversation still exists is a constraint
+  -- violation that would break teardown for the whole suite. Child rows first as always;
+  -- reactions, attachments, voice rows and delivery receipts all cascade from messages.
   delete from public.messages
   where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
   delete from public.conversation_participants
   where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
   delete from public.conversations where org_id = any(v_org_ids);
+
+  delete from public.team_members
+  where team_id in (select id from public.teams where org_id = any(v_org_ids));
+
+  delete from public.teams where org_id = any(v_org_ids);
 
   delete from public.meeting_participants
   where meeting_id in (select id from public.meetings where org_id = any(v_org_ids));
