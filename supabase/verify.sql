@@ -257,14 +257,15 @@ with checks as (
   where tgname = 'messages_touch_conversation' and not tgisinternal
 
   union all
-  select 'Module 4: chat functions are SECURITY DEFINER (6 expected)',
+  select 'Module 4: chat functions are SECURITY DEFINER (7 expected)',
          count(*)::text || ' found',
-         count(*) = 6
+         count(*) = 7
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
     and p.proname in ('can_access_message','message_org_id','is_message_sender',
-                      'open_direct_conversation','team_conversation_id','read_aloud_message')
+                      'open_direct_conversation','team_conversation_id','read_aloud_message',
+                      'delete_message')
 
   union all
   select 'Module 4: messages.delete_any exists and is Primary-Admin-only by default',

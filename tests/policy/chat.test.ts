@@ -599,14 +599,30 @@ describe("Chat — editing a message (spec §20)", () => {
 
 // ===========================================================================
 describe("Chat — deleting a message (spec §21, §22, §44)", () => {
-  test("the author can delete their own message, and it disappears for everyone", async () => {
+  test("a raw direct UPDATE cannot set deleted_at — delete_message() is the only path", async () => {
+    // PostgreSQL enforces messages_select_participant's "deleted_at is null" against the
+    // row an UPDATE produces, independent of the UPDATE policy — confirmed directly with
+    // a raw request carrying "Prefer: return=minimal", which failed identically. That is
+    // real, intentional PostgreSQL behaviour (a table's SELECT policy also gates UPDATE,
+    // so you cannot casually move a row somewhere you could no longer see it), and
+    // deleting a message is exactly that transition on purpose. delete_message() exists
+    // because of this, not despite it — see migration 20260907000600.
     const conv = await seedDirectConversation([world.teamMember.userId, world.teamLeader.userId]);
-    const messageId = await seedMessage(conv, world.teamMember.userId, "regretted");
+    const messageId = await seedMessage(conv, world.teamMember.userId, "raw update should fail");
 
     const { error } = await world.teamMember.client
       .from("messages")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", messageId);
+    expect(error).not.toBeNull();
+    expect((await readMessage(messageId))?.deleted_at).toBeNull();
+  });
+
+  test("the author can delete their own message, and it disappears for everyone", async () => {
+    const conv = await seedDirectConversation([world.teamMember.userId, world.teamLeader.userId]);
+    const messageId = await seedMessage(conv, world.teamMember.userId, "regretted");
+
+    const { error } = await world.teamMember.client.rpc("delete_message", { p_message_id: messageId });
     expect(error).toBeNull();
 
     // Spec §21: gone completely — including for its own author. No tombstone.
@@ -632,11 +648,7 @@ describe("Chat — deleting a message (spec §21, §22, §44)", () => {
     const conv = await seedDirectConversation([world.teamMember.userId, world.teamLeader.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "not yours to delete");
 
-    const { error } = await world.teamLeader.client
-      .from("messages")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", messageId)
-      .select("id");
+    const { error } = await world.teamLeader.client.rpc("delete_message", { p_message_id: messageId });
     expect(error).not.toBeNull();
     expect((await readMessage(messageId))?.deleted_at).toBeNull();
   });
@@ -645,10 +657,7 @@ describe("Chat — deleting a message (spec §21, §22, §44)", () => {
     const conv = await seedDirectConversation([world.primaryAdmin.userId, world.teamMember.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "admin will remove this");
 
-    const { error } = await world.primaryAdmin.client
-      .from("messages")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", messageId);
+    const { error } = await world.primaryAdmin.client.rpc("delete_message", { p_message_id: messageId });
     expect(error).toBeNull();
 
     const row = await readMessage(messageId);
@@ -663,11 +672,7 @@ describe("Chat — deleting a message (spec §21, §22, §44)", () => {
     const conv = await seedDirectConversation([world.administrator.userId, world.teamMember.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "administrator cannot remove this");
 
-    const { error } = await world.administrator.client
-      .from("messages")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", messageId)
-      .select("id");
+    const { error } = await world.administrator.client.rpc("delete_message", { p_message_id: messageId });
     expect(error).not.toBeNull();
     expect((await readMessage(messageId))?.deleted_at).toBeNull();
   });
@@ -677,12 +682,22 @@ describe("Chat — deleting a message (spec §21, §22, §44)", () => {
     const conv = await seedDirectConversation([moderator.userId, world.teamMember.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "granted moderator removes this");
 
-    const { error } = await moderator.client
-      .from("messages")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", messageId);
+    const { error } = await moderator.client.rpc("delete_message", { p_message_id: messageId });
     expect(error).toBeNull();
     expect((await readMessage(messageId))?.deleted_at).not.toBeNull();
+  });
+
+  test("delete_message() rejects a message id from a conversation you cannot see", async () => {
+    // The coarse participation gate that RLS would normally supply is re-implemented
+    // explicitly inside delete_message() (via can_access_message), precisely because
+    // this function's internal UPDATE bypasses RLS entirely. This proves that gate is
+    // actually there, not merely assumed.
+    const conv = await seedDirectConversation([world.teamMember.userId, world.teamLeader.userId]);
+    const messageId = await seedMessage(conv, world.teamMember.userId, "not the administrator's business");
+
+    const { error } = await world.administrator.client.rpc("delete_message", { p_message_id: messageId });
+    expect(error).not.toBeNull();
+    expect((await readMessage(messageId))?.deleted_at).toBeNull();
   });
 
   test("a deleted message cannot be undeleted or edited afterwards", async () => {
