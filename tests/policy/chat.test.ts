@@ -62,8 +62,23 @@ async function seedDirectConversation(userIds: string[]) {
   return data.id as string;
 }
 
-/** Creates the one team conversation for a team, bypassing RLS. */
+/**
+ * Finds or creates the one team conversation for a team, bypassing RLS.
+ *
+ * Find-first, because conversations_one_per_team (spec §28) means a second INSERT for a
+ * team that already has one fails on a unique-index violation — correctly so. Several
+ * tests in this file share world.orgATeamId across the fixture's whole lifetime, so this
+ * has to be idempotent the same way team_conversation_id() is for a real caller.
+ */
 async function seedTeamConversation(teamId: string, orgId = world.orgAId) {
+  const { data: existing } = await admin
+    .from("conversations")
+    .select("id")
+    .eq("team_id", teamId)
+    .eq("kind", "team")
+    .maybeSingle();
+  if (existing) return existing.id as string;
+
   const { data, error } = await admin
     .from("conversations")
     .insert({ org_id: orgId, kind: "team", team_id: teamId })
@@ -80,6 +95,21 @@ async function seedMessage(conversationId: string, senderId: string, body = "hel
     .select("id")
     .single();
   if (error || !data) throw new Error(`seedMessage: ${error?.message}`);
+  return data.id as string;
+}
+
+/** A fresh, dedicated team — for tests that need an exact message count on its chat. */
+async function makeTeam(label: string) {
+  const { data, error } = await admin
+    .from("teams")
+    .insert({
+      org_id: world.orgAId,
+      name: `Chat test ${label}`,
+      slug: `chat-test-${label}-${world.runId}-${Math.random().toString(36).slice(2, 6)}`,
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`makeTeam: ${error?.message}`);
   return data.id as string;
 }
 
@@ -331,10 +361,15 @@ describe("Chat — team conversations (spec §28, §29, §30)", () => {
   });
 
   test("removing someone from a team revokes their chat access on the SAME token (spec §30)", async () => {
-    const rowId = await joinTeam(world.teamLeader.userId, world.orgATeamId);
-    await joinTeam(world.teamLeader.userId, world.orgATeamId2);
-    const removedFrom = await seedTeamConversation(world.orgATeamId);
-    const stillOn = await seedTeamConversation(world.orgATeamId2);
+    // Dedicated teams, not the shared fixture teams — this test asserts an EXACT
+    // message count, which the shared teams can no longer promise once other tests in
+    // this file are also posting into their one-conversation-per-team chat.
+    const teamA = await makeTeam("removed-from");
+    const teamB = await makeTeam("stays-on");
+    const rowId = await joinTeam(world.teamLeader.userId, teamA);
+    await joinTeam(world.teamLeader.userId, teamB);
+    const removedFrom = await seedTeamConversation(teamA);
+    const stillOn = await seedTeamConversation(teamB);
     await seedMessage(removedFrom, world.teamLeader.userId, "before removal");
     await seedMessage(stillOn, world.teamLeader.userId, "other team");
 
