@@ -138,16 +138,18 @@ test("clicking the Teams card opens the Teams page", async ({ page }) => {
 // ---------------------------------------------------------------------------
 test("the sample-data cards carry four rows so they are one size", async ({ page }) => {
   await signIn(page);
-  // Teams, Meetings and Follow-ups are excluded: they are live, so their row count is
-  // however much real data the org has (capped at 4).
-  for (const name of ["Notification", "Quotes", "Chats"]) {
+  // Only Notification and Quotes are still hand-written sample rows. Chats moved to the
+  // live group in Module 4 (spec §2) — it now reads getRecentChats(), so its row count
+  // is however many real conversations the signed-in account actually has (capped at 4),
+  // the same as Teams, Meetings and Follow-ups always were.
+  for (const name of ["Notification", "Quotes"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
     await expect(card.locator("li")).toHaveCount(4);
   }
 
-  for (const name of ["Teams", "Meetings", "Follow-ups"]) {
+  for (const name of ["Teams", "Meetings", "Follow-ups", "Chats"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
@@ -172,12 +174,16 @@ test("the Settings icon in the top bar opens the Settings page", async ({ page }
 });
 
 // ---------------------------------------------------------------------------
-test("the Chats card opens its placeholder, which links back to the home grid", async ({
+// Module 4 (spec §2): /chats stopped being a placeholder — this is now the real chat
+// screen (People/Teams rails + conversation area), with its own "← Home" link back to
+// the card grid, matching every other real page's convention (top bar carries no nav).
+test("the Chats card opens the real chat screen, which links back to the home grid", async ({
   page,
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Open Chats", exact: true }).click();
   await page.waitForURL("/chats");
+  await expect(page.getByRole("navigation", { name: "Chats" })).toBeVisible();
   await page.getByRole("link", { name: "Home" }).click();
   await page.waitForURL("/");
   await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();

@@ -4,12 +4,13 @@ Internal team application. Built module by module under the rule:
 
 > **Build → Test → Fix → Retest → Pass → Approve → Next Module**
 
-**Module 4 (Chat & Conversations)** is the current scope — plan in
-[MODULE-4-PLAN.md](MODULE-4-PLAN.md), spec in [docs/MODULE-4-SPEC.md](docs/MODULE-4-SPEC.md).
-Module 1 (Foundation, Organization, Login), Module 2 (Dashboard) and Module 3 (People & Teams)
-are done and approved — see the matching `MODULE-N-PLAN.md` files and [docs/](docs/) for each
-completion report. Anything not in the current module's plan is in
-[LATER-MODULES.md](LATER-MODULES.md).
+**Module 4 (Chat & Conversations)** is built and tested — plan in
+[MODULE-4-PLAN.md](MODULE-4-PLAN.md), spec in [docs/MODULE-4-SPEC.md](docs/MODULE-4-SPEC.md),
+report in [docs/MODULE-4-COMPLETION-REPORT.md](docs/MODULE-4-COMPLETION-REPORT.md) — pending
+Primary Admin approval before Module 5 starts. Module 1 (Foundation, Organization, Login),
+Module 2 (Dashboard) and Module 3 (People & Teams) are done and approved — see the matching
+`MODULE-N-PLAN.md` files and [docs/](docs/) for each completion report. Anything not in the
+current module's plan is in [LATER-MODULES.md](LATER-MODULES.md).
 
 ## Stack
 

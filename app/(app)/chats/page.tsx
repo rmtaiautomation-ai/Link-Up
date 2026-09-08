@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { getChatPeople, getChatTeams, getConversationInfo, getConversationMessages } from "@/lib/chat/queries";
@@ -41,6 +42,13 @@ export default async function ChatsPage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
+      <Link
+        href="/"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-medium text-accent hover:underline"
+      >
+        <span aria-hidden="true">&larr;</span> Home
+      </Link>
+
       <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
         <div className={conversation ? "hidden lg:block" : "block"}>
           <ChatRails people={people} teams={teams} />

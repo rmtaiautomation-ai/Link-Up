@@ -6,8 +6,9 @@ not get quietly added to the current module.
 
 Progress: **Module 1** (Foundation, Organization, Login) — done. **Module 2** (Dashboard) —
 done, approved. **Module 3** (People & Teams) — done, approved 2026-09-07
-(`docs/MODULE-3-COMPLETION-REPORT.md`). **Module 4** (Chat & Conversations) — in progress
-(`MODULE-4-PLAN.md`).
+(`docs/MODULE-3-COMPLETION-REPORT.md`). **Module 4** (Chat & Conversations) — built and
+tested, pending Primary Admin approval (`MODULE-4-PLAN.md`,
+`docs/MODULE-4-COMPLETION-REPORT.md`).
 
 ## Deferred features
 
