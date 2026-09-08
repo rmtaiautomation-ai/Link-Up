@@ -320,7 +320,7 @@ export function ConversationView({
             {pending.map((item) => (
               <div key={item.tempId} className="flex max-w-[85%] flex-col gap-1 self-end items-end opacity-70">
                 <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{item.body}</p>
-                <span className="text-xs text-chat-surface-muted">Message could not be sent. Trying again…</span>
+                <span className="text-base text-chat-surface-muted">Message could not be sent. Trying again…</span>
               </div>
             ))}
           </>
@@ -479,7 +479,7 @@ function MessageBubble({
 
   return (
     <div className={`flex max-w-[85%] flex-col gap-1 ${message.isOwn ? "self-end items-end" : "self-start items-start"}`}>
-      <div className="flex items-baseline gap-2 text-sm">
+      <div className="flex items-baseline gap-2 text-base">
         <span className="font-semibold text-chat-surface-fg">{message.senderName}</span>
         <span className="text-chat-surface-muted">{formatRelativeTime(message.createdAt)}</span>
       </div>
@@ -529,7 +529,7 @@ function MessageBubble({
               type="button"
               onClick={() => handleToggleReaction(reaction.emoji)}
               aria-pressed={reaction.reactedByViewer}
-              className={`flex min-h-8 items-center gap-1 rounded-full border px-2 text-sm ${
+              className={`flex min-h-11 items-center gap-1 rounded-full border px-2 text-base ${
                 reaction.reactedByViewer
                   ? "border-chat-surface-fg bg-chat-surface-fg/15"
                   : "border-chat-border"
@@ -543,14 +543,14 @@ function MessageBubble({
       )}
 
       {actionError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-base text-danger">
           {actionError}
         </p>
       )}
 
       <div className="flex items-center gap-2">
         {message.isOwn && (
-          <span className="flex items-center gap-1 text-xs text-chat-surface-muted">
+          <span className="flex items-center gap-1 text-base text-chat-surface-muted">
             {message.delivery === "delivered" ? (
               <>
                 <CheckCheckIcon width={14} height={14} aria-hidden="true" /> Delivered
@@ -568,7 +568,7 @@ function MessageBubble({
           onClick={() => setShowActions((v) => !v)}
           aria-expanded={showActions}
           aria-label="Message actions"
-          className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10"
         >
           <MoreIcon width={16} height={16} />
         </button>
@@ -634,7 +634,7 @@ function ActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: 
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-chat-border px-3 text-sm text-chat-surface-fg hover:bg-chat-surface-fg/10"
+      className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-chat-border px-3 text-base text-chat-surface-fg hover:bg-chat-surface-fg/10"
     >
       {icon}
       {label}

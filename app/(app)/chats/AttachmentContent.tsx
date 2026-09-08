@@ -35,7 +35,7 @@ export function AttachmentCard({ attachment }: { attachment: MessageAttachment }
       <PaperclipIcon aria-hidden="true" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{attachment.fileName}</span>
-        <span className="text-sm text-chat-surface-muted">{formatFileSize(attachment.byteSize)}</span>
+        <span className="text-base text-chat-surface-muted">{formatFileSize(attachment.byteSize)}</span>
       </span>
     </a>
   );
@@ -66,16 +66,16 @@ export function VoicePlayer({ voice }: { voice: VoiceMessageInfo }) {
       {url ? (
         <audio controls src={url} className="h-10 max-w-full" />
       ) : (
-        <p className="text-sm text-chat-surface-muted">Loading audio…</p>
+        <p className="text-base text-chat-surface-muted">Loading audio…</p>
       )}
       {voice.transcriptStatus === "ready" && voice.transcript && (
-        <p className="max-w-sm text-sm text-chat-surface-muted italic">&ldquo;{voice.transcript}&rdquo;</p>
+        <p className="max-w-sm text-base text-chat-surface-muted italic">&ldquo;{voice.transcript}&rdquo;</p>
       )}
       {voice.transcriptStatus === "unsupported" && (
-        <p className="text-sm text-chat-surface-muted">Transcript unavailable in the sender&rsquo;s browser.</p>
+        <p className="text-base text-chat-surface-muted">Transcript unavailable in the sender&rsquo;s browser.</p>
       )}
       {voice.transcriptStatus === "failed" && (
-        <p className="text-sm text-chat-surface-muted">Transcript could not be generated.</p>
+        <p className="text-base text-chat-surface-muted">Transcript could not be generated.</p>
       )}
     </div>
   );

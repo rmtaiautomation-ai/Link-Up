@@ -189,7 +189,7 @@ export function VoiceRecorder({
           <MicrophoneIcon aria-hidden="true" />
         </button>
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}
@@ -224,7 +224,7 @@ export function VoiceRecorder({
         Discard
       </Button>
       {error && (
-        <p role="alert" className="w-full text-sm text-danger">
+        <p role="alert" className="w-full text-base text-danger">
           {error}
         </p>
       )}

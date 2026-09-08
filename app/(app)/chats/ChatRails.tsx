@@ -67,7 +67,7 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
 function RailSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="px-1 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h2>
+      <h2 className="px-1 text-base font-semibold tracking-wide text-muted uppercase">{title}</h2>
       {children}
     </div>
   );
