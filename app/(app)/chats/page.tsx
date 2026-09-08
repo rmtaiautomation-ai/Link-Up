@@ -55,6 +55,8 @@ export default async function ChatsPage({
               kind={conversation.kind}
               viewerId={viewer.userId}
               initialMessages={messages}
+              canDeleteAny={membership.permissions.includes("messages.delete_any")}
+              canReadAloud={membership.permissions.includes("accessibility.read_aloud")}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border-2 border-dashed border-border-strong bg-surface px-6 py-16 text-center">

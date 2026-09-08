@@ -2,22 +2,48 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { sendMessage, markDelivered } from "@/lib/chat/actions";
+import {
+  sendMessage,
+  markDelivered,
+  editMessage,
+  deleteMessage,
+  toggleReaction,
+  readAloud,
+} from "@/lib/chat/actions";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import { Button } from "@/components/ui/Button";
-import { SendIcon, CheckIcon, CheckCheckIcon } from "@/components/icons";
-import type { ChatMessage, ConversationKind } from "@/lib/chat/types";
+import {
+  SendIcon,
+  CheckIcon,
+  CheckCheckIcon,
+  MoreIcon,
+  EditIcon,
+  TrashIcon,
+  CopyIcon,
+  SpeakerIcon,
+} from "@/components/icons";
+import { APPROVED_REACTIONS } from "@/lib/chat/types";
+import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
+
+type BroadcastDeletedPayload = { messageId: string };
 
 /**
- * The conversation box (spec §3, §4, §24, §25) — a distinct bordered panel, near-black
- * background, white text, the composer pinned at the bottom. This is the piece that
- * makes Module 4's Checkpoint 1 real: a message sent here shows up in a second signed-in
- * browser without a reload, because both windows are subscribed to the same Postgres
- * changes stream and RLS decides what each of them is allowed to receive.
+ * The conversation box (spec §3, §4, §24, §25). Checkpoint 1 covered the chronological
+ * stream, sending, ordering and delivery status; this phase adds the per-message actions
+ * (spec §14): React, Copy, Edit, Delete, and Read Aloud for whoever holds the permission.
  *
- * Deliberately NOT built here yet (arriving in later phases of this same module):
- * reactions, edit, delete, Read Aloud, attachments, voice messages, offline handling.
- * This phase is the chronological stream, sending, ordering, and delivery status only.
+ * A REAL POSTGRES CONSTRAINT SHAPES HOW DELETION IS KEPT LIVE HERE. Deleting a message
+ * sets deleted_at, which is the exact column messages_select_participant filters on —
+ * so the instant a message is deleted, it fails the SELECT policy for EVERYONE,
+ * including the two people already looking at it. That means a plain postgres_changes
+ * UPDATE subscription — which Realtime only delivers to a client if the resulting row
+ * still passes that client's own SELECT policy — never fires for a deletion at all, to
+ * anyone. Editing a message's body is not affected (it never touches deleted_at, so the
+ * row keeps passing the policy and the UPDATE event delivers normally); only the delete
+ * transition has this gap. The fix is a Realtime BROADCAST on the same channel,
+ * sent by whichever client just deleted the message, which every open window
+ * (including the deleter's own other tabs) is also listening for — broadcasts are not
+ * gated by table RLS the way postgres_changes is.
  */
 export function ConversationView({
   conversationId,
@@ -25,12 +51,16 @@ export function ConversationView({
   kind,
   viewerId,
   initialMessages,
+  canDeleteAny,
+  canReadAloud,
 }: {
   conversationId: string;
   title: string;
   kind: ConversationKind;
   viewerId: string;
   initialMessages: ChatMessage[];
+  canDeleteAny: boolean;
+  canReadAloud: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -39,19 +69,12 @@ export function ConversationView({
   const listRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
   const deliveredMarked = useRef<Set<string>>(new Set());
-
-  // No effect needed to reset `messages` on a new conversation: the parent keys this
-  // component by conversationId, so React remounts a fresh instance (and a fresh
-  // useState(initialMessages)) rather than reusing this one across conversations.
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages.length]);
 
-  // Spec §24: real-time, both directions, no refresh. RLS applies to this subscription
-  // exactly as it applies to a query — a non-participant subscribed to this table
-  // receives nothing for a conversation they cannot read (proven in
-  // tests/policy/chat.test.ts), so no participation filter is needed client-side.
   useEffect(() => {
     const channel = supabase
       .channel(`messages:${conversationId}`)
@@ -96,25 +119,63 @@ export function ConversationView({
           }
         },
       )
+      // Edits only (see the note above on why deletions cannot use this event).
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "message_deliveries" },
+        { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
         (payload) => {
-          const row = payload.new as { message_id: string; user_id: string };
-          if (row.user_id === viewerId) return; // Our own device's own delivery record.
+          const row = payload.new as { id: string; body: string; edited_at: string | null };
           setMessages((prev) =>
-            prev.map((m) => (m.id === row.message_id ? { ...m, delivery: "delivered" } : m)),
+            prev.map((m) => (m.id === row.id ? { ...m, body: row.body, wasEdited: row.edited_at !== null } : m)),
           );
         },
       )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_deliveries" }, (payload) => {
+        const row = payload.new as { message_id: string; user_id: string };
+        if (row.user_id === viewerId) return;
+        setMessages((prev) => prev.map((m) => (m.id === row.message_id ? { ...m, delivery: "delivered" } : m)));
+      })
+      // message_reactions has no conversation_id column, so this is unfiltered — each
+      // event is checked client-side against the messages currently on screen.
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reactions" }, (payload) => {
+        void refreshReactionsFor((payload.new as { message_id: string }).message_id);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reactions" }, (payload) => {
+        void refreshReactionsFor((payload.new as { message_id: string }).message_id);
+      })
+      .on("broadcast", { event: "message-deleted" }, (payload) => {
+        const { messageId } = payload.payload as BroadcastDeletedPayload;
+        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      })
       .subscribe();
 
+    channelRef.current = channel;
+
+    async function refreshReactionsFor(messageId: string) {
+      const { data } = await supabase
+        .from("message_reactions")
+        .select("emoji, user_id")
+        .eq("message_id", messageId)
+        .is("removed_at", null);
+
+      const grouped = new Map<string, ReactionSummary>();
+      for (const row of data ?? []) {
+        const entry = grouped.get(row.emoji) ?? { emoji: row.emoji, count: 0, reactedByViewer: false };
+        entry.count += 1;
+        if (row.user_id === viewerId) entry.reactedByViewer = true;
+        grouped.set(row.emoji, entry);
+      }
+      const reactions = [...grouped.values()].sort((a, b) => a.emoji.localeCompare(b.emoji));
+
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+    }
+
     return () => {
+      channelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, [conversationId, supabase, viewerId]);
 
-  // Mark anything already on screen as delivered to this device, once per message.
   useEffect(() => {
     for (const message of messages) {
       if (message.isOwn) continue;
@@ -133,7 +194,7 @@ export function ConversationView({
       const result = await sendMessage(conversationId, body);
       if (!result.ok) {
         setError(result.error);
-        setDraft(body); // Spec §39/§40: a failed send must not silently lose the text.
+        setDraft(body);
       }
     });
   }
@@ -143,7 +204,16 @@ export function ConversationView({
       event.preventDefault();
       submitDraft();
     }
-    // Shift+Enter falls through to the textarea's own default newline behaviour.
+  }
+
+  /** Removes locally, then tells every other open window (broadcast — see file header). */
+  function handleDeleted(messageId: string) {
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    void channelRef.current?.send({
+      type: "broadcast",
+      event: "message-deleted",
+      payload: { messageId } satisfies BroadcastDeletedPayload,
+    });
   }
 
   return (
@@ -155,13 +225,21 @@ export function ConversationView({
         <h1 className="text-xl font-semibold">{title}</h1>
       </header>
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
         {messages.length === 0 ? (
           <p className="text-lg text-chat-surface-muted">
             {kind === "direct" ? `Start a conversation with ${title}` : `Start the conversation in ${title}`}
           </p>
         ) : (
-          messages.map((message) => <MessageBubble key={message.id} message={message} />)
+          messages.map((message) => (
+            <MessageBubble
+              key={message.id}
+              message={message}
+              canDeleteAny={canDeleteAny}
+              canReadAloud={canReadAloud}
+              onDeleted={handleDeleted}
+            />
+          ))
         )}
       </div>
 
@@ -201,32 +279,245 @@ export function ConversationView({
 }
 
 /**
- * Spec §6: "keep message presentation simple... do not use color alone to identify who
- * sent the message... use readable spacing rather than complicated bubble designs."
- * No coloured bubble, no per-sender colour coding — just the sender's name, always
- * shown, and alignment (own messages to the right) doing the visual grouping.
+ * Spec §6: readable spacing, not coloured bubbles. Spec §14: Read Aloud, Copy, Edit,
+ * Delete, React on the selected message — no Reply, since threads were ruled out (§3).
  */
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({
+  message,
+  canDeleteAny,
+  canReadAloud,
+  onDeleted,
+}: {
+  message: ChatMessage;
+  canDeleteAny: boolean;
+  canReadAloud: boolean;
+  onDeleted: (messageId: string) => void;
+}) {
+  const [showActions, setShowActions] = useState(false);
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState(message.body);
+  const [copied, setCopied] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const canDelete = message.isOwn || canDeleteAny;
+
+  function closeMenus() {
+    setShowActions(false);
+    setShowReactionPicker(false);
+  }
+
+  function handleCopy() {
+    void navigator.clipboard.writeText(message.body);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function handleEditSave() {
+    const body = editValue.trim();
+    if (!body) return;
+    startTransition(async () => {
+      const result = await editMessage(message.id, body);
+      if (result.ok) {
+        setEditing(false);
+        closeMenus();
+      } else {
+        setActionError(result.error);
+      }
+    });
+  }
+
+  function handleDelete() {
+    startTransition(async () => {
+      const result = await deleteMessage(message.id);
+      if (result.ok) {
+        onDeleted(message.id);
+      } else {
+        setActionError(result.error);
+        closeMenus();
+      }
+    });
+  }
+
+  function handleToggleReaction(emoji: string) {
+    startTransition(async () => {
+      const result = await toggleReaction(message.id, emoji);
+      if (!result.ok) setActionError(result.error);
+    });
+  }
+
+  function handleReadAloud() {
+    startTransition(async () => {
+      const result = await readAloud(message.id);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        setActionError("Read Aloud is not supported in this browser.");
+        return;
+      }
+      // Spec §16: only THIS action speaks — a normal click on the message never does.
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text));
+      closeMenus();
+    });
+  }
+
   return (
     <div className={`flex max-w-[85%] flex-col gap-1 ${message.isOwn ? "self-end items-end" : "self-start items-start"}`}>
       <div className="flex items-baseline gap-2 text-sm">
         <span className="font-semibold text-chat-surface-fg">{message.senderName}</span>
         <span className="text-chat-surface-muted">{formatRelativeTime(message.createdAt)}</span>
       </div>
-      <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{message.body}</p>
-      {message.isOwn && (
-        <span className="flex items-center gap-1 text-xs text-chat-surface-muted">
-          {message.delivery === "delivered" ? (
-            <>
-              <CheckCheckIcon width={14} height={14} aria-hidden="true" /> Delivered
-            </>
-          ) : (
-            <>
-              <CheckIcon width={14} height={14} aria-hidden="true" /> Sent
-            </>
+
+      {editing ? (
+        <div className="flex w-full flex-col gap-2">
+          <textarea
+            value={editValue}
+            onChange={(event) => setEditValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                handleEditSave();
+              }
+              if (event.key === "Escape") setEditing(false);
+            }}
+            rows={2}
+            className="min-h-12 w-full resize-none rounded-[var(--radius-control)] border border-chat-border bg-chat-surface px-3 py-2 text-base text-chat-surface-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chat-surface-fg"
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={handleEditSave} disabled={isPending}>
+              Save
+            </Button>
+            <Button type="button" variant="quiet" onClick={() => setEditing(false)} disabled={isPending}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{message.body}</p>
+      )}
+
+      {message.reactions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reactions">
+          {message.reactions.map((reaction) => (
+            <button
+              key={reaction.emoji}
+              type="button"
+              onClick={() => handleToggleReaction(reaction.emoji)}
+              aria-pressed={reaction.reactedByViewer}
+              className={`flex min-h-8 items-center gap-1 rounded-full border px-2 text-sm ${
+                reaction.reactedByViewer
+                  ? "border-chat-surface-fg bg-chat-surface-fg/15"
+                  : "border-chat-border"
+              }`}
+            >
+              <span aria-hidden="true">{reaction.emoji}</span>
+              <span>{reaction.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {actionError && (
+        <p role="alert" className="text-sm text-danger">
+          {actionError}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2">
+        {message.isOwn && (
+          <span className="flex items-center gap-1 text-xs text-chat-surface-muted">
+            {message.delivery === "delivered" ? (
+              <>
+                <CheckCheckIcon width={14} height={14} aria-hidden="true" /> Delivered
+              </>
+            ) : (
+              <>
+                <CheckIcon width={14} height={14} aria-hidden="true" /> Sent
+              </>
+            )}
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowActions((v) => !v)}
+          aria-expanded={showActions}
+          aria-label="Message actions"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10"
+        >
+          <MoreIcon width={16} height={16} />
+        </button>
+      </div>
+
+      {showActions && (
+        <div role="menu" aria-label="Message actions" className="flex flex-wrap gap-2">
+          {canReadAloud && (
+            <ActionButton icon={<SpeakerIcon width={16} height={16} />} label="Read Aloud" onClick={handleReadAloud} />
           )}
-        </span>
+          <ActionButton
+            icon={<CopyIcon width={16} height={16} />}
+            label={copied ? "Copied" : "Copy"}
+            onClick={handleCopy}
+          />
+          {message.isOwn && (
+            <ActionButton
+              icon={<EditIcon width={16} height={16} />}
+              label="Edit"
+              onClick={() => {
+                setEditValue(message.body);
+                setEditing(true);
+                setShowActions(false);
+              }}
+            />
+          )}
+          {canDelete && (
+            <ActionButton icon={<TrashIcon width={16} height={16} />} label="Delete" onClick={handleDelete} />
+          )}
+          <ActionButton
+            icon={<span aria-hidden="true">🙂</span>}
+            label="React"
+            onClick={() => setShowReactionPicker((v) => !v)}
+          />
+        </div>
+      )}
+
+      {showReactionPicker && (
+        <div role="menu" aria-label="Pick a reaction" className="flex flex-wrap gap-1">
+          {APPROVED_REACTIONS.map(({ emoji, label }) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => {
+                handleToggleReaction(emoji);
+                setShowReactionPicker(false);
+              }}
+              aria-label={label}
+              className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-xl hover:bg-chat-surface-fg/10"
+            >
+              <span aria-hidden="true">{emoji}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
+  );
+}
+
+function ActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-chat-border px-3 text-sm text-chat-surface-fg hover:bg-chat-surface-fg/10"
+    >
+      {icon}
+      {label}
+    </button>
   );
 }

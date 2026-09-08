@@ -37,7 +37,13 @@ const ACCOUNTS = [
     name: "Ada Lovelace",
     role: "administrator",
     status: "active",
-    note: "Full management permissions",
+    // accessibility.read_aloud and messages.delete_any are Primary-Admin-only by
+    // default (Module 1 / Module 4). Granted here ONLY so the demo account can produce
+    // real Read Aloud and admin-deletion evidence for screenshots and manual testing —
+    // this is not a production grant and is called out as such in every completion
+    // report that relies on it.
+    grants: ["accessibility.read_aloud", "messages.delete_any"],
+    note: "Full management permissions, plus Read Aloud and message.delete_any for demo evidence only",
   },
   {
     email: "demo.leader@example.com",
