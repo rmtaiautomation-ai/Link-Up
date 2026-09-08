@@ -78,7 +78,7 @@ export default async function TeamDetailPage({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <Link
         href="/teams"
         className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-medium text-accent hover:underline"

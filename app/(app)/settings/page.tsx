@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const { viewer, membership } = access;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
       <Link
         href="/"
         className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-medium text-accent hover:underline"

@@ -28,7 +28,7 @@ export default async function ActivityPage() {
   const canView = access.membership.permissions.includes("org.view_audit_log");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Activity</h1>
         <p className="text-lg text-muted">{access.membership.orgName}</p>

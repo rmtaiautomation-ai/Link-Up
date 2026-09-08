@@ -61,6 +61,20 @@
      as a raised object, not a bordered rectangle. */
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(16, 24, 40, 0.06),
     0 10px 24px -8px rgba(16, 24, 40, 0.12);
+
+  /* Chat (Module 4, spec §5/§34/§35/§36) — additive, chat screen only. The conversation
+     box stays near-black with white text in BOTH themes, on purpose (spec §36); only the
+     surrounding app background and the box's own border adapt per theme. Values chosen
+     and verified with tests/design/contrast.test.ts, not eyeballed: message text and
+     timestamps against the box clear 4.5:1, the border clears 3:1 against the box on one
+     side and the surround on the other — the border is what visually separates the two
+     regions (spec §4's "clearly visible border"), not raw background-to-background
+     contrast, which is not a text or required-UI-boundary pair WCAG 1.4.11 governs. */
+  --color-chat-surface: #0b0e11;
+  --color-chat-surface-fg: #ffffff;
+  --color-chat-surface-muted: #9aa8a6;
+  --color-chat-border: #5c726d;
+  --color-chat-app-bg: #e3f4f1;
 }
 
 :root:not([data-theme="light"]) {
@@ -99,6 +113,15 @@
        as raised — the border alone looks flat. */
     --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
       0 10px 28px -8px rgba(0, 0, 0, 0.55);
+
+    /* Same near-black box and white text as light mode (spec §36). Only the surround and
+       border lighten enough to stay visibly separate from the box without turning the
+       whole app pure black (spec §35). */
+    --color-chat-surface: #0b0e11;
+    --color-chat-surface-fg: #ffffff;
+    --color-chat-surface-muted: #9aa8a6;
+    --color-chat-border: #7c948d;
+    --color-chat-app-bg: #243a33;
   }
 }
 
@@ -135,6 +158,12 @@
 
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
     0 10px 28px -8px rgba(0, 0, 0, 0.55);
+
+  --color-chat-surface: #0b0e11;
+  --color-chat-surface-fg: #ffffff;
+  --color-chat-surface-muted: #9aa8a6;
+  --color-chat-border: #7c948d;
+  --color-chat-app-bg: #243a33;
 }
 
 /* Expose the tokens to Tailwind utilities: bg-bg, text-muted, border-border, ... */
@@ -163,6 +192,12 @@
   --color-card-followups: var(--color-card-followups);
   --color-card-quotes: var(--color-card-quotes);
   --color-card-chats: var(--color-card-chats);
+
+  --color-chat-surface: var(--color-chat-surface);
+  --color-chat-surface-fg: var(--color-chat-surface-fg);
+  --color-chat-surface-muted: var(--color-chat-surface-muted);
+  --color-chat-border: var(--color-chat-border);
+  --color-chat-app-bg: var(--color-chat-app-bg);
 
   /* Type scale. 1rem = 16px is the floor; nothing in the app goes below it. */
   --text-base: 1rem;

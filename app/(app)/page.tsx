@@ -1,6 +1,6 @@
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
-import { getFollowUps, getUpcomingMeetings } from "@/lib/dashboard/queries";
+import { getFollowUps, getRecentChats, getUpcomingMeetings } from "@/lib/dashboard/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
@@ -18,10 +18,11 @@ import {
  *   Teams · Follow-ups
  *   Quotes · Chats
  *
- * TEMPORARY DATA: Quotes, Notification and Chats below are still hand-written sample
- * rows, not live queries — each exists so the card keeps the same size as its live
- * siblings until that section is actually built. Meetings, Teams and Follow-ups read the
- * signed-in user's own data.
+ * TEMPORARY DATA: Quotes and Notification below are still hand-written sample rows, not
+ * live queries — each exists so the card keeps the same size as its live siblings until
+ * that section is actually built. Meetings, Teams, Follow-ups and, since Module 4,
+ * Chats all read the signed-in user's own data (getRecentChats — the same query Module 2
+ * wrote and never wired up, now that there is a real Chat module for it to preview).
  *
  * Meetings, Notification, Teams and Chats each have a real page to go to — the whole card
  * box is the link (no separate "View all" / "Manage" text), per feedback: a big target
@@ -45,13 +46,6 @@ const SAMPLE_NOTIFICATIONS: { primary: string; secondary: string }[] = [
   { primary: "Alan mentioned you in Chats", secondary: "1h ago" },
   { primary: "Quote approved — Reyes Roofing", secondary: "3h ago" },
   { primary: "Follow-up due today — XYZ Roofing", secondary: "1d ago" },
-];
-
-const SAMPLE_CHATS: { primary: string; secondary: string }[] = [
-  { primary: "Alan Turing", secondary: "“The staging build is green — ready for review.”" },
-  { primary: "Grace Hopper", secondary: "“Pushed the intake-form automation, take a look.”" },
-  { primary: "Ada Lovelace", secondary: "“Can we move the 3 PM sync to tomorrow?”" },
-  { primary: "Katherine Johnson", secondary: "“Client approved the revised estimate.”" },
 ];
 
 /** One row shape for every card, so all six fill to the same height. */
@@ -103,10 +97,18 @@ export default async function HomePage() {
       secondary: `${t.count} ${t.count === 1 ? "member" : "members"}`,
     }));
 
-  const [meetings, followUps] = await Promise.all([
+  const [meetings, followUps, recentChats] = await Promise.all([
     getUpcomingMeetings(viewer.userId, 4),
     getFollowUps(membership.orgId, 4),
+    getRecentChats(viewer.userId, 4),
   ]);
+
+  const chatRows = recentChats
+    .filter((chat) => chat.body !== null)
+    .map((chat) => ({
+      primary: chat.senderName ?? "Someone",
+      secondary: `“${chat.body}”`,
+    }));
 
   const meetingRows = meetings.map((m) => ({
     primary: m.clientName ?? m.title,
@@ -119,7 +121,7 @@ export default async function HomePage() {
   }));
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <header className="flex flex-col items-center gap-3 text-center">
         <h1 className="text-4xl font-bold tracking-tight text-text sm:text-5xl">RH TEAM DASHBOARD</h1>
       </header>
@@ -158,7 +160,11 @@ export default async function HomePage() {
         </DashboardCard>
 
         <DashboardCard title="Chats" icon={<ChatIcon />} accent="chats" href="/chats">
-          <CardList rows={SAMPLE_CHATS} />
+          {chatRows.length === 0 ? (
+            <p className="text-base text-muted">No conversations yet.</p>
+          ) : (
+            <CardList rows={chatRows} />
+          )}
         </DashboardCard>
       </div>
     </div>

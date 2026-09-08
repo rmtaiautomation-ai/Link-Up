@@ -173,6 +173,37 @@ const PAIRS: { fg: string; bg: string; label: string; min: number }[] = [
       min: AA_LARGE,
     },
   ]),
+
+  // Module 4 — Chat. The conversation box is near-black with white text in BOTH themes
+  // (spec §36), so these two are the same pairing regardless of which describe.each
+  // iteration is running; they still get measured per theme since a future edit could
+  // make them diverge without this test noticing otherwise.
+  { fg: "--color-chat-surface-fg", bg: "--color-chat-surface", label: "message text on chat surface", min: AA_TEXT },
+  {
+    fg: "--color-chat-surface-muted",
+    bg: "--color-chat-surface",
+    label: "chat timestamp on chat surface",
+    min: AA_TEXT,
+  },
+  // The border is the thing that visually separates the box from its surround (spec
+  // §4), so both sides of it are held to the 3:1 non-text boundary threshold.
+  { fg: "--color-chat-border", bg: "--color-chat-surface", label: "chat box border on the box", min: AA_LARGE },
+  {
+    fg: "--color-chat-border",
+    bg: "--color-chat-app-bg",
+    label: "chat box border on the surrounding area",
+    min: AA_LARGE,
+  },
+  // Existing text tokens re-measured against the new teal surround, since it is a
+  // background no prior pairing covered.
+  { fg: "--color-text", bg: "--color-chat-app-bg", label: "text on chat surround", min: AA_TEXT },
+  {
+    fg: "--color-text-muted",
+    bg: "--color-chat-app-bg",
+    label: "muted text on chat surround",
+    min: AA_TEXT,
+  },
+  { fg: "--color-accent", bg: "--color-chat-app-bg", label: "accent text on chat surround", min: AA_TEXT },
 ];
 
 describe.each([

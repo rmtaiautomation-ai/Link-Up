@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <TopNav />
 
-      <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-6 pt-24 pb-10">
+      <main id="main" className="w-full flex-1 px-6 pt-24 pb-10">
         {children}
       </main>
 
