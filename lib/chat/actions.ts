@@ -5,7 +5,9 @@ import { z } from "zod";
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { describeActionError, type ActionResult } from "@/lib/members/errors";
-import { APPROVED_REACTIONS, MESSAGE_MAX_LENGTH } from "./types";
+import { APPROVED_REACTIONS, MAX_ATTACHMENT_BYTES, MESSAGE_MAX_LENGTH } from "./types";
+import { MAGIC_BYTES_TO_READ, isDangerousExecutable, sanitizeFileName } from "./files";
+import type { TranscriptStatus } from "./types";
 
 /**
  * Chat server actions — Module 4 (spec §1, §9, §13, §20–§23).
@@ -17,14 +19,15 @@ import { APPROVED_REACTIONS, MESSAGE_MAX_LENGTH } from "./types";
  * open_direct_conversation() / team_conversation_id() / delete_message() functions
  * decide what is allowed. These actions add none of their own (spec §26, §43).
  *
- * Two return-type exceptions to the plain ActionResult convention, both because the
- * caller genuinely needs data back, not just a pass/fail: opening a conversation must
- * hand back which conversation to navigate to, and Read Aloud must hand back the text
- * to speak.
+ * Return-type exceptions to the plain ActionResult convention, each because the caller
+ * genuinely needs data back, not just a pass/fail: opening a conversation must hand
+ * back which conversation to navigate to, Read Aloud must hand back the text to speak,
+ * and a signed playback URL must hand back the URL.
  *
- * Attachment upload and voice-message actions arrive in Phase 6, alongside the storage
- * upload flow (signed URLs, magic-byte validation) they depend on. This file covers
- * text messaging, reactions, delivery, and Read Aloud.
+ * sendAttachmentMessage and sendVoiceMessage both create their message row and upload
+ * their storage object server-side in the same action, so the magic-byte check (spec
+ * §12) and the size cap run BEFORE anything is persisted — never trusted from the
+ * client's own claims about a file's name, type, or size.
  */
 
 const Uuid = z.uuid();
@@ -271,4 +274,150 @@ export async function readAloud(messageId: string): Promise<ReadAloudResult> {
     };
   }
   return { ok: true, text: data as string };
+}
+
+/**
+ * Sends a file attachment — spec §11, §12. The message and the storage object are
+ * created here, server-side, so the magic-byte check below runs BEFORE anything is
+ * persisted; nothing about file type or size is trusted from the client alone. The
+ * caption is the file name itself — messages.kind stays 'text', and its CHECK
+ * constraint requires a non-empty body for that kind, so this is not a workaround, it
+ * is the simplest honest caption when the sender did not type one.
+ */
+export async function sendAttachmentMessage(conversationId: string, formData: FormData): Promise<ActionResult> {
+  const parsedConversation = Uuid.safeParse(conversationId);
+  if (!parsedConversation.success) return { ok: false, error: "That conversation could not be found." };
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "No file was selected." };
+  if (file.size === 0) return { ok: false, error: "That file is empty." };
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    return { ok: false, error: `File is larger than ${Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB.` };
+  }
+
+  // Spec §12: "do not trust the filename extension alone." Read from the bytes the
+  // server actually received, not from file.name or file.type — both are client claims.
+  const header = new Uint8Array(await file.slice(0, MAGIC_BYTES_TO_READ).arrayBuffer());
+  if (isDangerousExecutable(header)) {
+    return { ok: false, error: "This file type isn't allowed." };
+  }
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const supabase = await createClient();
+
+  const { data: message, error: messageError } = await supabase
+    .from("messages")
+    .insert({ conversation_id: parsedConversation.data, sender_id: access.viewer.userId, body: file.name })
+    .select("id")
+    .single();
+
+  if (messageError || !message) {
+    return { ok: false, error: describeActionError(messageError, "That file could not be sent.") };
+  }
+
+  const storagePath = `${parsedConversation.data}/${message.id}/${Date.now()}-${sanitizeFileName(file.name)}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("chat-attachments")
+    .upload(storagePath, file, { contentType: file.type || "application/octet-stream" });
+
+  if (uploadError) {
+    console.error("[chat] attachment upload failed:", uploadError);
+    return { ok: false, error: "That file could not be uploaded. Try again." };
+  }
+
+  const { error: attachError } = await supabase.from("message_attachments").insert({
+    message_id: message.id,
+    storage_path: storagePath,
+    file_name: file.name,
+    mime_type: file.type || "application/octet-stream",
+    byte_size: file.size,
+  });
+
+  if (attachError) {
+    return { ok: false, error: describeActionError(attachError, "That file could not be attached.") };
+  }
+
+  revalidatePath("/chats");
+  return { ok: true };
+}
+
+/**
+ * Sends a voice message — spec §17, §18, §19. Recording, preview and the Send/Discard
+ * choice all happen client-side; by the time this runs the person has already heard
+ * their own recording back and chosen to send it. The transcript was produced by the
+ * browser's own speech recognition while recording (documented cost: $0) and is passed
+ * through as plain form fields — this action does not re-run recognition.
+ */
+export async function sendVoiceMessage(conversationId: string, formData: FormData): Promise<ActionResult> {
+  const parsedConversation = Uuid.safeParse(conversationId);
+  if (!parsedConversation.success) return { ok: false, error: "That conversation could not be found." };
+
+  const file = formData.get("audio");
+  if (!(file instanceof File)) return { ok: false, error: "No recording was provided." };
+  if (file.size === 0) return { ok: false, error: "That recording is empty." };
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    return { ok: false, error: `Recording is larger than ${Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB.` };
+  }
+
+  const duration = Math.max(0, Math.round(Number(formData.get("duration")) || 0));
+  const transcriptRaw = formData.get("transcript");
+  const transcript = typeof transcriptRaw === "string" && transcriptRaw.trim() ? transcriptRaw.trim() : null;
+  const statusRaw = formData.get("transcriptStatus");
+  const transcriptStatus: TranscriptStatus =
+    statusRaw === "ready" || statusRaw === "failed" || statusRaw === "unsupported" ? statusRaw : "unsupported";
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const supabase = await createClient();
+
+  const { data: message, error: messageError } = await supabase
+    .from("messages")
+    .insert({ conversation_id: parsedConversation.data, sender_id: access.viewer.userId, body: "", kind: "voice" })
+    .select("id")
+    .single();
+
+  if (messageError || !message) {
+    return { ok: false, error: describeActionError(messageError, "That voice message could not be sent.") };
+  }
+
+  const storagePath = `${parsedConversation.data}/${message.id}/${Date.now()}-voice.webm`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("chat-attachments")
+    .upload(storagePath, file, { contentType: file.type || "audio/webm" });
+
+  if (uploadError) {
+    console.error("[chat] voice upload failed:", uploadError);
+    return { ok: false, error: "That recording could not be uploaded. Try again." };
+  }
+
+  const { error: voiceError } = await supabase.from("voice_messages").insert({
+    message_id: message.id,
+    storage_path: storagePath,
+    duration_seconds: duration,
+    transcript,
+    transcript_status: transcriptStatus,
+  });
+
+  if (voiceError) {
+    return { ok: false, error: describeActionError(voiceError, "That voice message could not be saved.") };
+  }
+
+  revalidatePath("/chats");
+  return { ok: true };
+}
+
+/** A short-lived signed URL for playing back or downloading a private storage object. */
+export async function getAttachmentUrl(storagePath: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from("chat-attachments").createSignedUrl(storagePath, 3600);
+
+  if (error || !data) {
+    return { ok: false, error: "That file is no longer available." };
+  }
+  return { ok: true, url: data.signedUrl };
 }

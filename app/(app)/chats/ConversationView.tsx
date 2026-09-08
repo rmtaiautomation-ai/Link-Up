@@ -9,6 +9,7 @@ import {
   deleteMessage,
   toggleReaction,
   readAloud,
+  sendAttachmentMessage,
 } from "@/lib/chat/actions";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import { Button } from "@/components/ui/Button";
@@ -21,11 +22,16 @@ import {
   TrashIcon,
   CopyIcon,
   SpeakerIcon,
+  PaperclipIcon,
 } from "@/components/icons";
-import { APPROVED_REACTIONS } from "@/lib/chat/types";
+import { APPROVED_REACTIONS, MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
 import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
+import { AttachmentCard, VoicePlayer } from "./AttachmentContent";
+import { VoiceRecorder } from "./VoiceRecorder";
+import { OfflineBanner } from "./OfflineBanner";
 
 type BroadcastDeletedPayload = { messageId: string };
+type PendingMessage = { tempId: string; body: string };
 
 /**
  * The conversation box (spec §3, §4, §24, §25). Checkpoint 1 covered the chronological
@@ -70,6 +76,43 @@ export function ConversationView({
   const supabase = useMemo(() => createClient(), []);
   const deliveredMarked = useRef<Set<string>>(new Set());
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Spec §39: offline detection, an indication, and automatic reconnect.
+  // Lazy initializer rather than an effect: SSR has no `navigator`, but the browser
+  // does by the time this component's initial render actually runs client-side, so
+  // there is no real "wrong for a frame" state to correct via an effect afterward.
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [pending, setPending] = useState<PendingMessage[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  // Spec §39: "message can be sent after reconnecting" — retry anything queued the
+  // moment connectivity returns, without the person having to do anything themselves.
+  useEffect(() => {
+    if (!isOnline || pending.length === 0) return;
+    for (const item of pending) {
+      startTransition(async () => {
+        const result = await sendMessage(conversationId, item.body);
+        if (result.ok) {
+          setPending((prev) => prev.filter((p) => p.tempId !== item.tempId));
+        }
+        // On continued failure it simply stays queued and is retried on the next
+        // 'online' event or the next successful pending-queue pass.
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -190,11 +233,24 @@ export function ConversationView({
     if (!body || isPending) return;
     setError(null);
     setDraft("");
+
+    // Spec §39: never silently lose a typed message. Offline, or a genuine network
+    // failure (not a rejected-by-the-server ActionResult), both queue it for the
+    // automatic-reconnect effect above rather than discarding it.
+    if (!isOnline) {
+      setPending((prev) => [...prev, { tempId: crypto.randomUUID(), body }]);
+      return;
+    }
+
     startTransition(async () => {
-      const result = await sendMessage(conversationId, body);
-      if (!result.ok) {
-        setError(result.error);
-        setDraft(body);
+      try {
+        const result = await sendMessage(conversationId, body);
+        if (!result.ok) {
+          setError(result.error);
+          setDraft(body);
+        }
+      } catch {
+        setPending((prev) => [...prev, { tempId: crypto.randomUUID(), body }]);
       }
     });
   }
@@ -204,6 +260,26 @@ export function ConversationView({
       event.preventDefault();
       submitDraft();
     }
+  }
+
+  function handleAttachmentSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // Allow re-selecting the same file next time.
+    if (!file) return;
+
+    setError(null);
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setError(`File is larger than ${Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB.`);
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("file", file);
+
+    startTransition(async () => {
+      const result = await sendAttachmentMessage(conversationId, formData);
+      if (!result.ok) setError(result.error);
+    });
   }
 
   /** Removes locally, then tells every other open window (broadcast — see file header). */
@@ -226,22 +302,32 @@ export function ConversationView({
       </header>
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
-        {messages.length === 0 ? (
+        {messages.length === 0 && pending.length === 0 ? (
           <p className="text-lg text-chat-surface-muted">
             {kind === "direct" ? `Start a conversation with ${title}` : `Start the conversation in ${title}`}
           </p>
         ) : (
-          messages.map((message) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              canDeleteAny={canDeleteAny}
-              canReadAloud={canReadAloud}
-              onDeleted={handleDeleted}
-            />
-          ))
+          <>
+            {messages.map((message) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                canDeleteAny={canDeleteAny}
+                canReadAloud={canReadAloud}
+                onDeleted={handleDeleted}
+              />
+            ))}
+            {pending.map((item) => (
+              <div key={item.tempId} className="flex max-w-[85%] flex-col gap-1 self-end items-end opacity-70">
+                <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{item.body}</p>
+                <span className="text-xs text-chat-surface-muted">Message could not be sent. Trying again…</span>
+              </div>
+            ))}
+          </>
         )}
       </div>
+
+      {!isOnline && <OfflineBanner />}
 
       {error && (
         <p role="alert" className="border-t border-chat-border px-6 py-2 text-base text-danger">
@@ -256,23 +342,49 @@ export function ConversationView({
         }}
         className="flex items-end gap-3 border-t border-chat-border p-4"
       >
-        <label className="sr-only" htmlFor="chat-composer">
-          Type your message
-        </label>
-        <textarea
-          id="chat-composer"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Type your message…"
-          rows={1}
-          disabled={isPending}
-          className="min-h-12 flex-1 resize-none rounded-[var(--radius-control)] border border-chat-border bg-chat-surface px-4 py-3 text-base text-chat-surface-fg placeholder:text-chat-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chat-surface-fg"
-        />
-        <Button type="submit" disabled={isPending || draft.trim().length === 0} aria-label="Send">
-          <SendIcon aria-hidden="true" />
-          <span className="hidden sm:inline">Send</span>
-        </Button>
+        {!isRecording && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="sr-only"
+              onChange={handleAttachmentSelected}
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Attach a file"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/10"
+            >
+              <PaperclipIcon aria-hidden="true" />
+            </button>
+
+            <label className="sr-only" htmlFor="chat-composer">
+              Type your message
+            </label>
+            <textarea
+              id="chat-composer"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Type your message…"
+              rows={1}
+              disabled={isPending}
+              className="min-h-12 flex-1 resize-none rounded-[var(--radius-control)] border border-chat-border bg-chat-surface px-4 py-3 text-base text-chat-surface-fg placeholder:text-chat-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chat-surface-fg"
+            />
+          </>
+        )}
+
+        <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
+
+        {!isRecording && (
+          <Button type="submit" disabled={isPending || draft.trim().length === 0} aria-label="Send">
+            <SendIcon aria-hidden="true" />
+            <span className="hidden sm:inline">Send</span>
+          </Button>
+        )}
       </form>
     </section>
   );
@@ -397,6 +509,14 @@ function MessageBubble({
             </Button>
           </div>
         </div>
+      ) : message.kind === "voice" && message.voice ? (
+        <VoicePlayer voice={message.voice} />
+      ) : message.attachments.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {message.attachments.map((attachment) => (
+            <AttachmentCard key={attachment.id} attachment={attachment} />
+          ))}
+        </div>
       ) : (
         <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{message.body}</p>
       )}
@@ -464,7 +584,7 @@ function MessageBubble({
             label={copied ? "Copied" : "Copy"}
             onClick={handleCopy}
           />
-          {message.isOwn && (
+          {message.isOwn && message.kind === "text" && message.attachments.length === 0 && (
             <ActionButton
               icon={<EditIcon width={16} height={16} />}
               label="Edit"
