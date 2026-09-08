@@ -54,6 +54,7 @@ export default async function ChatsPage({
               title={conversation.title}
               kind={conversation.kind}
               viewerId={viewer.userId}
+              viewerName={viewer.fullName ?? viewer.email}
               initialMessages={messages}
               canDeleteAny={membership.permissions.includes("messages.delete_any")}
               canReadAloud={membership.permissions.includes("accessibility.read_aloud")}

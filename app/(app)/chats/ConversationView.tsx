@@ -10,6 +10,7 @@ import {
   toggleReaction,
   readAloud,
   sendAttachmentMessage,
+  getAttachmentUrls,
 } from "@/lib/chat/actions";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import { Button } from "@/components/ui/Button";
@@ -56,6 +57,7 @@ export function ConversationView({
   title,
   kind,
   viewerId,
+  viewerName,
   initialMessages,
   canDeleteAny,
   canReadAloud,
@@ -64,6 +66,7 @@ export function ConversationView({
   title: string;
   kind: ConversationKind;
   viewerId: string;
+  viewerName: string;
   initialMessages: ChatMessage[];
   canDeleteAny: boolean;
   canReadAloud: boolean;
@@ -85,6 +88,29 @@ export function ConversationView({
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
+  const fetchedPaths = useRef<Set<string>>(new Set());
+
+  // Batches every attachment/voice signed-URL fetch for the messages currently on
+  // screen into ONE request, instead of every AttachmentCard/VoicePlayer fetching its
+  // own on mount — see the doc comment on getAttachmentUrls() for why that mattered.
+  useEffect(() => {
+    const paths: string[] = [];
+    for (const message of messages) {
+      for (const attachment of message.attachments) {
+        if (!fetchedPaths.current.has(attachment.storagePath)) paths.push(attachment.storagePath);
+      }
+      if (message.voice && !fetchedPaths.current.has(message.voice.storagePath)) {
+        paths.push(message.voice.storagePath);
+      }
+    }
+    if (paths.length === 0) return;
+    for (const path of paths) fetchedPaths.current.add(path);
+
+    void getAttachmentUrls(paths).then((result) => {
+      if (result.ok) setAttachmentUrls((prev) => ({ ...prev, ...result.urls }));
+    });
+  }, [messages]);
 
   useEffect(() => {
     const goOnline = () => setIsOnline(true);
@@ -97,6 +123,37 @@ export function ConversationView({
     };
   }, []);
 
+  /**
+   * Renders a just-sent message immediately rather than waiting for it to echo back
+   * through the realtime subscription — see the SendMessageResult doc comment in
+   * lib/chat/actions.ts for why. The later realtime INSERT event for this same id is a
+   * harmless no-op: the dedupe check below already skips an id already in `messages`.
+   */
+  function appendOptimisticMessage(id: string, body: string, createdAt: string) {
+    setMessages((prev) =>
+      prev.some((m) => m.id === id)
+        ? prev
+        : [
+            ...prev,
+            {
+              id,
+              conversationId,
+              senderId: viewerId,
+              senderName: viewerName,
+              body,
+              kind: "text",
+              createdAt,
+              wasEdited: false,
+              isOwn: true,
+              delivery: "sent",
+              reactions: [],
+              attachments: [],
+              voice: null,
+            },
+          ],
+    );
+  }
+
   // Spec §39: "message can be sent after reconnecting" — retry anything queued the
   // moment connectivity returns, without the person having to do anything themselves.
   useEffect(() => {
@@ -105,6 +162,7 @@ export function ConversationView({
       startTransition(async () => {
         const result = await sendMessage(conversationId, item.body);
         if (result.ok) {
+          appendOptimisticMessage(result.id, item.body, result.createdAt);
           setPending((prev) => prev.filter((p) => p.tempId !== item.tempId));
         }
         // On continued failure it simply stays queued and is retried on the next
@@ -158,7 +216,7 @@ export function ConversationView({
           setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
 
           if (row.sender_id !== viewerId) {
-            void markDelivered(row.id);
+            void markDelivered([row.id]);
           }
         },
       )
@@ -220,12 +278,14 @@ export function ConversationView({
   }, [conversationId, supabase, viewerId]);
 
   useEffect(() => {
+    const toMark: string[] = [];
     for (const message of messages) {
       if (message.isOwn) continue;
       if (deliveredMarked.current.has(message.id)) continue;
       deliveredMarked.current.add(message.id);
-      void markDelivered(message.id);
+      toMark.push(message.id);
     }
+    if (toMark.length > 0) void markDelivered(toMark);
   }, [messages]);
 
   function submitDraft() {
@@ -245,7 +305,9 @@ export function ConversationView({
     startTransition(async () => {
       try {
         const result = await sendMessage(conversationId, body);
-        if (!result.ok) {
+        if (result.ok) {
+          appendOptimisticMessage(result.id, body, result.createdAt);
+        } else {
           setError(result.error);
           setDraft(body);
         }
@@ -315,6 +377,7 @@ export function ConversationView({
                 canDeleteAny={canDeleteAny}
                 canReadAloud={canReadAloud}
                 onDeleted={handleDeleted}
+                attachmentUrls={attachmentUrls}
               />
             ))}
             {pending.map((item) => (
@@ -399,11 +462,13 @@ function MessageBubble({
   canDeleteAny,
   canReadAloud,
   onDeleted,
+  attachmentUrls,
 }: {
   message: ChatMessage;
   canDeleteAny: boolean;
   canReadAloud: boolean;
   onDeleted: (messageId: string) => void;
+  attachmentUrls: Record<string, string>;
 }) {
   const [showActions, setShowActions] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
@@ -510,11 +575,11 @@ function MessageBubble({
           </div>
         </div>
       ) : message.kind === "voice" && message.voice ? (
-        <VoicePlayer voice={message.voice} />
+        <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
       ) : message.attachments.length > 0 ? (
         <div className="flex flex-col gap-2">
           {message.attachments.map((attachment) => (
-            <AttachmentCard key={attachment.id} attachment={attachment} />
+            <AttachmentCard key={attachment.id} attachment={attachment} url={attachmentUrls[attachment.storagePath]} />
           ))}
         </div>
       ) : (

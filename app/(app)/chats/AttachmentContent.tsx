@@ -1,32 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getAttachmentUrl } from "@/lib/chat/actions";
 import { formatDuration, formatFileSize } from "@/lib/chat/format";
 import { PaperclipIcon } from "@/components/icons";
 import type { MessageAttachment, VoiceMessageInfo } from "@/lib/chat/types";
 
 /**
  * Renders an already-sent attachment or voice message. The storage bucket is private
- * (spec §11), so every playback/download link is a short-lived signed URL fetched on
- * mount, never a stored public path.
+ * (spec §11), so every playback/download link is a short-lived signed URL — fetched
+ * once, in bulk, by ConversationView for every attachment/voice message on screen (see
+ * its useEffect calling getAttachmentUrls) and passed down here, rather than each card
+ * fetching its own on mount. A conversation with several files used to fire that many
+ * concurrent requests on every page load; `url` may be undefined for a moment while
+ * that one batched fetch is in flight.
  */
-export function AttachmentCard({ attachment }: { attachment: MessageAttachment }) {
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getAttachmentUrl(attachment.storagePath).then((result) => {
-      if (!cancelled && result.ok) setUrl(result.url);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [attachment.storagePath]);
-
+export function AttachmentCard({ attachment, url }: { attachment: MessageAttachment; url: string | undefined }) {
   return (
     <a
-      href={url ?? undefined}
+      href={url}
       target="_blank"
       rel="noreferrer"
       aria-disabled={!url}
@@ -43,19 +33,7 @@ export function AttachmentCard({ attachment }: { attachment: MessageAttachment }
 
 /** Voice message playback (spec §18) — the audio always remains playable regardless of
  *  whether a transcript exists (spec §19's browser recognition is Chrome/Edge only). */
-export function VoicePlayer({ voice }: { voice: VoiceMessageInfo }) {
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getAttachmentUrl(voice.storagePath).then((result) => {
-      if (!cancelled && result.ok) setUrl(result.url);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [voice.storagePath]);
-
+export function VoicePlayer({ voice, url }: { voice: VoiceMessageInfo; url: string | undefined }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 text-base text-chat-surface-fg">

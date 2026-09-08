@@ -80,8 +80,24 @@ export async function openTeamConversation(teamId: string): Promise<Conversation
   return { ok: true, conversationId: data as string };
 }
 
-/** Sends a text message — spec §9. sender_id is the caller's own id, never an argument. */
-export async function sendMessage(conversationId: string, body: string): Promise<ActionResult> {
+export type SendMessageResult =
+  | { ok: true; id: string; createdAt: string }
+  | { ok: false; error: string };
+
+/**
+ * Sends a text message — spec §9. sender_id is the caller's own id, never an argument.
+ *
+ * Returns the created row's id and timestamp so the caller can render it immediately
+ * rather than waiting for it to echo back through the realtime subscription. The
+ * subscription still exists to catch OTHER people's messages, and it dedupes by id
+ * (see ConversationView) if this same message ever also arrives that way — but making
+ * the sender depend on their own realtime round-trip just to see what they just typed
+ * is unnecessary latency for a real person, and turned out to be a real source of
+ * flakiness in the e2e suite once the demo conversation's history grew large enough to
+ * slow the initial page load and, with it, how quickly the subscription reached
+ * SUBSCRIBED after navigation.
+ */
+export async function sendMessage(conversationId: string, body: string): Promise<SendMessageResult> {
   const parsedConversation = Uuid.safeParse(conversationId);
   const parsedBody = MessageBody.safeParse(body);
   if (!parsedConversation.success) return { ok: false, error: "That conversation could not be found." };
@@ -93,18 +109,22 @@ export async function sendMessage(conversationId: string, body: string): Promise
   if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("messages").insert({
-    conversation_id: parsedConversation.data,
-    sender_id: access.viewer.userId,
-    body: parsedBody.data,
-  });
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: parsedConversation.data,
+      sender_id: access.viewer.userId,
+      body: parsedBody.data,
+    })
+    .select("id, created_at")
+    .single();
 
-  if (error) {
+  if (error || !data) {
     return { ok: false, error: describeActionError(error, "Message could not be sent.") };
   }
 
   revalidatePath("/chats");
-  return { ok: true };
+  return { ok: true, id: data.id, createdAt: data.created_at };
 }
 
 /**
@@ -229,14 +249,24 @@ export async function toggleReaction(messageId: string, emoji: string): Promise<
 }
 
 /**
- * Records that a message reached the caller's device — spec §23. Deliberately not a
- * read receipt: it says nothing about whether the message was opened, and no "Seen"
- * state is ever derived from it. Idempotent, so calling it twice for the same message
- * is harmless — the primary key on (message_id, user_id) makes a second call a no-op.
+ * Records that one or more messages reached the caller's device — spec §23.
+ * Deliberately not a read receipt: it says nothing about whether a message was
+ * opened, and no "Seen" state is ever derived from it. Idempotent, so marking the same
+ * message twice is harmless — the primary key on (message_id, user_id) makes a repeat
+ * a no-op.
+ *
+ * Takes an array and does ONE upsert, not one call per message. The first version
+ * called this once per non-own message on mount; in a conversation that has
+ * accumulated dozens of messages (exactly what happened to this module's own demo
+ * conversation over a day of manual testing), that meant a burst of that many
+ * concurrent requests on every page load, competing for the browser's limited
+ * per-origin connections and measurably delaying whatever the person did next —
+ * including their own next message send. Found via a deterministic e2e failure that
+ * turned out to have nothing to do with realtime timing.
  */
-export async function markDelivered(messageId: string): Promise<ActionResult> {
-  const parsedId = Uuid.safeParse(messageId);
-  if (!parsedId.success) return { ok: false, error: "That message could not be found." };
+export async function markDelivered(messageIds: string[]): Promise<ActionResult> {
+  const parsedIds = messageIds.map((id) => Uuid.safeParse(id)).filter((r) => r.success).map((r) => r.data);
+  if (parsedIds.length === 0) return { ok: true };
 
   const access = await getAccessState();
   if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
@@ -245,7 +275,7 @@ export async function markDelivered(messageId: string): Promise<ActionResult> {
   const { error } = await supabase
     .from("message_deliveries")
     .upsert(
-      { message_id: parsedId.data, user_id: access.viewer.userId },
+      parsedIds.map((messageId) => ({ message_id: messageId, user_id: access.viewer.userId })),
       { onConflict: "message_id,user_id", ignoreDuplicates: true },
     );
 
@@ -412,12 +442,35 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
 }
 
 /** A short-lived signed URL for playing back or downloading a private storage object. */
-export async function getAttachmentUrl(storagePath: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+/**
+ * Signed playback/download URLs for one or more private storage objects, in ONE round
+ * trip via Supabase Storage's own bulk createSignedUrls — not one call per file.
+ *
+ * The single-path version this replaced was called independently by every
+ * AttachmentCard and VoicePlayer on mount; in a conversation that has accumulated
+ * several attachments and voice messages (this module's own demo conversation, after a
+ * day of manual testing), that meant a burst of concurrent requests competing with
+ * whatever the person did next — the same class of problem markDelivered() had, and
+ * found the same way: a message send that should be instant took over seven seconds
+ * because it was queued behind this pile-up, not because sending itself was slow.
+ */
+export async function getAttachmentUrls(
+  storagePaths: string[],
+): Promise<{ ok: true; urls: Record<string, string> } | { ok: false; error: string }> {
+  if (storagePaths.length === 0) return { ok: true, urls: {} };
+
   const supabase = await createClient();
-  const { data, error } = await supabase.storage.from("chat-attachments").createSignedUrl(storagePath, 3600);
+  const { data, error } = await supabase.storage
+    .from("chat-attachments")
+    .createSignedUrls(storagePaths, 3600);
 
   if (error || !data) {
-    return { ok: false, error: "That file is no longer available." };
+    return { ok: false, error: "Those files are no longer available." };
   }
-  return { ok: true, url: data.signedUrl };
+
+  const urls: Record<string, string> = {};
+  for (const row of data) {
+    if (row.signedUrl && row.path) urls[row.path] = row.signedUrl;
+  }
+  return { ok: true, urls };
 }
