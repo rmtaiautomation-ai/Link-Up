@@ -53,11 +53,17 @@ export type ChatPerson = {
   name: string;
   email: string;
   avatarUrl: string | null;
+  /** The rail's second line — the real last message, when one exists. Neither field is
+   *  a placeholder; both come from an actual message row, or are null. */
+  lastMessagePreview: string | null;
+  lastMessageAt: string | null;
 };
 
 export type ChatTeam = {
   teamId: string;
   name: string;
+  lastMessagePreview: string | null;
+  lastMessageAt: string | null;
 };
 
 export type DeliveryState = "sent" | "delivered";

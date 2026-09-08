@@ -24,7 +24,36 @@ import type {
 
 type ProfileRow = { full_name: string | null; email: string; avatar_url: string | null } | null;
 
-/** The People rail (spec §2) — every other active member of the org, alphabetical. */
+/**
+ * The latest message per conversation, for whichever conversation ids are passed in —
+ * shared by the People and Teams rails for their "last message" preview line. Fetches
+ * one page of recent messages across all of them and keeps only the newest per
+ * conversation in JS, the same shape as getRecentChats() below (PostgREST has no
+ * "distinct on").
+ */
+async function getLatestMessageByConversation(
+  conversationIds: string[],
+): Promise<Map<string, { preview: string; at: string }>> {
+  const result = new Map<string, { preview: string; at: string }>();
+  if (conversationIds.length === 0) return result;
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("messages")
+    .select("conversation_id, body, kind, created_at")
+    .in("conversation_id", conversationIds)
+    .order("created_at", { ascending: false });
+
+  for (const row of data ?? []) {
+    if (result.has(row.conversation_id)) continue; // already have the newest
+    const preview = row.kind === "voice" ? "🎤 Voice message" : row.body;
+    result.set(row.conversation_id, { preview, at: row.created_at });
+  }
+  return result;
+}
+
+/** The People rail (spec §2) — every other active member of the org, alphabetical,
+ *  with a Messenger-style second line showing the real last message when one exists. */
 export async function getChatPeople(orgId: string, viewerId: string): Promise<ChatPerson[]> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -35,20 +64,56 @@ export async function getChatPeople(orgId: string, viewerId: string): Promise<Ch
     .is("removed_at", null)
     .neq("user_id", viewerId);
 
-  return (data ?? [])
-    .map((row) => {
-      const profile = row.profiles as unknown as ProfileRow;
+  const people = (data ?? []).map((row) => {
+    const profile = row.profiles as unknown as ProfileRow;
+    return {
+      userId: row.user_id,
+      name: profile?.full_name ?? profile?.email ?? "Unknown",
+      email: profile?.email ?? "",
+      avatarUrl: profile?.avatar_url ?? null,
+    };
+  });
+
+  // Direct conversations the viewer is already in, so the OTHER participant on each
+  // can be matched back to a row in `people` above.
+  const { data: ownParticipation } = await supabase
+    .from("conversation_participants")
+    .select("conversation_id, conversations!inner(kind)")
+    .eq("user_id", viewerId);
+  const directConversationIds = (ownParticipation ?? [])
+    .filter((row) => (row.conversations as unknown as { kind: string }).kind === "direct")
+    .map((row) => row.conversation_id);
+
+  const { data: allParticipants } =
+    directConversationIds.length > 0
+      ? await supabase
+          .from("conversation_participants")
+          .select("conversation_id, user_id")
+          .in("conversation_id", directConversationIds)
+      : { data: [] as { conversation_id: string; user_id: string }[] };
+
+  const conversationIdByOtherUser = new Map<string, string>();
+  for (const row of allParticipants ?? []) {
+    if (row.user_id !== viewerId) conversationIdByOtherUser.set(row.user_id, row.conversation_id);
+  }
+
+  const latestByConversation = await getLatestMessageByConversation([...conversationIdByOtherUser.values()]);
+
+  return people
+    .map((person) => {
+      const conversationId = conversationIdByOtherUser.get(person.userId);
+      const latest = conversationId ? latestByConversation.get(conversationId) : undefined;
       return {
-        userId: row.user_id,
-        name: profile?.full_name ?? profile?.email ?? "Unknown",
-        email: profile?.email ?? "",
-        avatarUrl: profile?.avatar_url ?? null,
+        ...person,
+        lastMessagePreview: latest?.preview ?? null,
+        lastMessageAt: latest?.at ?? null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The Teams rail (spec §2) — active teams the viewer currently belongs to. */
+/** The Teams rail (spec §2) — active teams the viewer currently belongs to, with the
+ *  same real last-message second line as the People rail. */
 export async function getChatTeams(viewerId: string): Promise<ChatTeam[]> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -57,10 +122,40 @@ export async function getChatTeams(viewerId: string): Promise<ChatTeam[]> {
     .eq("user_id", viewerId)
     .is("removed_at", null);
 
-  return (data ?? [])
+  const teams = (data ?? [])
     .map((row) => row.teams as unknown as { id: string; name: string; archived_at: string | null })
     .filter((team) => !team.archived_at)
-    .map((team) => ({ teamId: team.id, name: team.name }))
+    .map((team) => ({ teamId: team.id, name: team.name }));
+
+  const { data: conversations } =
+    teams.length > 0
+      ? await supabase
+          .from("conversations")
+          .select("id, team_id")
+          .eq("kind", "team")
+          .in(
+            "team_id",
+            teams.map((t) => t.teamId),
+          )
+      : { data: [] as { id: string; team_id: string | null }[] };
+
+  const conversationIdByTeam = new Map<string, string>();
+  for (const row of conversations ?? []) {
+    if (row.team_id) conversationIdByTeam.set(row.team_id, row.id);
+  }
+
+  const latestByConversation = await getLatestMessageByConversation([...conversationIdByTeam.values()]);
+
+  return teams
+    .map((team) => {
+      const conversationId = conversationIdByTeam.get(team.teamId);
+      const latest = conversationId ? latestByConversation.get(conversationId) : undefined;
+      return {
+        ...team,
+        lastMessagePreview: latest?.preview ?? null,
+        lastMessageAt: latest?.at ?? null,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

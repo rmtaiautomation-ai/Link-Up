@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { UsersIcon } from "@/components/icons";
+import { formatRelativeTime } from "@/lib/dashboard/format";
 import type { ChatPerson, ChatTeam } from "@/lib/chat/types";
 
 /**
@@ -8,6 +9,11 @@ import type { ChatPerson, ChatTeam } from "@/lib/chat/types";
  * JavaScript required. Selecting a row navigates to the resolver route
  * (chats/u/[userId] or chats/t/[teamId]), which opens the conversation and redirects
  * to the canonical `/chats?c=<id>` view.
+ *
+ * Each row carries a real second line — the actual last message and when, not a
+ * placeholder — when a conversation with that person or team already exists. A person
+ * or team with no messages yet shows only their name, which is correct: there is
+ * nothing true to preview.
  *
  * Collapses to a single column below the `lg` breakpoint, hidden entirely once a
  * conversation is open on a small screen (spec §32's "simple navigation mechanism") —
@@ -23,12 +29,13 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
           <ul className="flex flex-col gap-1">
             {people.map((person) => (
               <li key={person.userId}>
-                <Link
-                  href={`/chats/u/${person.userId}`}
-                  className="flex min-h-12 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-base text-text hover:bg-surface-raised"
-                >
-                  <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={32} />
-                  <span className="min-w-0 truncate">{person.name}</span>
+                <Link href={`/chats/u/${person.userId}`} className="group flex items-center gap-3 rounded-[var(--radius-control)] px-2 py-2 hover:bg-surface-raised">
+                  <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={44} />
+                  <RailRowText
+                    primary={person.name}
+                    preview={person.lastMessagePreview}
+                    at={person.lastMessageAt}
+                  />
                 </Link>
               </li>
             ))}
@@ -43,17 +50,14 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
           <ul className="flex flex-col gap-1">
             {teams.map((team) => (
               <li key={team.teamId}>
-                <Link
-                  href={`/chats/t/${team.teamId}`}
-                  className="flex min-h-12 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-base text-text hover:bg-surface-raised"
-                >
+                <Link href={`/chats/t/${team.teamId}`} className="group flex items-center gap-3 rounded-[var(--radius-control)] px-2 py-2 hover:bg-surface-raised">
                   <span
                     aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-strong text-muted"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-strong text-muted"
                   >
-                    <UsersIcon width={16} height={16} />
+                    <UsersIcon width={18} height={18} />
                   </span>
-                  <span className="min-w-0 truncate">{team.name}</span>
+                  <RailRowText primary={team.name} preview={team.lastMessagePreview} at={team.lastMessageAt} />
                 </Link>
               </li>
             ))}
@@ -61,6 +65,26 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
         )}
       </RailSection>
     </nav>
+  );
+}
+
+/**
+ * The name, plus — only when a real message exists — a second line pairing its preview
+ * with a relative time, the same "who · what · when" shape a Messenger-style chat list
+ * uses. min-h-11 keeps a name-only row (no conversation yet) at the same 44px floor
+ * every other control in this app holds to.
+ */
+function RailRowText({ primary, preview, at }: { primary: string; preview: string | null; at: string | null }) {
+  return (
+    <span className="flex min-h-11 min-w-0 flex-col justify-center">
+      <span className="truncate text-base font-medium text-text">{primary}</span>
+      {preview && at && (
+        <span className="flex min-w-0 items-baseline gap-1 text-base text-muted">
+          <span className="min-w-0 truncate">{preview}</span>
+          <span className="shrink-0">· {formatRelativeTime(at)}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
