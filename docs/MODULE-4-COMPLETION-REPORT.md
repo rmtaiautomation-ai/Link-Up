@@ -160,6 +160,28 @@ the very end of Phase 9. Added, matching `people/page.tsx`'s exact markup.
 
 ---
 
+## Addendum — Post-Report Design Revision (2026-09-08)
+
+After this report's first push to GitHub, Rommel reviewed the live build against a
+Messenger screenshot and asked for one specific change: the People and Teams rail should
+carry a second line per row (a real last-message preview and relative time), matching
+Messenger's layout only — not its colors, and excluding its app-switcher icon strip,
+which was explicitly out of scope.
+
+Built in `lib/chat/queries.ts` (real last-message lookups), `lib/chat/types.ts`, and
+`app/(app)/chats/ChatRails.tsx`. Two `tests/e2e/chat.spec.ts` locators had to be scoped
+to the conversation region specifically, because the new preview text legitimately
+duplicates message text that was already asserted elsewhere on screen — not app bugs.
+
+Re-verified independently (each suite run standalone to rule out shared-database
+interference): full Playwright suite 75/75, `chat.spec.ts` alone 22/22 (twice), Vitest
+243/243, clean typecheck/lint/build. Committed as `fdb3e5e` and pushed to `main`.
+
+**318 of 318 tests still pass after this revision — the total test count is unchanged
+because the fix was to test scoping, not new coverage.**
+
+---
+
 ## Screenshots / Evidence
 
 Captured against the real demo accounts, stored in `screenshots/`:
@@ -204,22 +226,26 @@ All reproducible by running `tests/e2e/chat.spec.ts`'s Responsive describe block
 
 ## Unfinished Items
 
-- **100 MB attachments** (spec §11) — not reachable on the current Supabase plan (Free
-  hard-caps a single upload at 50 MB, confirmed against the pricing page before
-  building). The full mechanism is built with the cap as one constant
-  (`MAX_ATTACHMENT_BYTES`); it ships at 50 MB today and becomes 100 MB by changing one
-  number if Horace approves Supabase Pro (~$25/mo). This is a cost decision for the
-  Primary Admin, not an engineering gap.
-- **Google Drive as attachment storage** (spec §11) — not built. Attachments live in a
-  private Supabase Storage bucket today; the architecture (a `storage_path` column, not
-  a public URL baked into the row) is deliberately compatible with a future migration to
-  Drive without a schema change.
+- ~~**100 MB attachments** (spec §11)~~ — **Resolved 2026-09-08.** Not reachable on the
+  current Supabase plan (Free hard-caps a single upload at 50 MB, confirmed against the
+  pricing page before building). Rommel decided to **stay on the 50 MB free-plan cap for
+  now** — no Supabase Pro upgrade at this time. The mechanism remains built with the cap
+  as one constant (`MAX_ATTACHMENT_BYTES`), so raising it later is still a one-number
+  change if that decision changes.
+- ~~**Google Drive as attachment storage** (spec §11)~~ — **Resolved 2026-09-08.** Rommel
+  decided this **stays deferred** for now. Not built this round; attachments live in a
+  private Supabase Storage bucket, with the architecture (a `storage_path` column, not a
+  public URL baked into the row) deliberately kept compatible with a future migration to
+  Drive without a schema change, whenever it's picked back up.
 - **Voice transcription is Chrome/Edge only** — Safari/Firefox recordings still send,
   play back, and remain fully functional; they simply carry `transcriptStatus:
   'unsupported'` instead of a transcript. Documented, not hidden.
 - Everything explicitly out of scope per spec §41 (Jitsi, Cal.com, client CRM, meeting
   recording, Drive folder organisation, global search, the notification engine, admin
   settings, invite-by-email/invite-link) — untouched, as instructed.
+
+Both cost/scope questions above were the only items still open after Phase 9; both are
+now closed by the Primary Admin's decision, leaving nothing outstanding for Module 4.
 
 ---
 

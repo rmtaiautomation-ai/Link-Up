@@ -61,6 +61,12 @@ _(Add dated notes here when something is deferred mid-build, so the reason is no
   single constant, shipping at 50 MB, so raising it to 100 MB is a one-number change if
   Horace approves Supabase Pro (~$25/mo). Flagged for his decision in the completion report.
 
+- **2026-09-08** — Rommel (Primary Admin) decided: **stay at Supabase's 50 MB free-plan
+  cap for now** — no Pro upgrade at this time. And **Google Drive attachment storage stays
+  deferred** — Module 4's Supabase Storage architecture (a `storage_path` column, not a
+  baked-in public URL) already stays compatible with a future Drive migration, so nothing
+  further to build for this now. Both items closed out of Module 4's open questions.
+
 - **2026-09-07** — Module 4 uses **browser-native speech recognition** for voice transcripts
   and browser-native speech synthesis for Read Aloud. Documented API cost: **$0**. The
   trade-off is Chrome/Edge only; audio always remains playable regardless, and an
