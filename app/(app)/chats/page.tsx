@@ -41,7 +41,7 @@ export default async function ChatsPage({
   const messages = conversation ? await getConversationMessages(conversation.id, viewer.userId) : [];
 
   return (
-    <div className="-mx-6 -mb-10 flex h-[calc(100dvh-6rem)] flex-col lg:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
+    <div className="flex h-full w-full flex-col lg:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
       <div className={`h-full w-full lg:w-[360px] lg:shrink-0 lg:border-r lg:border-chat-border bg-chat-sidebar-bg ${conversation ? "hidden lg:block" : "block"}`}>
         <ChatRails people={people} teams={teams} />
       </div>

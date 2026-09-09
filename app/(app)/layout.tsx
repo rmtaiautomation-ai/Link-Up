@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
-import { TopNav } from "@/components/TopNav";
+import { SideNav } from "@/components/SideNav";
 import { AppFooter } from "@/components/AppFooter";
 
 /**
@@ -25,14 +25,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (access.kind === "account-disabled") redirect("/account-disabled");
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <TopNav />
+    <div className="flex h-dvh w-full overflow-hidden bg-chat-app-bg">
+      <SideNav viewer={access.viewer} />
 
-      <main id="main" className="w-full flex-1 px-6 pt-24 pb-10">
+      <main id="main" className="flex flex-1 min-w-0 flex-col overflow-y-auto">
         {children}
+        <AppFooter />
       </main>
-
-      <AppFooter />
     </div>
   );
 }
