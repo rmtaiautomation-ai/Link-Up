@@ -51,7 +51,7 @@ The very first E2E test experienced a `1.0m` timeout. This was not a logic failu
 
 ---
 
-## Unfinished Items
+## Deferred to Future Modules
 
 - **Push Notifications (Web Push API):** Currently, real-time notifications appear in the app via Supabase Realtime when the user is active. Native browser push notifications (for users with the app closed) are deferred for future polish.
 - **Follow-up Reminders:** The Follow-ups card on the Dashboard remains a static placeholder and is slated for the upcoming Scheduling/Calendar module.
