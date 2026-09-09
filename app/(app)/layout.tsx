@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { TopNav } from "@/components/TopNav";
+import { AppFooter } from "@/components/AppFooter";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -31,9 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {children}
       </main>
 
-      <footer className="border-t border-border px-6 py-6">
-        <p className="mx-auto w-full max-w-4xl text-base text-muted">Robots Helper</p>
-      </footer>
+      <AppFooter />
     </div>
   );
 }

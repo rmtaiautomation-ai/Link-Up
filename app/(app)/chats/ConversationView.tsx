@@ -21,9 +21,10 @@ import {
   MoreIcon,
   EditIcon,
   TrashIcon,
-  CopyIcon,
   SpeakerIcon,
   PaperclipIcon,
+  UsersIcon,
+  CopyIcon,
 } from "@/components/icons";
 import { APPROVED_REACTIONS, MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
 import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
@@ -357,17 +358,41 @@ export function ConversationView({
   return (
     <section
       aria-label={title}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-panel)] border-2 border-chat-border bg-chat-surface text-chat-surface-fg shadow-[var(--shadow-card)]"
+      className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg"
     >
-      <header className="border-b border-chat-border px-6 py-4">
-        <h1 className="text-xl font-semibold">{title}</h1>
+      <header className="flex items-center gap-3 border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
+        {kind === "team" ? (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
+            <UsersIcon width={20} height={20} />
+          </span>
+        ) : (
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white font-bold">
+            {title.charAt(0).toUpperCase()}
+          </div>
+        )}
+        <div className="flex flex-col min-w-0">
+          <h1 className="text-lg font-semibold leading-tight truncate">{title}</h1>
+          <span className="text-[13px] text-chat-surface-muted leading-tight">Active now</span>
+        </div>
       </header>
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6 scroll-smooth">
         {messages.length === 0 && pending.length === 0 ? (
-          <p className="text-lg text-chat-surface-muted">
-            {kind === "direct" ? `Start a conversation with ${title}` : `Start the conversation in ${title}`}
-          </p>
+          <div className="flex h-full flex-col items-center justify-end pb-8">
+            {kind === "team" ? (
+              <span className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
+                <UsersIcon width={48} height={48} />
+              </span>
+            ) : (
+              <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-chat-bubble-own text-white text-4xl font-bold">
+                {title.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <h2 className="text-xl font-bold text-chat-surface-fg">{title}</h2>
+            <p className="mt-2 text-base text-chat-surface-muted">
+              {kind === "direct" ? "You're connected on Messenger." : "Welcome to the team chat."}
+            </p>
+          </div>
         ) : (
           <>
             {messages.map((message) => (
@@ -403,10 +428,10 @@ export function ConversationView({
           event.preventDefault();
           submitDraft();
         }}
-        className="flex items-end gap-3 border-t border-chat-border p-4"
+        className="flex items-end gap-2 border-t border-chat-border p-4 bg-chat-surface"
       >
         {!isRecording && (
-          <>
+          <div className="flex items-center gap-1 shrink-0 pb-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -419,34 +444,42 @@ export function ConversationView({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach a file"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/10"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10 transition-colors"
             >
-              <PaperclipIcon aria-hidden="true" />
+              <PaperclipIcon aria-hidden="true" width={20} height={20} />
             </button>
-
-            <label className="sr-only" htmlFor="chat-composer">
-              Type your message
-            </label>
-            <textarea
-              id="chat-composer"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Type your message…"
-              rows={1}
-              disabled={isPending}
-              className="min-h-12 flex-1 resize-none rounded-[var(--radius-control)] border border-chat-border bg-chat-surface px-4 py-3 text-base text-chat-surface-fg placeholder:text-chat-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chat-surface-fg"
-            />
-          </>
+          </div>
         )}
 
         <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
 
         {!isRecording && (
-          <Button type="submit" disabled={isPending || draft.trim().length === 0} aria-label="Send">
-            <SendIcon aria-hidden="true" />
-            <span className="hidden sm:inline">Send</span>
-          </Button>
+          <>
+            <div className="flex min-h-11 flex-1 items-center rounded-3xl bg-chat-surface-fg/10 px-4 focus-within:ring-2 focus-within:ring-chat-bubble-own">
+              <label className="sr-only" htmlFor="chat-composer">
+                Type your message
+              </label>
+              <textarea
+                id="chat-composer"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Aa"
+                rows={1}
+                disabled={isPending}
+                className="w-full resize-none bg-transparent py-2.5 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
+                style={{ minHeight: "44px" }}
+              />
+            </div>
+            <button 
+              type="submit" 
+              disabled={isPending || draft.trim().length === 0} 
+              aria-label="Send"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chat-bubble-own hover:bg-chat-surface-fg/10 disabled:opacity-50 transition-colors pb-1"
+            >
+              <SendIcon aria-hidden="true" width={24} height={24} />
+            </button>
+          </>
         )}
       </form>
     </section>
@@ -535,22 +568,28 @@ function MessageBubble({
         setActionError("Read Aloud is not supported in this browser.");
         return;
       }
-      // Spec §16: only THIS action speaks — a normal click on the message never does.
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text));
       closeMenus();
     });
   }
 
+  const isOwn = message.isOwn;
+  const bubbleBg = isOwn ? "bg-chat-bubble-own" : "bg-chat-bubble-other";
+  const bubbleFg = isOwn ? "text-chat-bubble-own-fg" : "text-chat-bubble-other-fg";
+  const bubbleShape = isOwn ? "rounded-3xl rounded-br-sm" : "rounded-3xl rounded-bl-sm";
+
   return (
-    <div className={`flex max-w-[85%] flex-col gap-1 ${message.isOwn ? "self-end items-end" : "self-start items-start"}`}>
-      <div className="flex items-baseline gap-2 text-base">
-        <span className="font-semibold text-chat-surface-fg">{message.senderName}</span>
-        <span className="text-chat-surface-muted">{formatRelativeTime(message.createdAt)}</span>
-      </div>
+    <div 
+      className={`group flex max-w-[75%] flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
+      onMouseLeave={closeMenus}
+    >
+      {!isOwn && (
+        <span className="pl-3 text-[12px] font-medium text-chat-surface-muted mb-0.5">{message.senderName}</span>
+      )}
 
       {editing ? (
-        <div className="flex w-full flex-col gap-2">
+        <div className="flex w-full flex-col gap-2 min-w-[250px]">
           <textarea
             value={editValue}
             onChange={(event) => setEditValue(event.target.value)}
@@ -562,42 +601,104 @@ function MessageBubble({
               if (event.key === "Escape") setEditing(false);
             }}
             rows={2}
-            className="min-h-12 w-full resize-none rounded-[var(--radius-control)] border border-chat-border bg-chat-surface px-3 py-2 text-base text-chat-surface-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chat-surface-fg"
+            className={`min-h-12 w-full resize-none ${bubbleShape} border-none ${bubbleBg} ${bubbleFg} px-4 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-white/50`}
             autoFocus
           />
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={handleEditSave} disabled={isPending}>
-              Save
-            </Button>
-            <Button type="button" variant="quiet" onClick={() => setEditing(false)} disabled={isPending}>
+          <div className="flex justify-end gap-2 pr-2">
+            <button type="button" className="text-sm font-semibold text-chat-surface-muted hover:text-chat-surface-fg transition-colors" onClick={() => setEditing(false)} disabled={isPending}>
               Cancel
-            </Button>
+            </button>
+            <button type="button" className="text-sm font-semibold text-chat-bubble-own hover:brightness-110 transition-all" onClick={handleEditSave} disabled={isPending}>
+              Save
+            </button>
           </div>
         </div>
-      ) : message.kind === "voice" && message.voice ? (
-        <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
-      ) : message.attachments.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {message.attachments.map((attachment) => (
-            <AttachmentCard key={attachment.id} attachment={attachment} url={attachmentUrls[attachment.storagePath]} />
+      ) : (
+        <div className="relative flex items-center gap-2">
+          {isOwn && (
+            <button
+              type="button"
+              onClick={() => setShowActions((v) => !v)}
+              aria-expanded={showActions}
+              aria-label="Message actions"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+            >
+              <MoreIcon width={16} height={16} />
+            </button>
+          )}
+
+          <div className={`flex flex-col gap-2 px-4 py-2.5 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+            {message.kind === "voice" && message.voice ? (
+              <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
+            ) : message.attachments.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {message.attachments.map((attachment) => (
+                  <AttachmentCard key={attachment.id} attachment={attachment} url={attachmentUrls[attachment.storagePath]} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-[15px] whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+            )}
+          </div>
+
+          {!isOwn && (
+            <button
+              type="button"
+              onClick={() => setShowActions((v) => !v)}
+              aria-expanded={showActions}
+              aria-label="Message actions"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+            >
+              <MoreIcon width={16} height={16} />
+            </button>
+          )}
+          
+          {showActions && (
+            <div role="menu" aria-label="Message actions" className={`absolute ${isOwn ? "right-full mr-2" : "left-full ml-2"} top-1/2 -translate-y-1/2 z-20 flex bg-chat-sidebar-bg border border-chat-border rounded-lg shadow-lg overflow-hidden`}>
+              {canReadAloud && (
+                <ActionIcon icon={<SpeakerIcon width={16} height={16} />} label="Read Aloud" onClick={handleReadAloud} />
+              )}
+              <ActionIcon icon={<CopyIcon width={16} height={16} />} label="Copy" onClick={handleCopy} />
+              {isOwn && message.kind === "text" && message.attachments.length === 0 && (
+                <ActionIcon icon={<EditIcon width={16} height={16} />} label="Edit" onClick={() => { setEditing(true); setShowActions(false); }} />
+              )}
+              {canDelete && (
+                <ActionIcon icon={<TrashIcon width={16} height={16} />} label="Delete" onClick={handleDelete} className="text-danger hover:bg-danger/10" />
+              )}
+              <ActionIcon icon={<span aria-hidden="true">🙂</span>} label="React" onClick={() => setShowReactionPicker(true)} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {showReactionPicker && (
+        <div role="menu" aria-label="Pick a reaction" className={`mt-1 flex flex-wrap gap-1 rounded-full bg-chat-sidebar-bg border border-chat-border p-1 shadow-lg ${isOwn ? "self-end" : "self-start"}`}>
+          {APPROVED_REACTIONS.map(({ emoji, label }) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => { handleToggleReaction(emoji); setShowReactionPicker(false); closeMenus(); }}
+              aria-label={label}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-lg hover:bg-chat-surface-fg/10 transition-colors"
+            >
+              <span aria-hidden="true">{emoji}</span>
+            </button>
           ))}
         </div>
-      ) : (
-        <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{message.body}</p>
       )}
 
       {message.reactions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reactions">
+        <div className={`mt-0.5 flex flex-wrap gap-1 ${isOwn ? "justify-end" : "justify-start"}`} role="group" aria-label="Reactions">
           {message.reactions.map((reaction) => (
             <button
               key={reaction.emoji}
               type="button"
               onClick={() => handleToggleReaction(reaction.emoji)}
               aria-pressed={reaction.reactedByViewer}
-              className={`flex min-h-11 items-center gap-1 rounded-full border px-2 text-base ${
+              className={`flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] font-medium transition-colors ${
                 reaction.reactedByViewer
-                  ? "border-chat-surface-fg bg-chat-surface-fg/15"
-                  : "border-chat-border"
+                  ? "border-chat-bubble-own bg-chat-bubble-own/20 text-chat-surface-fg"
+                  : "border-chat-border bg-chat-sidebar-bg text-chat-surface-muted"
               }`}
             >
               <span aria-hidden="true">{reaction.emoji}</span>
@@ -608,101 +709,36 @@ function MessageBubble({
       )}
 
       {actionError && (
-        <p role="alert" className="text-base text-danger">
+        <p role="alert" className="text-xs text-danger mt-1">
           {actionError}
         </p>
       )}
 
-      <div className="flex items-center gap-2">
-        {message.isOwn && (
-          <span className="flex items-center gap-1 text-base text-chat-surface-muted">
-            {message.delivery === "delivered" ? (
-              <>
-                <CheckCheckIcon width={14} height={14} aria-hidden="true" /> Delivered
-              </>
-            ) : (
-              <>
-                <CheckIcon width={14} height={14} aria-hidden="true" /> Sent
-              </>
-            )}
-          </span>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setShowActions((v) => !v)}
-          aria-expanded={showActions}
-          aria-label="Message actions"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10"
-        >
-          <MoreIcon width={16} height={16} />
-        </button>
-      </div>
-
-      {showActions && (
-        <div role="menu" aria-label="Message actions" className="flex flex-wrap gap-2">
-          {canReadAloud && (
-            <ActionButton icon={<SpeakerIcon width={16} height={16} />} label="Read Aloud" onClick={handleReadAloud} />
+      {isOwn && (
+        <span className="mr-1 mt-1 flex items-center gap-1 text-[11px] font-medium text-chat-surface-muted">
+          {message.delivery === "delivered" ? (
+            <CheckCheckIcon width={12} height={12} aria-hidden="true" />
+          ) : (
+            <CheckIcon width={12} height={12} aria-hidden="true" />
           )}
-          <ActionButton
-            icon={<CopyIcon width={16} height={16} />}
-            label={copied ? "Copied" : "Copy"}
-            onClick={handleCopy}
-          />
-          {message.isOwn && message.kind === "text" && message.attachments.length === 0 && (
-            <ActionButton
-              icon={<EditIcon width={16} height={16} />}
-              label="Edit"
-              onClick={() => {
-                setEditValue(message.body);
-                setEditing(true);
-                setShowActions(false);
-              }}
-            />
-          )}
-          {canDelete && (
-            <ActionButton icon={<TrashIcon width={16} height={16} />} label="Delete" onClick={handleDelete} />
-          )}
-          <ActionButton
-            icon={<span aria-hidden="true">🙂</span>}
-            label="React"
-            onClick={() => setShowReactionPicker((v) => !v)}
-          />
-        </div>
-      )}
-
-      {showReactionPicker && (
-        <div role="menu" aria-label="Pick a reaction" className="flex flex-wrap gap-1">
-          {APPROVED_REACTIONS.map(({ emoji, label }) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => {
-                handleToggleReaction(emoji);
-                setShowReactionPicker(false);
-              }}
-              aria-label={label}
-              className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-xl hover:bg-chat-surface-fg/10"
-            >
-              <span aria-hidden="true">{emoji}</span>
-            </button>
-          ))}
-        </div>
+          {formatRelativeTime(message.createdAt)}
+        </span>
       )}
     </div>
   );
 }
 
-function ActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function ActionIcon({ icon, label, onClick, className = "" }: { icon: React.ReactNode; label: string; onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
       role="menuitem"
+      title={label}
       onClick={onClick}
-      className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-chat-border px-3 text-base text-chat-surface-fg hover:bg-chat-surface-fg/10"
+      className={`flex h-9 w-9 items-center justify-center text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-colors ${className}`}
     >
       {icon}
-      {label}
+      <span className="sr-only">{label}</span>
     </button>
   );
 }

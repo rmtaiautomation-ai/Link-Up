@@ -73,8 +73,15 @@
   --color-chat-surface: #0b0e11;
   --color-chat-surface-fg: #ffffff;
   --color-chat-surface-muted: #9aa8a6;
-  --color-chat-border: #5c726d;
-  --color-chat-app-bg: #e3f4f1;
+  --color-chat-border: #2f3336;
+  --color-chat-app-bg: #000000;
+  
+  --color-chat-bubble-own: #0084ff;
+  --color-chat-bubble-own-fg: #ffffff;
+  --color-chat-bubble-other: #303030;
+  --color-chat-bubble-other-fg: #e4e6eb;
+  --color-chat-sidebar-bg: #1c1c1c;
+  --color-chat-sidebar-active: rgba(255, 255, 255, 0.1);
 }
 
 :root:not([data-theme="light"]) {
@@ -120,8 +127,15 @@
     --color-chat-surface: #0b0e11;
     --color-chat-surface-fg: #ffffff;
     --color-chat-surface-muted: #9aa8a6;
-    --color-chat-border: #7c948d;
-    --color-chat-app-bg: #243a33;
+    --color-chat-border: #2f3336;
+    --color-chat-app-bg: #000000;
+    
+    --color-chat-bubble-own: #0084ff;
+    --color-chat-bubble-own-fg: #ffffff;
+    --color-chat-bubble-other: #303030;
+    --color-chat-bubble-other-fg: #e4e6eb;
+    --color-chat-sidebar-bg: #1c1c1c;
+    --color-chat-sidebar-active: rgba(255, 255, 255, 0.1);
   }
 }
 
@@ -162,8 +176,15 @@
   --color-chat-surface: #0b0e11;
   --color-chat-surface-fg: #ffffff;
   --color-chat-surface-muted: #9aa8a6;
-  --color-chat-border: #7c948d;
-  --color-chat-app-bg: #243a33;
+  --color-chat-border: #2f3336;
+  --color-chat-app-bg: #000000;
+
+  --color-chat-bubble-own: #0084ff;
+  --color-chat-bubble-own-fg: #ffffff;
+  --color-chat-bubble-other: #303030;
+  --color-chat-bubble-other-fg: #e4e6eb;
+  --color-chat-sidebar-bg: #1c1c1c;
+  --color-chat-sidebar-active: rgba(255, 255, 255, 0.1);
 }
 
 /* Expose the tokens to Tailwind utilities: bg-bg, text-muted, border-border, ... */
@@ -198,6 +219,13 @@
   --color-chat-surface-muted: var(--color-chat-surface-muted);
   --color-chat-border: var(--color-chat-border);
   --color-chat-app-bg: var(--color-chat-app-bg);
+  
+  --color-chat-bubble-own: var(--color-chat-bubble-own);
+  --color-chat-bubble-own-fg: var(--color-chat-bubble-own-fg);
+  --color-chat-bubble-other: var(--color-chat-bubble-other);
+  --color-chat-bubble-other-fg: var(--color-chat-bubble-other-fg);
+  --color-chat-sidebar-bg: var(--color-chat-sidebar-bg);
+  --color-chat-sidebar-active: var(--color-chat-sidebar-active);
 
   /* Type scale. 1rem = 16px is the floor; nothing in the app goes below it. */
   --text-base: 1rem;

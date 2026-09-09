@@ -1,4 +1,4 @@
-import Link from "next/link";
+
 import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { getChatPeople, getChatTeams, getConversationInfo, getConversationMessages } from "@/lib/chat/queries";
@@ -41,38 +41,33 @@ export default async function ChatsPage({
   const messages = conversation ? await getConversationMessages(conversation.id, viewer.userId) : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-medium text-accent hover:underline"
-      >
-        <span aria-hidden="true">&larr;</span> Home
-      </Link>
+    <div className="-mx-6 -mb-10 flex h-[calc(100dvh-6rem)] flex-col lg:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
+      <div className={`h-full w-full lg:w-[360px] lg:shrink-0 lg:border-r lg:border-chat-border bg-chat-sidebar-bg ${conversation ? "hidden lg:block" : "block"}`}>
+        <ChatRails people={people} teams={teams} />
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
-        <div className={conversation ? "hidden lg:block" : "block"}>
-          <ChatRails people={people} teams={teams} />
-        </div>
-
-        <div className={`min-h-0 min-w-0 flex-1 flex-col lg:max-w-[1100px] ${conversation ? "flex" : "hidden lg:flex"}`}>
-          {conversation ? (
-            <ConversationView
-              key={conversation.id}
-              conversationId={conversation.id}
-              title={conversation.title}
-              kind={conversation.kind}
-              viewerId={viewer.userId}
-              viewerName={viewer.fullName ?? viewer.email}
-              initialMessages={messages}
-              canDeleteAny={membership.permissions.includes("messages.delete_any")}
-              canReadAloud={membership.permissions.includes("accessibility.read_aloud")}
-            />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border-2 border-dashed border-border-strong bg-surface px-6 py-16 text-center">
-              <p className="text-lg text-muted">Select a person or team to start chatting.</p>
-            </div>
-          )}
-        </div>
+      <div className={`h-full min-w-0 flex-1 flex-col bg-chat-surface ${conversation ? "flex" : "hidden lg:flex"}`}>
+        {conversation ? (
+          <ConversationView
+            key={conversation.id}
+            conversationId={conversation.id}
+            title={conversation.title}
+            kind={conversation.kind}
+            viewerId={viewer.userId}
+            viewerName={viewer.fullName ?? viewer.email}
+            initialMessages={messages}
+            canDeleteAny={membership.permissions.includes("messages.delete_any")}
+            canReadAloud={membership.permissions.includes("accessibility.read_aloud")}
+          />
+        ) : (
+          <div className="flex h-full flex-1 flex-col items-center justify-center gap-4 bg-chat-surface p-6 text-center">
+            <span aria-hidden="true" className="flex h-24 w-24 items-center justify-center rounded-full bg-chat-surface-muted/20 text-6xl">
+              💬
+            </span>
+            <p className="text-xl font-medium text-chat-surface-fg">Your Messages</p>
+            <p className="text-base text-chat-surface-muted">Select a person or team from the sidebar to start chatting.</p>
+          </div>
+        )}
       </div>
     </div>
   );
