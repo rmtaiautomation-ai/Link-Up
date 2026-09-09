@@ -6,8 +6,9 @@ import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { describeActionError, type ActionResult } from "@/lib/members/errors";
 import { APPROVED_REACTIONS, MAX_ATTACHMENT_BYTES, MESSAGE_MAX_LENGTH } from "./types";
-import { MAGIC_BYTES_TO_READ, isDangerousExecutable, sanitizeFileName } from "./files";
+import { MAGIC_BYTES_TO_READ, isDangerousExecutable } from "./files";
 import type { TranscriptStatus } from "./types";
+import { uploadAttachment, resolveAttachmentUrls, deleteAttachment } from "@/lib/storage";
 
 /**
  * Chat server actions — Module 4 (spec §1, §9, §13, §20–§23).
@@ -337,6 +338,24 @@ export async function sendAttachmentMessage(conversationId: string, formData: Fo
 
   const supabase = await createClient();
 
+  // Fail-safe storage upload: upload via the storage adapter first, before persisting
+  // message row, or clean up completely on failure so no phantom message exists.
+  const tempId = crypto.randomUUID();
+  let storagePath: string;
+  try {
+    const uploadResult = await uploadAttachment(
+      parsedConversation.data,
+      tempId,
+      file,
+      file.name,
+      file.type || "application/octet-stream",
+    );
+    storagePath = uploadResult.storagePath;
+  } catch (uploadError) {
+    console.error("[chat] attachment upload failed:", uploadError);
+    return { ok: false, error: "That file could not be uploaded. Try again." };
+  }
+
   const { data: message, error: messageError } = await supabase
     .from("messages")
     .insert({ conversation_id: parsedConversation.data, sender_id: access.viewer.userId, body: file.name })
@@ -344,18 +363,8 @@ export async function sendAttachmentMessage(conversationId: string, formData: Fo
     .single();
 
   if (messageError || !message) {
+    await deleteAttachment(storagePath);
     return { ok: false, error: describeActionError(messageError, "That file could not be sent.") };
-  }
-
-  const storagePath = `${parsedConversation.data}/${message.id}/${Date.now()}-${sanitizeFileName(file.name)}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("chat-attachments")
-    .upload(storagePath, file, { contentType: file.type || "application/octet-stream" });
-
-  if (uploadError) {
-    console.error("[chat] attachment upload failed:", uploadError);
-    return { ok: false, error: "That file could not be uploaded. Try again." };
   }
 
   const { error: attachError } = await supabase.from("message_attachments").insert({
@@ -367,6 +376,8 @@ export async function sendAttachmentMessage(conversationId: string, formData: Fo
   });
 
   if (attachError) {
+    await deleteAttachment(storagePath);
+    await supabase.rpc("delete_message", { p_message_id: message.id });
     return { ok: false, error: describeActionError(attachError, "That file could not be attached.") };
   }
 
@@ -404,6 +415,22 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
 
   const supabase = await createClient();
 
+  const tempId = crypto.randomUUID();
+  let storagePath: string;
+  try {
+    const uploadResult = await uploadAttachment(
+      parsedConversation.data,
+      tempId,
+      file,
+      "voice.webm",
+      file.type || "audio/webm",
+    );
+    storagePath = uploadResult.storagePath;
+  } catch (uploadError) {
+    console.error("[chat] voice upload failed:", uploadError);
+    return { ok: false, error: "That recording could not be uploaded. Try again." };
+  }
+
   const { data: message, error: messageError } = await supabase
     .from("messages")
     .insert({ conversation_id: parsedConversation.data, sender_id: access.viewer.userId, body: "", kind: "voice" })
@@ -411,18 +438,8 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
     .single();
 
   if (messageError || !message) {
+    await deleteAttachment(storagePath);
     return { ok: false, error: describeActionError(messageError, "That voice message could not be sent.") };
-  }
-
-  const storagePath = `${parsedConversation.data}/${message.id}/${Date.now()}-voice.webm`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("chat-attachments")
-    .upload(storagePath, file, { contentType: file.type || "audio/webm" });
-
-  if (uploadError) {
-    console.error("[chat] voice upload failed:", uploadError);
-    return { ok: false, error: "That recording could not be uploaded. Try again." };
   }
 
   const { error: voiceError } = await supabase.from("voice_messages").insert({
@@ -434,6 +451,8 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
   });
 
   if (voiceError) {
+    await deleteAttachment(storagePath);
+    await supabase.rpc("delete_message", { p_message_id: message.id });
     return { ok: false, error: describeActionError(voiceError, "That voice message could not be saved.") };
   }
 
@@ -441,36 +460,22 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
   return { ok: true };
 }
 
-/** A short-lived signed URL for playing back or downloading a private storage object. */
 /**
- * Signed playback/download URLs for one or more private storage objects, in ONE round
- * trip via Supabase Storage's own bulk createSignedUrls — not one call per file.
- *
- * The single-path version this replaced was called independently by every
- * AttachmentCard and VoicePlayer on mount; in a conversation that has accumulated
- * several attachments and voice messages (this module's own demo conversation, after a
- * day of manual testing), that meant a burst of concurrent requests competing with
- * whatever the person did next — the same class of problem markDelivered() had, and
- * found the same way: a message send that should be instant took over seven seconds
- * because it was queued behind this pile-up, not because sending itself was slow.
+ * Signed playback/download URLs for one or more private storage objects, routing
+ * Google Drive files through authenticated streaming route and Supabase files
+ * through signed URLs.
  */
 export async function getAttachmentUrls(
   storagePaths: string[],
 ): Promise<{ ok: true; urls: Record<string, string> } | { ok: false; error: string }> {
   if (storagePaths.length === 0) return { ok: true, urls: {} };
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage
-    .from("chat-attachments")
-    .createSignedUrls(storagePaths, 3600);
-
-  if (error || !data) {
+  try {
+    const urls = await resolveAttachmentUrls(storagePaths);
+    return { ok: true, urls };
+  } catch (error) {
+    console.error("[chat] getAttachmentUrls error:", error);
     return { ok: false, error: "Those files are no longer available." };
   }
-
-  const urls: Record<string, string> = {};
-  for (const row of data) {
-    if (row.signedUrl && row.path) urls[row.path] = row.signedUrl;
-  }
-  return { ok: true, urls };
 }
+

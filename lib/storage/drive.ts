@@ -1,0 +1,279 @@
+/**
+ * Google Drive storage adapter — Module 5.
+ *
+ * Communicates with the Google Drive API using a Service Account. The service
+ * account must have access (Editor role) to the target Drive folder specified
+ * by GOOGLE_DRIVE_FOLDER_ID. Authentication uses a JWT signed with the service
+ * account's private key — no OAuth consent flow, no browser redirect, no user
+ * interaction.
+ *
+ * When credentials are not configured (local dev without cloud access, CI),
+ * this module's exported functions are never called — the storage adapter
+ * (lib/storage/index.ts) falls back to Supabase Storage instead.
+ *
+ * This file carries "server-only" because it reads the private key from
+ * process.env and must never be bundled into the browser.
+ */
+import "server-only";
+
+// ---------------------------------------------------------------------------
+// Credentials — read once, cached for the process lifetime
+// ---------------------------------------------------------------------------
+
+type DriveCredentials = {
+  clientEmail: string;
+  privateKey: string;
+  folderId: string;
+};
+
+let _creds: DriveCredentials | null | undefined;
+
+function getCredentials(): DriveCredentials | null {
+  if (_creds !== undefined) return _creds;
+
+  const clientEmail = process.env.GOOGLE_DRIVE_CLIENT_EMAIL;
+  const privateKey = process.env.GOOGLE_DRIVE_PRIVATE_KEY;
+  const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
+
+  if (!clientEmail || !privateKey || !folderId) {
+    _creds = null;
+    return null;
+  }
+
+  _creds = {
+    clientEmail,
+    // Environment variables encode newlines as literal \n — restore them so the
+    // PEM structure is valid for the Web Crypto API.
+    privateKey: privateKey.replace(/\\n/g, "\n"),
+    folderId,
+  };
+  return _creds;
+}
+
+/** Returns true when all three Google Drive env vars are present. */
+export function isDriveConfigured(): boolean {
+  return getCredentials() !== null;
+}
+
+// ---------------------------------------------------------------------------
+// JWT creation — pure Web Crypto, no external dependency
+// ---------------------------------------------------------------------------
+
+function base64url(input: Uint8Array): string {
+  let binary = "";
+  for (const byte of input) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function strToUint8(str: string): Uint8Array {
+  return new TextEncoder().encode(str);
+}
+
+/**
+ * Creates a short-lived OAuth2 access token using the service account's
+ * private key. The token is valid for 1 hour (Google's maximum).
+ */
+async function getAccessToken(): Promise<string> {
+  const creds = getCredentials();
+  if (!creds) throw new Error("Google Drive credentials are not configured.");
+
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "RS256", typ: "JWT" };
+  const payload = {
+    iss: creds.clientEmail,
+    scope: "https://www.googleapis.com/auth/drive.file",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  };
+
+  const headerB64 = base64url(strToUint8(JSON.stringify(header)));
+  const payloadB64 = base64url(strToUint8(JSON.stringify(payload)));
+  const unsigned = `${headerB64}.${payloadB64}`;
+
+  // Import the PEM private key
+  const pemBody = creds.privateKey
+    .replace(/-----BEGIN (RSA )?PRIVATE KEY-----/g, "")
+    .replace(/-----END (RSA )?PRIVATE KEY-----/g, "")
+    .replace(/\s/g, "");
+  const keyBuffer = Uint8Array.from(atob(pemBody), (c) => c.charCodeAt(0));
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    keyBuffer,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    // @ts-expect-error - BufferSource DOM type mismatch in Node/Edge envs
+    strToUint8(unsigned),
+  );
+  const signatureB64 = base64url(new Uint8Array(signature));
+  const jwt = `${unsigned}.${signatureB64}`;
+
+  // Exchange the JWT for an access token
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    const body = await tokenRes.text();
+    console.error("[drive] token exchange failed:", tokenRes.status, body);
+    throw new Error("Failed to authenticate with Google Drive.");
+  }
+
+  const tokenData = (await tokenRes.json()) as { access_token: string };
+  return tokenData.access_token;
+}
+
+// Cache the token until near expiry
+let _cachedToken: { token: string; expiresAt: number } | null = null;
+
+async function token(): Promise<string> {
+  if (_cachedToken && Date.now() < _cachedToken.expiresAt) {
+    return _cachedToken.token;
+  }
+  const t = await getAccessToken();
+  // Expire 5 minutes early to avoid edge-case failures
+  _cachedToken = { token: t, expiresAt: Date.now() + 55 * 60_000 };
+  return t;
+}
+
+// ---------------------------------------------------------------------------
+// Drive operations
+// ---------------------------------------------------------------------------
+
+export type DriveUploadResult = {
+  fileId: string;
+  name: string;
+  mimeType: string;
+};
+
+/**
+ * Uploads a file to the configured Google Drive folder.
+ *
+ * Uses the multipart upload endpoint so metadata and content travel in one
+ * request. The file is created inside `GOOGLE_DRIVE_FOLDER_ID` and is not
+ * shared publicly — only the service account can read it.
+ */
+export async function uploadToDrive(
+  file: Blob | Buffer,
+  fileName: string,
+  mimeType: string,
+): Promise<DriveUploadResult> {
+  const creds = getCredentials();
+  if (!creds) throw new Error("Google Drive credentials are not configured.");
+
+  const accessToken = await token();
+  const boundary = `----DriveUpload${Date.now()}`;
+
+  const metadata = JSON.stringify({
+    name: fileName,
+    parents: [creds.folderId],
+  });
+
+  // Build multipart body
+  const fileBytes = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : file;
+
+  const parts = [
+    `--${boundary}\r\n`,
+    "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+    metadata,
+    `\r\n--${boundary}\r\n`,
+    `Content-Type: ${mimeType}\r\n\r\n`,
+  ];
+  const preamble = new TextEncoder().encode(parts.join(""));
+  const postamble = new TextEncoder().encode(`\r\n--${boundary}--`);
+
+  const body = new Uint8Array(preamble.length + fileBytes.length + postamble.length);
+  body.set(preamble, 0);
+  body.set(fileBytes, preamble.length);
+  body.set(postamble, preamble.length + fileBytes.length);
+
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    },
+  );
+
+  if (!res.ok) {
+    const errBody = await res.text();
+    console.error("[drive] upload failed:", res.status, errBody);
+    throw new Error("Failed to upload file to Google Drive.");
+  }
+
+  const data = (await res.json()) as { id: string; name: string; mimeType: string };
+  return { fileId: data.id, name: data.name, mimeType: data.mimeType };
+}
+
+/**
+ * Streams a file from Google Drive. Returns a Response whose body is the raw
+ * file content — the caller can pipe this directly to the end user.
+ */
+export async function streamFromDrive(fileId: string): Promise<Response> {
+  const accessToken = await token();
+
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!res.ok) {
+    console.error("[drive] stream failed:", res.status);
+    throw new Error("Failed to stream file from Google Drive.");
+  }
+
+  return res;
+}
+
+/**
+ * Fetches file metadata (name, mimeType, size) from Google Drive.
+ */
+export async function getDriveFileMetadata(
+  fileId: string,
+): Promise<{ name: string; mimeType: string; size: number }> {
+  const accessToken = await token();
+
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}?fields=name,mimeType,size`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to get file metadata from Google Drive.");
+  }
+
+  const data = (await res.json()) as { name: string; mimeType: string; size: string };
+  return { name: data.name, mimeType: data.mimeType, size: parseInt(data.size, 10) };
+}
+
+/**
+ * Deletes a file from Google Drive. Used only for cleanup when an upload
+ * succeeds but the subsequent database insert fails — never exposed to users.
+ */
+export async function deleteFromDrive(fileId: string): Promise<void> {
+  const accessToken = await token();
+
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!res.ok && res.status !== 404) {
+    console.error("[drive] delete failed:", res.status);
+  }
+}

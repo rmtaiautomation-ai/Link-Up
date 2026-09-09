@@ -2,6 +2,8 @@ import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { getFollowUps, getRecentChats, getUpcomingMeetings } from "@/lib/dashboard/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
+import { getMyNotifications } from "@/lib/notifications/queries";
+import { formatRelativeTime } from "@/lib/notifications/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
   BellIcon,
@@ -39,13 +41,6 @@ const SAMPLE_QUOTES: { primary: string; secondary: string }[] = [
   { primary: "ABC Construction — $8,900", secondary: "Draft" },
   { primary: "Reyes Roofing — $21,750", secondary: "Approved" },
   { primary: "Webb Contracting — $5,200", secondary: "Sent" },
-];
-
-const SAMPLE_NOTIFICATIONS: { primary: string; secondary: string }[] = [
-  { primary: "New client booking — Marcus Webb", secondary: "5m ago" },
-  { primary: "Alan mentioned you in Chats", secondary: "1h ago" },
-  { primary: "Quote approved — Reyes Roofing", secondary: "3h ago" },
-  { primary: "Follow-up due today — XYZ Roofing", secondary: "1d ago" },
 ];
 
 /** One row shape for every card, so all six fill to the same height. */
@@ -97,10 +92,11 @@ export default async function HomePage() {
       secondary: `${t.count} ${t.count === 1 ? "member" : "members"}`,
     }));
 
-  const [meetings, followUps, recentChats] = await Promise.all([
+  const [meetings, followUps, recentChats, notifications] = await Promise.all([
     getUpcomingMeetings(viewer.userId, 4),
     getFollowUps(membership.orgId, 4),
     getRecentChats(viewer.userId, 4),
+    getMyNotifications(4),
   ]);
 
   const chatRows = recentChats
@@ -120,6 +116,11 @@ export default async function HomePage() {
     secondary: `${f.label} · ${formatDueDate(f.dueOn)}`,
   }));
 
+  const notificationRows = notifications.map((n) => ({
+    primary: n.title,
+    secondary: [n.body, formatRelativeTime(n.createdAt)].filter(Boolean).join(" · "),
+  }));
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <header className="flex flex-col items-center gap-3 text-center">
@@ -136,7 +137,11 @@ export default async function HomePage() {
         </DashboardCard>
 
         <DashboardCard title="Notification" icon={<BellIcon />} accent="notification" href="/notifications">
-          <CardList rows={SAMPLE_NOTIFICATIONS} />
+          {notificationRows.length === 0 ? (
+            <p className="text-base text-muted">No notifications yet.</p>
+          ) : (
+            <CardList rows={notificationRows} />
+          )}
         </DashboardCard>
 
         <DashboardCard title="Teams" icon={<UsersIcon />} accent="teams" href="/teams">

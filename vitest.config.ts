@@ -1,6 +1,13 @@
 import { defineConfig } from "vitest/config";
+import path from "node:path";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./"),
+      "server-only": path.resolve(__dirname, "./tests/policy/empty-mock.ts"),
+    },
+  },
   test: {
     include: ["tests/**/*.test.ts"],
     // Playwright specs live in tests/e2e and are run by `npm run test:e2e`.

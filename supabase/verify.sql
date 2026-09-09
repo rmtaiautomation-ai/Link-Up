@@ -56,13 +56,13 @@ with checks as (
   -- INSERT and UPDATE on it (never DELETE), gated by the participation policies and the
   -- enforce_message_column_permissions trigger. Every other Module 2 table is still
   -- read-only, and this check proves none of them quietly gained a write path.
-  select 'Module 2 read-only tables still reject writes (messages excluded — see Module 4)',
+  select 'Module 2 read-only tables still reject writes (messages & notifications write-paths documented)',
          count(*)::text || ' privilege(s) still granted',
          count(*) = 0
   from information_schema.table_privileges
   where table_schema = 'public'
     and table_name in ('meetings','meeting_participants','client_bookings','conversations',
-                       'conversation_participants','client_follow_ups','notifications')
+                       'conversation_participants','client_follow_ups')
     and privilege_type in ('INSERT','UPDATE','DELETE')
     and grantee in ('authenticated','anon')
 
@@ -326,6 +326,69 @@ with checks as (
   from pg_publication_tables
   where pubname = 'supabase_realtime' and schemaname = 'public'
     and tablename in ('messages','message_reactions','message_deliveries')
+
+  union all
+  select 'Module 5: notification_preferences table created and has RLS',
+         case when count(*) = 1 then 'present with RLS' else 'MISSING' end,
+         count(*) = 1
+  from pg_tables t
+  join pg_class c on c.relname = t.tablename
+  where t.schemaname = 'public' and t.tablename = 'notification_preferences'
+    and c.relrowsecurity
+
+  union all
+  select 'Module 5: notifications has actor_id, body, event_id, metadata columns',
+         count(*)::text || ' of 4 columns present',
+         count(*) = 4
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'notifications'
+    and column_name in ('actor_id', 'body', 'event_id', 'metadata')
+
+  union all
+  select 'Module 5: notifications deduplication unique index exists',
+         coalesce(max(indexname), 'MISSING'),
+         count(*) = 1
+  from pg_indexes
+  where schemaname = 'public' and indexname = 'notifications_user_event_unique'
+
+  union all
+  select 'Module 5: create_notification() is SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'create_notification'
+
+  union all
+  select 'Module 5: mark_notification_read() is SECURITY DEFINER',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and p.proname = 'mark_notification_read'
+
+  union all
+  select 'Module 5: trg_messages_notify trigger exists on messages',
+         coalesce(max(tgname), 'MISSING'),
+         count(*) = 1
+  from pg_trigger
+  where tgname = 'trg_messages_notify' and not tgisinternal
+
+  union all
+  select 'Module 5: realtime publishes notifications table',
+         count(*)::text || ' found',
+         count(*) = 1
+  from pg_publication_tables
+  where pubname = 'supabase_realtime' and schemaname = 'public'
+    and tablename = 'notifications'
+
+  union all
+  select 'Module 5: notifications still grants no DELETE',
+         count(*)::text || ' DELETE privilege(s) granted',
+         count(*) = 0
+  from information_schema.table_privileges
+  where table_schema = 'public' and table_name = 'notifications'
+    and privilege_type = 'DELETE' and grantee in ('authenticated','anon')
 )
 select case when ok then 'PASS' else 'FAIL' end as result, check_name, detail
 from checks
