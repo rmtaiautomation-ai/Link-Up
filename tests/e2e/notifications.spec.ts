@@ -28,9 +28,9 @@ test.describe("Module 5: Notifications Screen & User Experience", () => {
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
   });
 
-  test("TopNav contains notifications bell icon", async ({ page }) => {
+  test("SideNav contains notifications bell icon", async ({ page }) => {
     await page.goto("/");
-    const bellLink = page.locator("#top-nav-notifications");
+    const bellLink = page.locator("#side-nav-notifications");
     await expect(bellLink).toBeVisible();
     await bellLink.click();
     await page.waitForURL("/notifications");
