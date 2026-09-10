@@ -7,7 +7,7 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BellIcon, SettingsIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/client";
-import { PersonAvatar } from "@/components/PersonAvatar";
+import { signOut } from "@/lib/auth/actions";
 
 type Viewer = {
   userId: string;
@@ -18,7 +18,8 @@ type Viewer = {
 
 /**
  * The app's shared top bar:
- * Brand mark, Theme toggle, Notifications (with live unread badge), and Settings.
+ * Brand mark and Title on the left.
+ * Theme toggle, Notifications, Settings, and Logout on the right.
  */
 export function TopNav({ viewer }: { viewer: Viewer }) {
   const pathname = usePathname();
@@ -78,37 +79,53 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
       id="top-bar"
       className="shrink-0 z-40 h-16 w-full border-b border-border bg-surface-raised shadow-[var(--shadow-card)]"
     >
-      <div className="mx-auto flex h-full w-full max-w-4xl items-center gap-3 px-6">
-        <Logo size={36} />
-        <ThemeToggle />
-        <Link
-          href="/notifications"
-          id="top-nav-notifications"
-          aria-label={
-            unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
-          }
-          className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text"
-        >
-          <BellIcon />
-          {unreadCount > 0 && (
-            <span
-              id="top-nav-unread-count"
-              className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white shadow-xs"
+      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-6">
+        {/* Left Side */}
+        <div className="flex items-center gap-4">
+          <Logo size={36} />
+          <span className="text-xl font-semibold text-text">Team Dashboard</span>
+        </div>
+
+        {/* Right Side */}
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          
+          <Link
+            href="/notifications"
+            id="top-nav-notifications"
+            aria-label={
+              unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
+            }
+            className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text"
+          >
+            <BellIcon />
+            {unreadCount > 0 && (
+              <span
+                id="top-nav-unread-count"
+                className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white shadow-xs"
+              >
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </Link>
+          
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text"
+          >
+            <SettingsIcon />
+          </Link>
+
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-border px-4 font-medium text-muted hover:bg-surface hover:text-text transition-colors"
             >
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-        </Link>
-        <Link
-          href="/settings"
-          aria-label="Settings"
-          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text"
-        >
-          <SettingsIcon />
-        </Link>
-        <Link href="/settings" aria-label="Your Profile" className="transition-transform hover:scale-105">
-          <PersonAvatar name={viewer.fullName ?? viewer.email} email={viewer.email} avatarUrl={viewer.avatarUrl} size={36} />
-        </Link>
+              Log out
+            </button>
+          </form>
+        </div>
       </div>
     </header>
   );
