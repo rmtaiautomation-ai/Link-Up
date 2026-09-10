@@ -581,7 +581,7 @@ function MessageBubble({
 
   return (
     <div 
-      className={`group flex max-w-[75%] flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
+      className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={closeMenus}
     >
       {!isOwn && (
@@ -614,7 +614,7 @@ function MessageBubble({
           </div>
         </div>
       ) : (
-        <div className="relative flex items-center gap-2">
+        <div className="relative flex items-center gap-2 w-full">
           {isOwn && (
             <button
               type="button"
@@ -627,7 +627,7 @@ function MessageBubble({
             </button>
           )}
 
-          <div className={`flex flex-col gap-2 px-4 py-2.5 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+          <div className={`flex flex-col flex-1 min-w-0 gap-2 px-4 py-2.5 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
             {message.kind === "voice" && message.voice ? (
               <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
             ) : message.attachments.length > 0 ? (
