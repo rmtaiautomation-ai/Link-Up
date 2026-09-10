@@ -30,21 +30,23 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
   return (
     <div className="flex h-full w-full flex-col bg-chat-sidebar-bg text-chat-surface-fg">
       {/* Header */}
-      <div className="flex flex-col gap-4 px-4 pb-2 pt-6">
-        <h1 className="text-2xl font-bold tracking-tight">Chats</h1>
-        
-        {/* Search */}
-        <div className="relative">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-chat-surface-muted">
-            <SearchIcon width={18} height={18} />
+      <div className="flex flex-col gap-3 px-4 pb-2 pt-4">
+        {/* Chats title & Search in one line */}
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight shrink-0">Chats</h1>
+          
+          <div className="relative min-w-0 flex-1">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-chat-surface-muted">
+              <SearchIcon width={16} height={16} />
+            </div>
+            <input
+              type="text"
+              placeholder="Search Messenger"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-full border-none bg-chat-surface-fg/10 py-1.5 pl-9 pr-3 text-sm text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none focus:ring-2 focus:ring-accent"
+            />
           </div>
-          <input
-            type="text"
-            placeholder="Search Messenger"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-full border-none bg-chat-surface-fg/10 py-2 pl-10 pr-4 text-base text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none focus:ring-2 focus:ring-accent"
-          />
         </div>
 
         {/* Tabs */}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BellIcon, SettingsIcon } from "@/components/icons";
@@ -19,45 +19,10 @@ type Viewer = {
 /**
  * The app's shared top bar:
  * Brand mark, Theme toggle, Notifications (with live unread badge), and Settings.
- *
- * Auto-hides on scroll down and reappears on scroll up.
  */
 export function TopNav({ viewer }: { viewer: Viewer }) {
   const pathname = usePathname();
-  const [hidden, setHidden] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const lastY = useRef(0);
-
-  const [trackedPathname, setTrackedPathname] = useState(pathname);
-  if (pathname !== trackedPathname) {
-    setTrackedPathname(pathname);
-    setHidden(false);
-  }
-
-  useEffect(() => {
-    lastY.current = window.scrollY;
-  }, [trackedPathname]);
-
-  useEffect(() => {
-    function onScroll() {
-      const y = window.scrollY;
-      if (y <= 80) {
-        setHidden(false);
-        lastY.current = y;
-        return;
-      }
-      const delta = y - lastY.current;
-      if (delta > 8) {
-        setHidden(true);
-        lastY.current = y;
-      } else if (delta < -8) {
-        setHidden(false);
-        lastY.current = y;
-      }
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Live unread notification count & realtime subscription
   useEffect(() => {
@@ -111,9 +76,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
   return (
     <header
       id="top-bar"
-      className={`fixed inset-x-0 top-0 z-40 h-16 border-b border-border bg-surface-raised shadow-[var(--shadow-card)] transition-transform duration-200 ${
-        hidden ? "-translate-y-full" : "translate-y-0"
-      }`}
+      className="shrink-0 z-40 h-16 w-full border-b border-border bg-surface-raised shadow-[var(--shadow-card)]"
     >
       <div className="mx-auto flex h-full w-full max-w-4xl items-center gap-3 px-6">
         <Logo size={36} />

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { BellIcon, SettingsIcon, UsersIcon } from "@/components/icons";
+import { BellIcon, SettingsIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/client";
 import { PersonAvatar } from "@/components/PersonAvatar";
 
