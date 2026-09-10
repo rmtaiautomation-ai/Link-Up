@@ -640,7 +640,7 @@ function MessageBubble({
                 ))}
               </div>
             ) : (
-              <p className="text-[15px] whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+              <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
             )}
           </div>
 

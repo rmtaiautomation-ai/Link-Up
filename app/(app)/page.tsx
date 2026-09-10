@@ -123,10 +123,6 @@ export default async function HomePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
-      <header className="flex flex-col items-center gap-3 text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-text sm:text-5xl">RH TEAM DASHBOARD</h1>
-      </header>
-
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
           {meetingRows.length === 0 ? (

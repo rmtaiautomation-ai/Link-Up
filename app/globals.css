@@ -29,10 +29,10 @@
   --color-text-muted: #4d5661;  /*  8.1:1  AAA */
 
   /* Accent */
-  --color-accent: #1d4ed8;      /*  7.0:1  AAA on white */
-  --color-accent-hover: #1740b0;
+  --color-accent: #069494;
+  --color-accent-hover: #047676;
   --color-accent-fg: #ffffff;
-  --color-focus: #1d4ed8;
+  --color-focus: #069494;
 
   /* Status */
   --color-danger: #b42318;
@@ -76,7 +76,7 @@
   --color-chat-border: #2f3336;
   --color-chat-app-bg: #000000;
   
-  --color-chat-bubble-own: #0084ff;
+  --color-chat-bubble-own: #069494;
   --color-chat-bubble-own-fg: #ffffff;
   --color-chat-bubble-other: #303030;
   --color-chat-bubble-other-fg: #e4e6eb;
@@ -97,10 +97,10 @@
     --color-text: #e8edf4;        /* 15.1:1 AAA */
     --color-text-muted: #9aa6b4;  /*  7.4:1 AAA */
 
-    --color-accent: #7fb0ff;      /*  8.6:1 AAA on --color-bg */
-    --color-accent-hover: #a3c7ff;
+    --color-accent: #069494;
+    --color-accent-hover: #08b3b3;
     --color-accent-fg: #0e1116;
-    --color-focus: #7fb0ff;
+    --color-focus: #069494;
 
     --color-danger: #ff9b93;
     --color-danger-bg: #2a1414;
@@ -130,7 +130,7 @@
     --color-chat-border: #2f3336;
     --color-chat-app-bg: #000000;
     
-    --color-chat-bubble-own: #0084ff;
+    --color-chat-bubble-own: #069494;
     --color-chat-bubble-own-fg: #ffffff;
     --color-chat-bubble-other: #303030;
     --color-chat-bubble-other-fg: #e4e6eb;
@@ -151,10 +151,10 @@
   --color-text: #e8edf4;
   --color-text-muted: #9aa6b4;
 
-  --color-accent: #7fb0ff;
-  --color-accent-hover: #a3c7ff;
+  --color-accent: #069494;
+  --color-accent-hover: #08b3b3;
   --color-accent-fg: #0e1116;
-  --color-focus: #7fb0ff;
+  --color-focus: #069494;
 
   --color-danger: #ff9b93;
   --color-danger-bg: #2a1414;
@@ -179,7 +179,7 @@
   --color-chat-border: #2f3336;
   --color-chat-app-bg: #000000;
 
-  --color-chat-bubble-own: #0084ff;
+  --color-chat-bubble-own: #069494;
   --color-chat-bubble-own-fg: #ffffff;
   --color-chat-bubble-other: #303030;
   --color-chat-bubble-other-fg: #e4e6eb;
