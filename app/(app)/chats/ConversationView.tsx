@@ -430,7 +430,7 @@ export function ConversationView({
         }}
         className="flex justify-center border-t border-chat-border p-4 bg-chat-surface"
       >
-        <div className="flex w-[75%] items-end gap-2">
+        <div className="flex w-full items-end gap-2">
           {!isRecording && (
             <div className="flex items-center gap-1 shrink-0 pb-1">
               <input
@@ -445,7 +445,7 @@ export function ConversationView({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Attach a file"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10 transition-colors"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-fg bg-chat-surface-fg/5 hover:bg-chat-surface-fg/15 transition-colors"
               >
                 <PaperclipIcon aria-hidden="true" width={20} height={20} />
               </button>
@@ -476,9 +476,9 @@ export function ConversationView({
                 type="submit" 
                 disabled={isPending || draft.trim().length === 0} 
                 aria-label="Send"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chat-bubble-own hover:bg-chat-surface-fg/10 disabled:opacity-50 transition-colors pb-1"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white shadow-md hover:brightness-110 disabled:opacity-50 transition-all pb-0.5"
               >
-                <SendIcon aria-hidden="true" width={24} height={24} />
+                <SendIcon aria-hidden="true" width={20} height={20} />
               </button>
             </>
           )}
@@ -583,7 +583,7 @@ function MessageBubble({
 
   return (
     <div 
-      className={`group flex w-[75%] flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
+      className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={closeMenus}
     >
       {!isOwn && (
