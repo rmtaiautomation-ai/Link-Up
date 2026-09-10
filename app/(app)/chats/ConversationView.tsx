@@ -654,7 +654,7 @@ function MessageBubble({
           )}
           
           {showActions && (
-            <div role="menu" aria-label="Message actions" className={`absolute ${isOwn ? "right-full mr-2" : "left-full ml-2"} top-1/2 -translate-y-1/2 z-20 flex bg-chat-sidebar-bg border border-chat-border rounded-lg shadow-lg overflow-hidden`}>
+            <div role="menu" aria-label="Message actions" className={`absolute ${isOwn ? "left-10" : "right-10"} top-1/2 -translate-y-1/2 z-20 flex bg-chat-sidebar-bg border border-chat-border rounded-lg shadow-lg overflow-hidden`}>
               {canReadAloud && (
                 <ActionIcon icon={<SpeakerIcon width={16} height={16} />} label="Read Aloud" onClick={handleReadAloud} />
               )}
