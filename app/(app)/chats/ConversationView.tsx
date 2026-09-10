@@ -456,7 +456,7 @@ export function ConversationView({
 
           {!isRecording && (
             <>
-              <div className="flex min-h-11 flex-1 items-center rounded-[var(--radius-panel)] border-[6px] border-accent bg-transparent px-4 focus-within:ring-2 focus-within:ring-chat-bubble-own">
+              <div className="flex min-h-20 flex-1 items-center rounded-[var(--radius-panel)] border-[6px] border-accent bg-transparent px-4 focus-within:ring-2 focus-within:ring-chat-bubble-own">
                 <label className="sr-only" htmlFor="chat-composer">
                   Type your message
                 </label>
@@ -468,8 +468,8 @@ export function ConversationView({
                   placeholder="Aa"
                   rows={1}
                   disabled={isPending}
-                  className="w-full resize-none bg-transparent py-2.5 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
-                  style={{ minHeight: "44px" }}
+                  className="w-full resize-none bg-transparent py-6 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
+                  style={{ minHeight: "76px" }}
                 />
               </div>
               <button 
@@ -629,7 +629,7 @@ function MessageBubble({
             </button>
           )}
 
-          <div className={`flex flex-col flex-1 min-w-0 gap-2 px-4 py-2.5 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+          <div className={`flex flex-col flex-1 min-w-0 gap-2 px-4 py-6 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
             {message.kind === "voice" && message.voice ? (
               <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
             ) : message.attachments.length > 0 ? (
