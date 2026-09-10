@@ -72,7 +72,7 @@ export function ThemeToggle({ full = false }: { full?: boolean }) {
         onClick={toggle}
         aria-pressed={isDark}
         aria-label={label}
-        className="flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-base font-medium text-muted hover:bg-surface hover:text-text"
+        className="flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-base font-medium text-muted dark:text-white hover:bg-surface hover:text-text dark:hover:text-white/80 transition-colors"
       >
         <Glyph aria-hidden="true" className="shrink-0" width={20} height={20} />
         {isDark ? "Dark mode" : "Light mode"}
@@ -87,7 +87,7 @@ export function ThemeToggle({ full = false }: { full?: boolean }) {
       aria-pressed={isDark}
       aria-label={label}
       title={isDark ? "Dark mode" : "Light mode"}
-      className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface-raised hover:text-text"
+      className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted dark:text-white hover:bg-surface-raised hover:text-text dark:hover:text-white/80 transition-colors"
     >
       <Glyph />
     </button>
