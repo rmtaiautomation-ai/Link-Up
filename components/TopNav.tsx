@@ -7,6 +7,14 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BellIcon, SettingsIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/client";
+import { PersonAvatar } from "@/components/PersonAvatar";
+
+type Viewer = {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
 
 /**
  * The app's shared top bar:
@@ -14,7 +22,7 @@ import { createClient } from "@/lib/supabase/client";
  *
  * Auto-hides on scroll down and reappears on scroll up.
  */
-export function TopNav() {
+export function TopNav({ viewer }: { viewer: Viewer }) {
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -57,36 +65,31 @@ export function TopNav() {
     let cleanupFn: (() => void) | undefined;
 
     async function setupNotifications() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
       // Initial count
       const { count } = await supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
+        .eq("user_id", viewer.userId)
         .is("read_at", null);
 
       setUnreadCount(count ?? 0);
 
       // Realtime subscription on notifications table
       const channel = supabase
-        .channel(`topnav_notifications:${user.id}`)
+        .channel(`topnav_notifications:${viewer.userId}`)
         .on(
           "postgres_changes",
           {
             event: "*",
             schema: "public",
             table: "notifications",
-            filter: `user_id=eq.${user.id}`,
+            filter: `user_id=eq.${viewer.userId}`,
           },
           async () => {
             const { count: newCount } = await supabase
               .from("notifications")
               .select("id", { count: "exact", head: true })
-              .eq("user_id", user.id)
+              .eq("user_id", viewer.userId)
               .is("read_at", null);
             setUnreadCount(newCount ?? 0);
           },
@@ -103,7 +106,7 @@ export function TopNav() {
     return () => {
       cleanupFn?.();
     };
-  }, [pathname]);
+  }, [pathname, viewer.userId]);
 
   return (
     <header
@@ -139,6 +142,9 @@ export function TopNav() {
           className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text"
         >
           <SettingsIcon />
+        </Link>
+        <Link href="/settings" aria-label="Your Profile" className="transition-transform hover:scale-105">
+          <PersonAvatar name={viewer.fullName ?? viewer.email} email={viewer.email} avatarUrl={viewer.avatarUrl} size={36} />
         </Link>
       </div>
     </header>

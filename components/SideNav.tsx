@@ -81,16 +81,6 @@ export function SideNav({ viewer }: { viewer: Viewer }) {
 
         <div className="flex flex-col items-center gap-4 w-full px-2">
           <Link
-            href="/chats"
-            aria-label="Chats"
-            className={`flex h-12 w-12 items-center justify-center rounded-xl transition-colors ${
-              pathname?.startsWith("/chats") ? "bg-chat-surface-fg/15 text-chat-surface-fg" : "text-chat-surface-muted hover:bg-chat-surface-fg/10"
-            }`}
-          >
-            <span aria-hidden="true" className="text-xl">💬</span>
-          </Link>
-
-          <Link
             href="/notifications"
             id="side-nav-notifications"
             aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
@@ -107,16 +97,6 @@ export function SideNav({ viewer }: { viewer: Viewer }) {
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
-          </Link>
-
-          <Link
-            href="/people"
-            aria-label="Directory"
-            className={`flex h-12 w-12 items-center justify-center rounded-xl transition-colors ${
-              pathname?.startsWith("/people") || pathname?.startsWith("/teams") ? "bg-chat-surface-fg/15 text-chat-surface-fg" : "text-chat-surface-muted hover:bg-chat-surface-fg/10"
-            }`}
-          >
-            <UsersIcon width={24} height={24} />
           </Link>
         </div>
       </div>
