@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { UsersIcon, SearchIcon } from "@/components/icons";
 import { formatRelativeTime } from "@/lib/dashboard/format";
@@ -12,11 +10,25 @@ import type { ChatPerson, ChatTeam } from "@/lib/chat/types";
  * Messenger-style People and Teams rail.
  * Tabs to switch between People and Teams, a search bar to filter,
  * and a full-height scrollable list of conversations.
+ *
+ * Selection is handled via callbacks — no page navigation, so the sidebar
+ * stays completely stable while the conversation panel updates.
  */
-export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: ChatTeam[] }) {
+export function ChatRails({
+  people,
+  teams,
+  activeId,
+  onSelectPerson,
+  onSelectTeam,
+}: {
+  people: ChatPerson[];
+  teams: ChatTeam[];
+  activeId: string | null;
+  onSelectPerson: (userId: string) => void;
+  onSelectTeam: (teamId: string) => void;
+}) {
   const [activeTab, setActiveTab] = useState<"people" | "teams">("people");
   const [searchQuery, setSearchQuery] = useState("");
-  const pathname = usePathname();
 
   const filteredPeople = people.filter(p => 
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -84,14 +96,13 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
               </li>
             ) : (
               filteredPeople.map((person) => {
-                const href = `/chats/u/${person.userId}`;
-                const isActive = pathname === href;
+                const isActive = activeId === person.userId;
                 return (
                   <li key={person.userId}>
-                    <Link
-                      // @ts-expect-error strict route string template
-                      href={href}
-                      className={`group flex items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 transition-colors ${
+                    <button
+                      type="button"
+                      onClick={() => onSelectPerson(person.userId)}
+                      className={`group flex w-full items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 text-left transition-colors ${
                         isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
                       }`}
                     >
@@ -102,7 +113,7 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
                         at={person.lastMessageAt}
                         isActive={isActive}
                       />
-                    </Link>
+                    </button>
                   </li>
                 );
               })
@@ -118,14 +129,13 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
               </li>
             ) : (
               filteredTeams.map((team) => {
-                const href = `/chats/t/${team.teamId}`;
-                const isActive = pathname === href;
+                const isActive = activeId === team.teamId;
                 return (
                   <li key={team.teamId}>
-                    <Link
-                      // @ts-expect-error strict route string template
-                      href={href}
-                      className={`group flex items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 transition-colors ${
+                    <button
+                      type="button"
+                      onClick={() => onSelectTeam(team.teamId)}
+                      className={`group flex w-full items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 text-left transition-colors ${
                         isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
                       }`}
                     >
@@ -141,7 +151,7 @@ export function ChatRails({ people, teams }: { people: ChatPerson[]; teams: Chat
                         at={team.lastMessageAt} 
                         isActive={isActive} 
                       />
-                    </Link>
+                    </button>
                   </li>
                 );
               })
@@ -179,10 +189,11 @@ function RailRowText({
         )}
       </div>
       
-      {/* Unread indicator dot (mocked as always visible if not active for demonstration, or based on logic) */}
+      {/* Unread indicator dot */}
       {!isActive && preview && (
         <div className="h-3 w-3 shrink-0 rounded-full bg-chat-bubble-own shadow-xs" />
       )}
     </div>
   );
 }
+

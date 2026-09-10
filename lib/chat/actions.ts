@@ -479,3 +479,29 @@ export async function getAttachmentUrls(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Client-side conversation loading — used by ChatShell to avoid full-page
+// reloads when switching between people/teams in the sidebar.
+// ---------------------------------------------------------------------------
+
+import { getConversationInfo, getConversationMessages } from "./queries";
+import type { ConversationInfo, ChatMessage } from "./types";
+
+export type FetchConversationResult =
+  | { ok: true; info: ConversationInfo; messages: ChatMessage[] }
+  | { ok: false; error: string };
+
+/** Fetches a conversation's info + messages for the current viewer. */
+export async function fetchConversation(conversationId: string): Promise<FetchConversationResult> {
+  const parsed = Uuid.safeParse(conversationId);
+  if (!parsed.success) return { ok: false, error: "Invalid conversation." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "Not authenticated." };
+
+  const info = await getConversationInfo(parsed.data, access.viewer.userId);
+  if (!info) return { ok: false, error: "Conversation not found." };
+
+  const messages = await getConversationMessages(info.id, access.viewer.userId);
+  return { ok: true, info, messages };
+}
