@@ -430,29 +430,30 @@ export function ConversationView({
         }}
         className="flex justify-center border-t border-chat-border p-4 bg-chat-surface"
       >
-        <div className="flex w-full items-end gap-2">
-          {!isRecording && (
-            <div className="flex items-center gap-1 shrink-0 pb-1">
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="sr-only"
-                onChange={handleAttachmentSelected}
-                aria-hidden="true"
-                tabIndex={-1}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                aria-label="Attach a file"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-fg bg-chat-surface-fg/5 hover:bg-chat-surface-fg/15 transition-colors"
-              >
-                <PaperclipIcon aria-hidden="true" width={20} height={20} />
-              </button>
-            </div>
-          )}
-
-          <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
+        <div className="flex w-full items-center gap-3">
+          <div className="flex flex-col items-center justify-center gap-2 shrink-0">
+            {!isRecording && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="sr-only"
+                  onChange={handleAttachmentSelected}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach a file"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-fg bg-chat-surface-fg/5 hover:bg-chat-surface-fg/15 transition-colors"
+                >
+                  <PaperclipIcon aria-hidden="true" width={20} height={20} />
+                </button>
+              </>
+            )}
+            <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
+          </div>
 
           {!isRecording && (
             <>
@@ -476,9 +477,9 @@ export function ConversationView({
                 type="submit" 
                 disabled={isPending || draft.trim().length === 0} 
                 aria-label="Send"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white shadow-md hover:brightness-110 disabled:opacity-50 transition-all pb-0.5"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white shadow-md hover:brightness-110 disabled:opacity-50 transition-all pb-0.5"
               >
-                <SendIcon aria-hidden="true" width={20} height={20} />
+                <SendIcon aria-hidden="true" width={28} height={28} />
               </button>
             </>
           )}
