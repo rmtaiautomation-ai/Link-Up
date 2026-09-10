@@ -428,59 +428,61 @@ export function ConversationView({
           event.preventDefault();
           submitDraft();
         }}
-        className="flex items-end gap-2 border-t border-chat-border p-4 bg-chat-surface"
+        className="flex justify-center border-t border-chat-border p-4 bg-chat-surface"
       >
-        {!isRecording && (
-          <div className="flex items-center gap-1 shrink-0 pb-1">
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="sr-only"
-              onChange={handleAttachmentSelected}
-              aria-hidden="true"
-              tabIndex={-1}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach a file"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10 transition-colors"
-            >
-              <PaperclipIcon aria-hidden="true" width={20} height={20} />
-            </button>
-          </div>
-        )}
-
-        <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
-
-        {!isRecording && (
-          <>
-            <div className="flex min-h-11 flex-1 items-center rounded-3xl bg-chat-surface-fg/10 px-4 focus-within:ring-2 focus-within:ring-chat-bubble-own">
-              <label className="sr-only" htmlFor="chat-composer">
-                Type your message
-              </label>
-              <textarea
-                id="chat-composer"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Aa"
-                rows={1}
-                disabled={isPending}
-                className="w-full resize-none bg-transparent py-2.5 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
-                style={{ minHeight: "44px" }}
+        <div className="flex w-[75%] items-end gap-2">
+          {!isRecording && (
+            <div className="flex items-center gap-1 shrink-0 pb-1">
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="sr-only"
+                onChange={handleAttachmentSelected}
+                aria-hidden="true"
+                tabIndex={-1}
               />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Attach a file"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-muted hover:bg-chat-surface-fg/10 transition-colors"
+              >
+                <PaperclipIcon aria-hidden="true" width={20} height={20} />
+              </button>
             </div>
-            <button 
-              type="submit" 
-              disabled={isPending || draft.trim().length === 0} 
-              aria-label="Send"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chat-bubble-own hover:bg-chat-surface-fg/10 disabled:opacity-50 transition-colors pb-1"
-            >
-              <SendIcon aria-hidden="true" width={24} height={24} />
-            </button>
-          </>
-        )}
+          )}
+
+          <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
+
+          {!isRecording && (
+            <>
+              <div className="flex min-h-11 flex-1 items-center rounded-[var(--radius-panel)] border-[6px] border-accent bg-transparent px-4 focus-within:ring-2 focus-within:ring-chat-bubble-own">
+                <label className="sr-only" htmlFor="chat-composer">
+                  Type your message
+                </label>
+                <textarea
+                  id="chat-composer"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Aa"
+                  rows={1}
+                  disabled={isPending}
+                  className="w-full resize-none bg-transparent py-2.5 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
+                  style={{ minHeight: "44px" }}
+                />
+              </div>
+              <button 
+                type="submit" 
+                disabled={isPending || draft.trim().length === 0} 
+                aria-label="Send"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chat-bubble-own hover:bg-chat-surface-fg/10 disabled:opacity-50 transition-colors pb-1"
+              >
+                <SendIcon aria-hidden="true" width={24} height={24} />
+              </button>
+            </>
+          )}
+        </div>
       </form>
     </section>
   );
@@ -581,7 +583,7 @@ function MessageBubble({
 
   return (
     <div 
-      className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
+      className={`group flex w-[75%] flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={closeMenus}
     >
       {!isOwn && (
