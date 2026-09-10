@@ -105,7 +105,7 @@ export function ChatShell({
   return (
     <div className="flex h-full w-full flex-col sm:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
       {/* Sidebar — always visible on sm+ screens, hidden on phone only when a conversation is open */}
-      <div className={`h-full w-full sm:w-[360px] sm:shrink-0 sm:border-r sm:border-chat-border bg-chat-sidebar-bg ${conversation ? "hidden sm:block" : "block"}`}>
+      <div className={`h-full w-full sm:w-[270px] sm:shrink-0 sm:border-r sm:border-chat-border bg-chat-sidebar-bg ${conversation ? "hidden sm:block" : "block"}`}>
         <ChatRails
           people={people}
           teams={teams}
