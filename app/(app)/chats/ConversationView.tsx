@@ -19,14 +19,11 @@ import {
   CheckIcon,
   CheckCheckIcon,
   MoreIcon,
-  EditIcon,
-  TrashIcon,
   SpeakerIcon,
   PaperclipIcon,
   UsersIcon,
-  CopyIcon,
 } from "@/components/icons";
-import { APPROVED_REACTIONS, MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
 import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
 import { AttachmentCard, VoicePlayer } from "./AttachmentContent";
 import { VoiceRecorder } from "./VoiceRecorder";
@@ -489,9 +486,25 @@ export function ConversationView({
   );
 }
 
+/** The 3 quick reactions shown in the hover bar (a curated subset of the full approved list). */
+const QUICK_REACTIONS = [
+  { emoji: "👍", label: "Like" },
+  { emoji: "❤️", label: "Love" },
+  { emoji: "😂", label: "Funny" },
+] as const;
+
 /**
- * Spec §6: readable spacing, not coloured bubbles. Spec §14: Read Aloud, Copy, Edit,
- * Delete, React on the selected message — no Reply, since threads were ruled out (§3).
+ * Spec §6: readable spacing, not coloured bubbles. Spec §14: React, Read Aloud, Copy,
+ * Edit, Delete on hover — no Reply, since threads were ruled out (§3).
+ *
+ * Hover layout (matches the reference screenshot):
+ *   - A floating quick-bar appears above the bubble on group-hover:
+ *       👍  ❤️  😂  🔊(Read Aloud if permitted)
+ *   - The ⋯ dots button sits beside the bubble and opens a small dropdown
+ *     containing ONLY: Copy · Edit (own) · Delete (own/admin)
+ *
+ * The two surfaces are completely independent — reactions and Read Aloud are
+ * never in the dots menu; Copy/Edit/Delete are never in the quick bar.
  */
 function MessageBubble({
   message,
@@ -506,25 +519,17 @@ function MessageBubble({
   onDeleted: (messageId: string) => void;
   attachmentUrls: Record<string, string>;
 }) {
-  const [showActions, setShowActions] = useState(false);
-  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [showDotsMenu, setShowDotsMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(message.body);
-  const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const canDelete = message.isOwn || canDeleteAny;
 
-  function closeMenus() {
-    setShowActions(false);
-    setShowReactionPicker(false);
-  }
-
   function handleCopy() {
     void navigator.clipboard.writeText(message.body);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setShowDotsMenu(false);
   }
 
   function handleEditSave() {
@@ -534,7 +539,6 @@ function MessageBubble({
       const result = await editMessage(message.id, body);
       if (result.ok) {
         setEditing(false);
-        closeMenus();
       } else {
         setActionError(result.error);
       }
@@ -542,13 +546,13 @@ function MessageBubble({
   }
 
   function handleDelete() {
+    setShowDotsMenu(false);
     startTransition(async () => {
       const result = await deleteMessage(message.id);
       if (result.ok) {
         onDeleted(message.id);
       } else {
         setActionError(result.error);
-        closeMenus();
       }
     });
   }
@@ -573,7 +577,6 @@ function MessageBubble({
       }
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text));
-      closeMenus();
     });
   }
 
@@ -582,25 +585,27 @@ function MessageBubble({
   const bubbleFg = isOwn ? "text-chat-bubble-own-fg" : "text-chat-bubble-other-fg";
   const bubbleShape = isOwn ? "rounded-3xl rounded-br-sm" : "rounded-3xl rounded-bl-sm";
 
+  // Whether this message can have text actions (edit/copy) — voice/attachment messages
+  // only support delete and reactions.
+  const isTextMessage = message.kind === "text" && message.attachments.length === 0;
+
   return (
-    <div 
+    <div
       className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
-      onMouseLeave={closeMenus}
+      onMouseLeave={() => setShowDotsMenu(false)}
     >
       {!isOwn && (
         <span className="pl-3 text-[12px] font-medium text-chat-surface-muted mb-0.5">{message.senderName}</span>
       )}
 
       {editing ? (
+        /* ── Edit mode ── */
         <div className="flex w-full flex-col gap-2 min-w-[250px]">
           <textarea
             value={editValue}
             onChange={(event) => setEditValue(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                handleEditSave();
-              }
+              if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); handleEditSave(); }
               if (event.key === "Escape") setEditing(false);
             }}
             rows={2}
@@ -617,79 +622,117 @@ function MessageBubble({
           </div>
         </div>
       ) : (
-        <div className="relative flex items-center gap-2 w-full">
+        /* ── Normal view ── */
+        <div className="relative flex items-center gap-1.5 w-full">
+
+          {/* ── Dots button (own messages: left of bubble) ── */}
           {isOwn && (
-            <button
-              type="button"
-              onClick={() => setShowActions((v) => !v)}
-              aria-expanded={showActions}
-              aria-label="Message actions"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
-            >
-              <MoreIcon width={16} height={16} />
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowDotsMenu((v) => !v)}
+                aria-expanded={showDotsMenu}
+                aria-label="Message options"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+              >
+                <MoreIcon width={16} height={16} />
+              </button>
+              {showDotsMenu && (
+                <DotsMenu
+                  align="right"
+                  isOwnTextMessage={isOwn && isTextMessage}
+                  canDelete={canDelete}
+                  onCopy={handleCopy}
+                  onEdit={() => { setEditing(true); setShowDotsMenu(false); }}
+                  onDelete={handleDelete}
+                />
+              )}
+            </div>
           )}
 
-          <div className={`flex flex-col flex-1 min-w-0 gap-2 px-4 py-6 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
-            {message.kind === "voice" && message.voice ? (
-              <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
-            ) : message.attachments.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                {message.attachments.map((attachment) => (
-                  <AttachmentCard key={attachment.id} attachment={attachment} url={attachmentUrls[attachment.storagePath]} />
-                ))}
-              </div>
-            ) : (
-              <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
-            )}
+          {/* ── Bubble + inline quick-action bar ── */}
+          <div className="relative flex-1 min-w-0">
+            {/* Quick-action bar — floats above the bubble on hover */}
+            <div
+              aria-label="Quick reactions"
+              className={`
+                absolute -top-11 z-20 flex items-center gap-0.5
+                rounded-2xl border border-chat-border bg-[#1e1e2e] px-2 py-1.5 shadow-xl
+                opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto
+                transition-all duration-150 ease-out
+                ${isOwn ? "right-0" : "left-0"}
+              `}
+            >
+              {QUICK_REACTIONS.map(({ emoji, label }) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => handleToggleReaction(emoji)}
+                  aria-label={label}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-xl hover:bg-chat-surface-fg/10 active:scale-90 transition-all"
+                >
+                  <span aria-hidden="true">{emoji}</span>
+                </button>
+              ))}
+              {canReadAloud && (
+                <>
+                  <span className="mx-0.5 h-5 w-px bg-chat-border opacity-50" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={handleReadAloud}
+                    aria-label="Read Aloud"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-90 transition-all"
+                  >
+                    <SpeakerIcon width={18} height={18} />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* The bubble itself */}
+            <div className={`flex flex-col gap-2 px-4 py-3 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+              {message.kind === "voice" && message.voice ? (
+                <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
+              ) : message.attachments.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {message.attachments.map((attachment) => (
+                    <AttachmentCard key={attachment.id} attachment={attachment} url={attachmentUrls[attachment.storagePath]} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+              )}
+            </div>
           </div>
 
+          {/* ── Dots button (other people's messages: right of bubble) ── */}
           {!isOwn && (
-            <button
-              type="button"
-              onClick={() => setShowActions((v) => !v)}
-              aria-expanded={showActions}
-              aria-label="Message actions"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
-            >
-              <MoreIcon width={16} height={16} />
-            </button>
-          )}
-          
-          {showActions && (
-            <div role="menu" aria-label="Message actions" className={`absolute ${isOwn ? "left-10" : "right-10"} top-1/2 -translate-y-1/2 z-20 flex bg-chat-sidebar-bg border border-chat-border rounded-lg shadow-lg overflow-hidden`}>
-              {canReadAloud && (
-                <ActionIcon icon={<SpeakerIcon width={16} height={16} />} label="Read Aloud" onClick={handleReadAloud} />
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowDotsMenu((v) => !v)}
+                aria-expanded={showDotsMenu}
+                aria-label="Message options"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+              >
+                <MoreIcon width={16} height={16} />
+              </button>
+              {showDotsMenu && (
+                <DotsMenu
+                  align="left"
+                  isOwnTextMessage={false}
+                  canDelete={canDelete}
+                  onCopy={handleCopy}
+                  onEdit={() => {}}
+                  onDelete={handleDelete}
+                />
               )}
-              <ActionIcon icon={<CopyIcon width={16} height={16} />} label="Copy" onClick={handleCopy} />
-              {isOwn && message.kind === "text" && message.attachments.length === 0 && (
-                <ActionIcon icon={<EditIcon width={16} height={16} />} label="Edit" onClick={() => { setEditing(true); setShowActions(false); }} />
-              )}
-              {canDelete && (
-                <ActionIcon icon={<TrashIcon width={16} height={16} />} label="Delete" onClick={handleDelete} className="text-danger hover:bg-danger/10" />
-              )}
-              <ActionIcon icon={<span aria-hidden="true">🙂</span>} label="React" onClick={() => setShowReactionPicker(true)} />
             </div>
           )}
         </div>
       )}
 
-      {showReactionPicker && (
-        <div role="menu" aria-label="Pick a reaction" className={`mt-1 flex flex-wrap gap-1 rounded-full bg-chat-sidebar-bg border border-chat-border p-1 shadow-lg ${isOwn ? "self-end" : "self-start"}`}>
-          {APPROVED_REACTIONS.map(({ emoji, label }) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => { handleToggleReaction(emoji); setShowReactionPicker(false); closeMenus(); }}
-              aria-label={label}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-lg hover:bg-chat-surface-fg/10 transition-colors"
-            >
-              <span aria-hidden="true">{emoji}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
+      {/* Reaction pills below the bubble */}
       {message.reactions.length > 0 && (
         <div className={`mt-0.5 flex flex-wrap gap-1 ${isOwn ? "justify-end" : "justify-start"}`} role="group" aria-label="Reactions">
           {message.reactions.map((reaction) => (
@@ -731,17 +774,54 @@ function MessageBubble({
   );
 }
 
-function ActionIcon({ icon, label, onClick, className = "" }: { icon: React.ReactNode; label: string; onClick: () => void; className?: string }) {
+/**
+ * The ⋯ dots dropdown — Copy / Edit / Delete only.
+ * Rendered into its own relative-positioned parent so it can use `absolute` without
+ * affecting the bubble layout.
+ */
+function DotsMenu({
+  align,
+  isOwnTextMessage,
+  canDelete,
+  onCopy,
+  onEdit,
+  onDelete,
+}: {
+  align: "left" | "right";
+  isOwnTextMessage: boolean;
+  canDelete: boolean;
+  onCopy: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div
+      role="menu"
+      aria-label="Message options"
+      className={`
+        absolute top-full mt-1 z-30 min-w-[140px] overflow-hidden
+        rounded-xl border border-chat-border bg-[#1e1e2e] py-1 shadow-xl
+        ${align === "right" ? "right-0" : "left-0"}
+      `}
+    >
+      <MenuItem label="Copy" onClick={onCopy} />
+      {isOwnTextMessage && <MenuItem label="Edit" onClick={onEdit} />}
+      {canDelete && <MenuItem label="Delete" onClick={onDelete} danger />}
+    </div>
+  );
+}
+
+function MenuItem({ label, onClick, danger = false }: { label: string; onClick: () => void; danger?: boolean }) {
   return (
     <button
       type="button"
       role="menuitem"
-      title={label}
       onClick={onClick}
-      className={`flex h-9 w-9 items-center justify-center text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-colors ${className}`}
+      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-chat-surface-fg/10 ${
+        danger ? "text-danger" : "text-chat-surface-fg"
+      }`}
     >
-      {icon}
-      <span className="sr-only">{label}</span>
+      {label}
     </button>
   );
 }
