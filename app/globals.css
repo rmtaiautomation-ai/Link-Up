@@ -81,9 +81,9 @@
   --color-chat-border: #ccd0d5;
   --color-chat-app-bg: #f0f2f5;
 
-  --color-chat-bubble-own: #0066CC;
+  --color-chat-bubble-own: #00022E;
   --color-chat-bubble-own-fg: #ffffff;
-  --color-chat-bubble-other: #0066CC;
+  --color-chat-bubble-other: #00022E;
   --color-chat-bubble-other-fg: #ffffff;
   /* Sidebar uses a light bg in light mode, so sidebar text must be dark. */
   --color-chat-sidebar-bg: #e4e6eb;
@@ -138,9 +138,9 @@
     --color-chat-border: #2f3336;
     --color-chat-app-bg: #000000;
     
-    --color-chat-bubble-own: #0066CC;
+    --color-chat-bubble-own: #00022E;
     --color-chat-bubble-own-fg: #ffffff;
-    --color-chat-bubble-other: #0066CC;
+    --color-chat-bubble-other: #00022E;
     --color-chat-bubble-other-fg: #ffffff;
     --color-chat-sidebar-bg: #1c1c1c;
     --color-chat-sidebar-active: rgba(255, 255, 255, 0.1);
@@ -189,9 +189,9 @@
   --color-chat-border: #2f3336;
   --color-chat-app-bg: #000000;
 
-  --color-chat-bubble-own: #0066CC;
+  --color-chat-bubble-own: #00022E;
   --color-chat-bubble-own-fg: #ffffff;
-  --color-chat-bubble-other: #0066CC;
+  --color-chat-bubble-other: #00022E;
   --color-chat-bubble-other-fg: #ffffff;
   --color-chat-sidebar-bg: #1c1c1c;
   --color-chat-sidebar-active: rgba(255, 255, 255, 0.1);
