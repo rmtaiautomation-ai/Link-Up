@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition, useRef } from "react";
 import { ChatRails } from "./ChatRails";
 import { ConversationView } from "./ConversationView";
 import {
@@ -64,12 +64,26 @@ export function ChatShell({
     window.history.replaceState(null, "", url);
   }, [activeConversationId]);
 
+  const switchDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const switchToCachedConversation = useCallback((conversationId: string) => {
+    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
+    setLoading(true);
+    switchDelayRef.current = setTimeout(() => {
+      startTransition(() => {
+        setActiveConversationId(conversationId);
+        setLoading(false);
+      });
+    }, 500);
+  }, []);
+
   const loadConversation = useCallback(async (conversationId: string) => {
     if (openedConversations.has(conversationId)) {
-      setActiveConversationId(conversationId);
+      switchToCachedConversation(conversationId);
       return;
     }
 
+    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
     setLoading(true);
     setError(null);
     startTransition(async () => {
@@ -100,10 +114,11 @@ export function ChatShell({
     // Instant switch if we already know the conversation ID and have it loaded
     const knownConvId = userToConv[userId];
     if (knownConvId && openedConversations.has(knownConvId)) {
-      setActiveConversationId(knownConvId);
+      switchToCachedConversation(knownConvId);
       return;
     }
 
+    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
     setLoading(true);
     setError(null);
     startTransition(async () => {
@@ -124,10 +139,11 @@ export function ChatShell({
     // Instant switch if we already know the conversation ID and have it loaded
     const knownConvId = teamToConv[teamId];
     if (knownConvId && openedConversations.has(knownConvId)) {
-      setActiveConversationId(knownConvId);
+      switchToCachedConversation(knownConvId);
       return;
     }
 
+    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
     setLoading(true);
     setError(null);
     startTransition(async () => {
