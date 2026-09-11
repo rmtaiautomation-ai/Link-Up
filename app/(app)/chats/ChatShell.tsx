@@ -69,11 +69,11 @@ export function ChatShell({
     let mounted = true;
     
     const preload = async () => {
-      // Only preload people/teams that actually have active chats
-      const topPeople = people.filter(p => p.lastMessagePreview).slice(0, 5);
-      const topTeams = teams.filter(t => t.lastMessagePreview).slice(0, 3);
+      // Preload all people/teams that actually have active chats
+      const activePeople = people.filter(p => p.lastMessagePreview);
+      const activeTeams = teams.filter(t => t.lastMessagePreview);
       
-      for (const p of topPeople) {
+      for (const p of activePeople) {
         if (!mounted) return;
         await new Promise(res => setTimeout(res, 200)); // breathe
         try {
@@ -98,7 +98,7 @@ export function ChatShell({
         } catch (e) { /* ignore */ }
       }
       
-      for (const t of topTeams) {
+      for (const t of activeTeams) {
         if (!mounted) return;
         await new Promise(res => setTimeout(res, 200));
         try {
