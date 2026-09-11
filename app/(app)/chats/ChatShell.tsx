@@ -64,6 +64,73 @@ export function ChatShell({
     window.history.replaceState(null, "", url);
   }, [activeConversationId]);
 
+  // Background preloader for visible active conversations
+  useEffect(() => {
+    let mounted = true;
+    
+    const preload = async () => {
+      // Only preload people/teams that actually have active chats
+      const topPeople = people.filter(p => p.lastMessagePreview).slice(0, 5);
+      const topTeams = teams.filter(t => t.lastMessagePreview).slice(0, 3);
+      
+      for (const p of topPeople) {
+        if (!mounted) return;
+        await new Promise(res => setTimeout(res, 200)); // breathe
+        try {
+          const res = await openDirectConversation(p.userId);
+          if (res.ok && mounted) {
+            setUserToConv(prev => ({ ...prev, [p.userId]: res.conversationId }));
+            const convRes = await fetchConversation(res.conversationId);
+            if (convRes.ok && mounted) {
+              setOpenedConversations(prev => {
+                if (prev.has(convRes.info.id)) return prev;
+                const next = new Map(prev);
+                next.set(convRes.info.id, {
+                  id: convRes.info.id,
+                  title: convRes.info.title,
+                  kind: convRes.info.kind,
+                  messages: convRes.messages,
+                });
+                return next;
+              });
+            }
+          }
+        } catch (e) { /* ignore */ }
+      }
+      
+      for (const t of topTeams) {
+        if (!mounted) return;
+        await new Promise(res => setTimeout(res, 200));
+        try {
+          const res = await openTeamConversation(t.teamId);
+          if (res.ok && mounted) {
+            setTeamToConv(prev => ({ ...prev, [t.teamId]: res.conversationId }));
+            const convRes = await fetchConversation(res.conversationId);
+            if (convRes.ok && mounted) {
+              setOpenedConversations(prev => {
+                if (prev.has(convRes.info.id)) return prev;
+                const next = new Map(prev);
+                next.set(convRes.info.id, {
+                  id: convRes.info.id,
+                  title: convRes.info.title,
+                  kind: convRes.info.kind,
+                  messages: convRes.messages,
+                });
+                return next;
+              });
+            }
+          }
+        } catch (e) { /* ignore */ }
+      }
+    };
+
+    const timer = setTimeout(preload, 1500);
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+    };
+  }, [people, teams]);
+
   const switchDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const switchToCachedConversation = useCallback((conversationId: string) => {
@@ -74,7 +141,7 @@ export function ChatShell({
         setActiveConversationId(conversationId);
         setLoading(false);
       });
-    }, 500);
+    }, 300);
   }, []);
 
   const loadConversation = useCallback(async (conversationId: string) => {
