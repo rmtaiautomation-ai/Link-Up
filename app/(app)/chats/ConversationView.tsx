@@ -591,7 +591,7 @@ function MessageBubble({
 
   return (
     <div
-      className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
+      className={`group flex flex-col gap-1 max-w-[85%] ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={() => setShowDotsMenu(false)}
     >
       <span className={`text-[12px] font-medium text-chat-surface-muted mb-0.5 ${isOwn ? "pr-4" : "pl-11"}`}>
@@ -623,7 +623,7 @@ function MessageBubble({
         </div>
       ) : (
         /* ── Normal view ── */
-        <div className="relative flex items-center gap-1.5 w-full">
+        <div className="relative flex items-center gap-1.5">
           {/* ── Dots button (always on the left) ── */}
           <div className="relative shrink-0">
             <button
@@ -648,7 +648,7 @@ function MessageBubble({
           </div>
 
           {/* ── Bubble + inline quick-action bar ── */}
-          <div className="relative flex-1 min-w-0">
+          <div className="relative min-w-0">
             {/* Quick-action bar — floats above the bubble on hover */}
             <div
               aria-label="Quick reactions"
