@@ -81,10 +81,10 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
     >
       <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-6">
         {/* Left Side */}
-        <div className="flex items-center gap-4">
+        <Link href="/" className="flex items-center gap-4 hover:opacity-80 transition-opacity">
           <Logo size={36} />
           <span className="text-xl font-semibold text-text dark:text-white">Team Dashboard</span>
-        </div>
+        </Link>
 
         {/* Right Side */}
         <div className="flex items-center gap-3">

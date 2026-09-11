@@ -67,18 +67,33 @@ export default async function HomePage() {
   const { viewer, membership } = access;
   const supabase = await createClient();
 
-  // The Teams card: the caller's active teams with member counts, most-populated first.
-  const { data: teamRowsRaw } = await supabase
-    .from("teams")
-    .select("id, name")
-    .eq("org_id", membership.orgId)
-    .is("archived_at", null)
-    .order("name");
-  const { data: teamMemberRows } = await supabase
-    .from("team_members")
-    .select("team_id")
-    .is("removed_at", null);
+  // Launch ALL data fetches in parallel — previously teams ran first (waterfall),
+  // then the rest. This single Promise.all cuts the total wait roughly in half.
+  const [
+    { data: teamRowsRaw },
+    { data: teamMemberRows },
+    meetings,
+    followUps,
+    recentChats,
+    notifications,
+  ] = await Promise.all([
+    supabase
+      .from("teams")
+      .select("id, name")
+      .eq("org_id", membership.orgId)
+      .is("archived_at", null)
+      .order("name"),
+    supabase
+      .from("team_members")
+      .select("team_id")
+      .is("removed_at", null),
+    getUpcomingMeetings(viewer.userId, 4),
+    getFollowUps(membership.orgId, 4),
+    getRecentChats(viewer.userId, 4),
+    getMyNotifications(4),
+  ]);
 
+  // Derive team member counts in JS (pure compute, no extra round trips).
   const teamCounts = new Map<string, number>();
   for (const row of teamMemberRows ?? []) {
     teamCounts.set(row.team_id, (teamCounts.get(row.team_id) ?? 0) + 1);
@@ -91,13 +106,6 @@ export default async function HomePage() {
       primary: t.name,
       secondary: `${t.count} ${t.count === 1 ? "member" : "members"}`,
     }));
-
-  const [meetings, followUps, recentChats, notifications] = await Promise.all([
-    getUpcomingMeetings(viewer.userId, 4),
-    getFollowUps(membership.orgId, 4),
-    getRecentChats(viewer.userId, 4),
-    getMyNotifications(4),
-  ]);
 
   const chatRows = recentChats
     .filter((chat) => chat.body !== null)

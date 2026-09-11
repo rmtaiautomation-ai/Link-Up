@@ -97,21 +97,24 @@ export async function getRecentChats(userId: string, limit = 4): Promise<ChatPre
   const conversationIds = (participantRows ?? []).map((r) => r.conversation_id);
   if (conversationIds.length === 0) return [];
 
-  const { data: conversations } = await supabase
-    .from("conversations")
-    .select("id, title, last_message_at")
-    .in("id", conversationIds)
-    .order("last_message_at", { ascending: false, nullsFirst: false })
-    .limit(limit);
+  // Run conversations + messages queries in PARALLEL instead of sequentially.
+  // Messages uses the full set of conversationIds (superset of the final top-N),
+  // so we may fetch a few extra rows, but we save an entire round trip.
+  const [{ data: conversations }, { data: messages }] = await Promise.all([
+    supabase
+      .from("conversations")
+      .select("id, title, last_message_at")
+      .in("id", conversationIds)
+      .order("last_message_at", { ascending: false, nullsFirst: false })
+      .limit(limit),
+    supabase
+      .from("messages")
+      .select("conversation_id, body, created_at, sender:profiles(full_name, email)")
+      .in("conversation_id", conversationIds)
+      .order("created_at", { ascending: false }),
+  ]);
 
   if (!conversations || conversations.length === 0) return [];
-
-  const topIds = conversations.map((c) => c.id);
-  const { data: messages } = await supabase
-    .from("messages")
-    .select("conversation_id, body, created_at, sender:profiles(full_name, email)")
-    .in("conversation_id", topIds)
-    .order("created_at", { ascending: false });
 
   const latestByConversation = new Map<string, { body: string; senderName: string | null }>();
   for (const row of messages ?? []) {
