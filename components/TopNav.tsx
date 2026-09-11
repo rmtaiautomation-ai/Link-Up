@@ -83,7 +83,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
         {/* Left Side */}
         <Link href="/" className="flex items-center gap-4 hover:opacity-80 transition-opacity">
           <Logo size={36} />
-          <span className="text-xl font-semibold text-text dark:text-white">Team Dashboard</span>
+          <span className="text-xl font-semibold text-text">Team Dashboard</span>
         </Link>
 
         {/* Right Side */}
@@ -96,7 +96,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
             aria-label={
               unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
             }
-            className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted dark:text-white hover:bg-surface hover:text-text dark:hover:text-white/80 transition-colors"
+            className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
           >
             <BellIcon />
             {unreadCount > 0 && (
@@ -112,7 +112,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
           <Link
             href="/settings"
             aria-label="Settings"
-            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted dark:text-white hover:bg-surface hover:text-text dark:hover:text-white/80 transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
           >
             <SettingsIcon />
           </Link>
@@ -120,7 +120,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
           <form action={signOut}>
             <button
               type="submit"
-              className="flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-border px-4 font-medium text-muted dark:text-white hover:bg-surface hover:text-text dark:hover:text-white/80 transition-colors"
+              className="flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-border px-4 font-medium text-muted hover:bg-surface hover:text-text transition-colors"
             >
               Log out
             </button>
