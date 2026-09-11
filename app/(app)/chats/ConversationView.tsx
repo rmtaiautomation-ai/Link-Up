@@ -656,11 +656,10 @@ function MessageBubble({
             <div
               aria-label="Quick reactions"
               className={`
-                absolute -top-11 z-20 flex items-center gap-0.5
+                absolute -bottom-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5
                 rounded-2xl border border-chat-border bg-[#1e1e2e] px-2 py-1.5 shadow-xl
                 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto
                 transition-all duration-150 ease-out
-                ${isOwn ? "right-0" : "left-0"}
               `}
             >
               {QUICK_REACTIONS.map(({ emoji, label }) => (
@@ -674,19 +673,15 @@ function MessageBubble({
                   <span aria-hidden="true">{emoji}</span>
                 </button>
               ))}
-              {canReadAloud && (
-                <>
-                  <span className="mx-0.5 h-5 w-px bg-chat-border opacity-50" aria-hidden="true" />
-                  <button
-                    type="button"
-                    onClick={handleReadAloud}
-                    aria-label="Read Aloud"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-90 transition-all"
-                  >
-                    <SpeakerIcon width={18} height={18} />
-                  </button>
-                </>
-              )}
+              <span className="mx-0.5 h-5 w-px bg-chat-border opacity-50" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={handleReadAloud}
+                aria-label="Read Aloud"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all"
+              >
+                <SpeakerIcon width={18} height={18} />
+              </button>
             </div>
 
             {/* The bubble itself */}
@@ -817,8 +812,8 @@ function MenuItem({ label, onClick, danger = false }: { label: string; onClick: 
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-chat-surface-fg/10 ${
-        danger ? "text-danger" : "text-chat-surface-fg"
+      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-white/10 ${
+        danger ? "text-red-500" : "text-white"
       }`}
     >
       {label}
