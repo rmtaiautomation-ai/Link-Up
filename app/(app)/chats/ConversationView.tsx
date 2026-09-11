@@ -623,7 +623,7 @@ function MessageBubble({
         </div>
       ) : (
         /* ── Normal view ── */
-        <div className="relative flex items-center gap-1.5 max-w-[85%]">
+        <div className="relative flex items-center gap-1.5 w-full">
           {/* ── Dots button (always on the left) ── */}
           <div className="relative shrink-0">
             <button
@@ -648,7 +648,7 @@ function MessageBubble({
           </div>
 
           {/* ── Bubble + inline quick-action bar ── */}
-          <div className="relative min-w-0">
+          <div className="relative flex-1 min-w-0">
             {/* Quick-action bar — floats above the bubble on hover */}
             <div
               aria-label="Quick reactions"
