@@ -594,9 +594,6 @@ function MessageBubble({
       className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={() => setShowDotsMenu(false)}
     >
-      <span className={`text-[12px] font-medium text-chat-surface-muted mb-0.5 ${isOwn ? "pr-4" : "pl-11"}`}>
-        {isOwn ? "You" : message.senderName}
-      </span>
 
       {editing ? (
         /* ── Edit mode ── */
@@ -682,7 +679,7 @@ function MessageBubble({
             </div>
 
             {/* The bubble itself */}
-            <div className={`flex flex-col gap-2 px-4 py-3 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+            <div className={`flex flex-col gap-2 px-5 py-5 shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
               {message.kind === "voice" && message.voice ? (
                 <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
               ) : message.attachments.length > 0 ? (
@@ -727,16 +724,16 @@ function MessageBubble({
         </p>
       )}
 
-      {isOwn && (
-        <span className="mr-1 mt-1 flex items-center gap-1 text-[11px] font-medium text-chat-surface-muted">
-          {message.delivery === "delivered" ? (
+      <div className="self-start pl-11 mt-1 flex items-center gap-1 text-[11px] font-medium text-chat-surface-muted">
+        {isOwn && (
+          message.delivery === "delivered" ? (
             <CheckCheckIcon width={12} height={12} aria-hidden="true" />
           ) : (
             <CheckIcon width={12} height={12} aria-hidden="true" />
-          )}
-          {formatRelativeTime(message.createdAt)}
-        </span>
-      )}
+          )
+        )}
+        {formatRelativeTime(message.createdAt)}
+      </div>
     </div>
   );
 }
