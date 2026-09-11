@@ -40,12 +40,12 @@ export function ChatRails({
   );
 
   return (
-    <div className="flex h-full w-full flex-col bg-chat-sidebar-bg text-chat-surface-fg">
+    <div className="flex h-full w-full flex-col bg-chat-sidebar-bg text-chat-sidebar-fg">
       {/* Header */}
       <div className="flex flex-col gap-3 px-4 pb-2 pt-4">
         {/* Chats title & Search in one line */}
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight shrink-0">Chats</h1>
+          <h1 className="text-2xl font-bold tracking-tight shrink-0 text-chat-sidebar-fg">Chats</h1>
           
           <div className="relative min-w-0 flex-1">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-chat-surface-muted">
@@ -56,7 +56,7 @@ export function ChatRails({
               placeholder="Search Messenger"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-full border-none bg-chat-surface-fg/10 py-1.5 pl-9 pr-3 text-sm text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full rounded-full border-none bg-chat-surface-fg/10 py-1.5 pl-9 pr-3 text-sm text-chat-sidebar-fg placeholder:text-chat-sidebar-muted focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
         </div>
@@ -91,7 +91,7 @@ export function ChatRails({
         {activeTab === "people" && (
           <ul className="flex flex-col gap-1">
             {filteredPeople.length === 0 ? (
-              <li className="px-2 py-4 text-center text-base text-chat-surface-muted">
+              <li className="px-2 py-4 text-center text-base text-chat-sidebar-muted">
                 {searchQuery ? "No matches found." : "No one else here yet."}
               </li>
             ) : (
@@ -124,7 +124,7 @@ export function ChatRails({
         {activeTab === "teams" && (
           <ul className="flex flex-col gap-1">
             {filteredTeams.length === 0 ? (
-              <li className="px-2 py-4 text-center text-base text-chat-surface-muted">
+              <li className="px-2 py-4 text-center text-base text-chat-sidebar-muted">
                 {searchQuery ? "No matches found." : "Not on any team yet."}
               </li>
             ) : (
@@ -177,13 +177,13 @@ function RailRowText({
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
       <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <span className="truncate text-base font-semibold text-chat-surface-fg">{primary}</span>
+        <span className="truncate text-base font-semibold text-chat-sidebar-fg">{primary}</span>
         {preview ? (
-          <span className={`min-w-0 truncate text-[15px] ${isActive ? "text-chat-surface-fg/80" : "text-chat-surface-muted"}`}>
+          <span className={`min-w-0 truncate text-[15px] ${isActive ? "text-chat-sidebar-fg/80" : "text-chat-sidebar-muted"}`}>
             {preview} {at && `· ${formatRelativeTime(at)}`}
           </span>
         ) : (
-          <span className="min-w-0 truncate text-[15px] text-chat-surface-muted italic">
+          <span className="min-w-0 truncate text-[15px] text-chat-sidebar-muted italic">
             Say hi!
           </span>
         )}

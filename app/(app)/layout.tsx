@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (access.kind === "account-disabled") redirect("/account-disabled");
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-chat-app-bg">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
       <TopNav viewer={access.viewer} />
       <AppMain>{children}</AppMain>
     </div>
