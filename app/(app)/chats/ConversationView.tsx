@@ -594,9 +594,9 @@ function MessageBubble({
       className={`group flex w-full flex-col gap-1 ${isOwn ? "self-end items-end" : "self-start items-start"}`}
       onMouseLeave={() => setShowDotsMenu(false)}
     >
-      {!isOwn && (
-        <span className="pl-3 text-[12px] font-medium text-chat-surface-muted mb-0.5">{message.senderName}</span>
-      )}
+      <span className={`text-[12px] font-medium text-chat-surface-muted mb-0.5 ${isOwn ? "pr-4" : "pl-11"}`}>
+        {isOwn ? "You" : message.senderName}
+      </span>
 
       {editing ? (
         /* ── Edit mode ── */
@@ -623,35 +623,32 @@ function MessageBubble({
         </div>
       ) : (
         /* ── Normal view ── */
-        <div className="relative flex items-center gap-1.5 w-full">
-
-          {/* ── Dots button (own messages: left of bubble) ── */}
-          {isOwn && (
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowDotsMenu((v) => !v)}
-                aria-expanded={showDotsMenu}
-                aria-label="Message options"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
-              >
-                <MoreIcon width={16} height={16} />
-              </button>
-              {showDotsMenu && (
-                <DotsMenu
-                  align="right"
-                  isOwnTextMessage={isOwn && isTextMessage}
-                  canDelete={canDelete}
-                  onCopy={handleCopy}
-                  onEdit={() => { setEditing(true); setShowDotsMenu(false); }}
-                  onDelete={handleDelete}
-                />
-              )}
-            </div>
-          )}
+        <div className="relative flex items-center gap-1.5 max-w-[85%]">
+          {/* ── Dots button (always on the left) ── */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowDotsMenu((v) => !v)}
+              aria-expanded={showDotsMenu}
+              aria-label="Message options"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+            >
+              <MoreIcon width={16} height={16} />
+            </button>
+            {showDotsMenu && (
+              <DotsMenu
+                align="left"
+                isOwnTextMessage={isOwn && isTextMessage}
+                canDelete={canDelete}
+                onCopy={handleCopy}
+                onEdit={() => { setEditing(true); setShowDotsMenu(false); }}
+                onDelete={handleDelete}
+              />
+            )}
+          </div>
 
           {/* ── Bubble + inline quick-action bar ── */}
-          <div className="relative flex-1 min-w-0">
+          <div className="relative min-w-0">
             {/* Quick-action bar — floats above the bubble on hover */}
             <div
               aria-label="Quick reactions"
@@ -699,31 +696,6 @@ function MessageBubble({
               )}
             </div>
           </div>
-
-          {/* ── Dots button (other people's messages: right of bubble) ── */}
-          {!isOwn && (
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowDotsMenu((v) => !v)}
-                aria-expanded={showDotsMenu}
-                aria-label="Message options"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
-              >
-                <MoreIcon width={16} height={16} />
-              </button>
-              {showDotsMenu && (
-                <DotsMenu
-                  align="left"
-                  isOwnTextMessage={false}
-                  canDelete={canDelete}
-                  onCopy={handleCopy}
-                  onEdit={() => {}}
-                  onDelete={handleDelete}
-                />
-              )}
-            </div>
-          )}
         </div>
       )}
 
