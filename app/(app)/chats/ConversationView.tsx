@@ -628,7 +628,7 @@ function MessageBubble({
               onClick={() => setShowDotsMenu((v) => !v)}
               aria-expanded={showDotsMenu}
               aria-label="Message options"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted opacity-0 hover:bg-chat-surface-fg/10 group-hover:opacity-100 transition-all"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted hover:text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-all"
             >
               <MoreIcon width={16} height={16} />
             </button>
