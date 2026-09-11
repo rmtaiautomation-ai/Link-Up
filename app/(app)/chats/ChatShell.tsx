@@ -39,73 +39,113 @@ export function ChatShell({
   canReadAloud: boolean;
   initialConversation: ConversationState;
 }) {
-  const [conversation, setConversation] = useState<ConversationState>(initialConversation);
+  // Cache of all conversations that have been loaded in this session
+  const [openedConversations, setOpenedConversations] = useState<Map<string, ConversationState>>(() => {
+    const map = new Map<string, ConversationState>();
+    if (initialConversation) map.set(initialConversation.id, initialConversation);
+    return map;
+  });
+  
+  // Mappings to instantly resolve a user/team click to a conversation ID without hitting the server
+  const [userToConv, setUserToConv] = useState<Record<string, string>>({});
+  const [teamToConv, setTeamToConv] = useState<Record<string, string>>({});
+  
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(initialConversation?.id ?? null);
   const [activeId, setActiveId] = useState<string | null>(null); // userId or teamId for highlight
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  // Sync URL with conversation state (no navigation, just replaceState for bookmarking)
+  // Sync URL with conversation state
   useEffect(() => {
-    const url = conversation
-      ? `/chats?c=${conversation.id}`
+    const url = activeConversationId
+      ? `/chats?c=${activeConversationId}`
       : "/chats";
     window.history.replaceState(null, "", url);
-  }, [conversation]);
+  }, [activeConversationId]);
 
   const loadConversation = useCallback(async (conversationId: string) => {
+    if (openedConversations.has(conversationId)) {
+      setActiveConversationId(conversationId);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     startTransition(async () => {
       const result = await fetchConversation(conversationId);
       if (result.ok) {
-        setConversation({
+        const convState: ConversationState = {
           id: result.info.id,
           title: result.info.title,
           kind: result.info.kind,
           messages: result.messages,
+        };
+        setOpenedConversations(prev => {
+          const next = new Map(prev);
+          next.set(convState.id, convState);
+          return next;
         });
+        setActiveConversationId(convState.id);
       } else {
         setError(result.error);
       }
       setLoading(false);
     });
-  }, [startTransition]);
+  }, [openedConversations, startTransition]);
 
   const handleSelectPerson = useCallback(async (userId: string) => {
     setActiveId(userId);
+    
+    // Instant switch if we already know the conversation ID and have it loaded
+    const knownConvId = userToConv[userId];
+    if (knownConvId && openedConversations.has(knownConvId)) {
+      setActiveConversationId(knownConvId);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     startTransition(async () => {
       const result = await openDirectConversation(userId);
       if (result.ok) {
+        setUserToConv(prev => ({ ...prev, [userId]: result.conversationId }));
         await loadConversation(result.conversationId);
       } else {
         setError(result.error);
         setLoading(false);
       }
     });
-  }, [loadConversation, startTransition]);
+  }, [userToConv, openedConversations, loadConversation, startTransition]);
 
   const handleSelectTeam = useCallback(async (teamId: string) => {
     setActiveId(teamId);
+    
+    // Instant switch if we already know the conversation ID and have it loaded
+    const knownConvId = teamToConv[teamId];
+    if (knownConvId && openedConversations.has(knownConvId)) {
+      setActiveConversationId(knownConvId);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     startTransition(async () => {
       const result = await openTeamConversation(teamId);
       if (result.ok) {
+        setTeamToConv(prev => ({ ...prev, [teamId]: result.conversationId }));
         await loadConversation(result.conversationId);
       } else {
         setError(result.error);
         setLoading(false);
       }
     });
-  }, [loadConversation, startTransition]);
+  }, [teamToConv, openedConversations, loadConversation, startTransition]);
 
   return (
     <div className="flex h-full w-full flex-col sm:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
       {/* Sidebar — always visible on sm+ screens, hidden on phone only when a conversation is open */}
-      <div className={`h-full w-full sm:w-[270px] sm:shrink-0 sm:border-r sm:border-chat-border bg-chat-sidebar-bg ${conversation ? "hidden sm:block" : "block"}`}>
+      <div className={`h-full w-full sm:w-[270px] sm:shrink-0 sm:border-r sm:border-chat-border bg-chat-sidebar-bg ${activeConversationId ? "hidden sm:block" : "block"}`}>
         <ChatRails
           people={people}
           teams={teams}
@@ -116,7 +156,7 @@ export function ChatShell({
       </div>
 
       {/* Conversation panel */}
-      <div className={`h-full min-w-0 flex-1 flex-col bg-chat-surface ${conversation || loading ? "flex" : "hidden sm:flex"}`}>
+      <div className={`h-full min-w-0 flex-1 flex-col bg-chat-surface ${activeConversationId || loading ? "flex" : "hidden sm:flex"}`}>
         {loading ? (
           <div className="flex h-full flex-1 flex-col items-center justify-center gap-4 bg-chat-surface p-6 text-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-chat-surface-muted/30 border-t-chat-bubble-own" />
@@ -126,18 +166,29 @@ export function ChatShell({
           <div className="flex h-full flex-1 flex-col items-center justify-center gap-4 bg-chat-surface p-6 text-center">
             <p className="text-base text-danger">{error}</p>
           </div>
-        ) : conversation ? (
-          <ConversationView
-            key={conversation.id}
-            conversationId={conversation.id}
-            title={conversation.title}
-            kind={conversation.kind}
-            viewerId={viewerId}
-            viewerName={viewerName}
-            initialMessages={conversation.messages}
-            canDeleteAny={canDeleteAny}
-            canReadAloud={canReadAloud}
-          />
+        ) : openedConversations.size > 0 && activeConversationId ? (
+          <>
+            {Array.from(openedConversations.values()).map((conv) => {
+              if (!conv) return null;
+              return (
+                <div
+                  key={conv.id}
+                  className={`h-full w-full flex-col ${conv.id === activeConversationId ? "flex" : "hidden"}`}
+                >
+                  <ConversationView
+                    conversationId={conv.id}
+                    title={conv.title}
+                    kind={conv.kind}
+                    viewerId={viewerId}
+                    viewerName={viewerName}
+                    initialMessages={conv.messages}
+                    canDeleteAny={canDeleteAny}
+                    canReadAloud={canReadAloud}
+                  />
+                </div>
+              );
+            })}
+          </>
         ) : (
           <div className="flex h-full flex-1 flex-col items-center justify-center gap-4 bg-chat-surface p-6 text-center">
             <span aria-hidden="true" className="flex h-24 w-24 items-center justify-center rounded-full bg-chat-surface-muted/20 text-6xl">
