@@ -44,7 +44,7 @@ export function PersonAvatar({
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full border border-border bg-accent/10 text-base font-semibold text-accent"
+      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-base font-bold text-white shadow-sm"
     >
       {initials(name, email)}
     </span>
