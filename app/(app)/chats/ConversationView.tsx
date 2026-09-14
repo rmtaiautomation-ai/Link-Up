@@ -364,17 +364,31 @@ export function ConversationView({
   return (
     <section
       aria-label={title}
-      className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg"
+      className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg relative"
     >
-      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface relative">
-        {isCalling && (
-          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-chat-surface/90 backdrop-blur-sm text-chat-surface-fg">
-            <div className="flex items-center gap-3">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-chat-surface-fg border-t-transparent" />
-              <span className="text-sm font-medium">Initializing call...</span>
+      {isCalling && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
+          <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 font-bold text-4xl shadow-xl">
+              {kind === "team" ? (
+                <UsersIcon width={48} height={48} />
+              ) : (
+                title.charAt(0).toUpperCase()
+              )}
             </div>
           </div>
-        )}
+          
+          <h2 className="text-2xl font-semibold mb-2">
+            {kind === "team" ? "Starting team meeting..." : `Calling ${title}...`}
+          </h2>
+          
+          <p className="text-slate-400 mb-12 flex items-center gap-2">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+            Initializing...
+          </p>
+        </div>
+      )}
+      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
         <div className="flex items-center gap-3 min-w-0">
           {kind === "team" ? (
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
