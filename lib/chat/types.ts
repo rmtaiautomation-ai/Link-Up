@@ -111,4 +111,6 @@ export type ConversationInfo = {
   kind: ConversationKind;
   /** The other person's display name (direct) or the team's name (team). */
   title: string;
+  /** For direct chats, the other person's user_id. For team chats, the team_id. */
+  targetId?: string;
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   sendMessage,
@@ -12,8 +13,8 @@ import {
   sendAttachmentMessage,
   getAttachmentUrls,
 } from "@/lib/chat/actions";
+import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
 import { formatRelativeTime } from "@/lib/dashboard/format";
-import { Button } from "@/components/ui/Button";
 import {
   SendIcon,
   CheckIcon,
@@ -23,12 +24,14 @@ import {
   PaperclipIcon,
   UsersIcon,
   PhoneIcon,
+  VideoIcon,
 } from "@/components/icons";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
 import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
 import { AttachmentCard, VoicePlayer } from "./AttachmentContent";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { OfflineBanner } from "./OfflineBanner";
+import { TeamMeetingNotice } from "@/components/meetings/TeamMeetingNotice";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -57,6 +60,7 @@ export function ConversationView({
   kind,
   viewerId,
   viewerName,
+  targetId,
   initialMessages,
   canDeleteAny,
   canReadAloud,
@@ -66,10 +70,12 @@ export function ConversationView({
   kind: ConversationKind;
   viewerId: string;
   viewerName: string;
+  targetId?: string;
   initialMessages: ChatMessage[];
   canDeleteAny: boolean;
   canReadAloud: boolean;
 }) {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -377,18 +383,44 @@ export function ConversationView({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setCallNotice(`Audio calling (${title}) will be available in the upcoming Meetings module.`);
-              setTimeout(() => setCallNotice(null), 4000);
-            }}
-            aria-label={`Start call with ${title}`}
-            title={`Start call with ${title}`}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <PhoneIcon width={20} height={20} />
-          </button>
+          {kind === "direct" && targetId && (
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await createCall(targetId);
+                if (res.ok && res.data) {
+                  router.push(`/meetings/${res.data.meetingId}`);
+                } else if (!res.ok) {
+                  setCallNotice(res.error || "Failed to start call");
+                  setTimeout(() => setCallNotice(null), 4000);
+                }
+              }}
+              aria-label={`Start call with ${title}`}
+              title={`Start call with ${title}`}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <PhoneIcon width={20} height={20} />
+            </button>
+          )}
+          {kind === "team" && targetId && (
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await createTeamMeeting(targetId);
+                if (res.ok && res.data) {
+                  router.push(`/meetings/${res.data.meetingId}`);
+                } else if (!res.ok) {
+                  setCallNotice(res.error || "Failed to start meeting");
+                  setTimeout(() => setCallNotice(null), 4000);
+                }
+              }}
+              aria-label={`Start video meeting with ${title}`}
+              title={`Start video meeting with ${title}`}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <VideoIcon width={20} height={20} />
+            </button>
+          )}
         </div>
       </header>
 
@@ -406,6 +438,10 @@ export function ConversationView({
             Dismiss
           </button>
         </div>
+      )}
+
+      {kind === "team" && targetId && (
+        <TeamMeetingNotice teamId={targetId} />
       )}
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6 scroll-smooth">
@@ -432,7 +468,6 @@ export function ConversationView({
                 key={message.id}
                 message={message}
                 canDeleteAny={canDeleteAny}
-                canReadAloud={canReadAloud}
                 onDeleted={handleDeleted}
                 attachmentUrls={attachmentUrls}
               />
@@ -544,13 +579,11 @@ const QUICK_REACTIONS = [
 function MessageBubble({
   message,
   canDeleteAny,
-  canReadAloud,
   onDeleted,
   attachmentUrls,
 }: {
   message: ChatMessage;
   canDeleteAny: boolean;
-  canReadAloud: boolean;
   onDeleted: (messageId: string) => void;
   attachmentUrls: Record<string, string>;
 }) {

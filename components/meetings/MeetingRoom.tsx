@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+
+import { JitsiMeeting } from "@jitsi/react-sdk";
+import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
+
+type MeetingRoomProps = {
+  roomId: string;
+  displayName: string;
+  onLeave: () => void;
+  controls?: {
+    isHost: boolean;
+    onEndMeeting: () => Promise<void>;
+  };
+};
+
+function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
+interface JitsiExternalApi {
+  addListener: (event: string, handler: () => void) => void;
+  executeCommand: (command: string) => void;
+}
+
+export function MeetingRoom({
+  roomId,
+  displayName,
+  onLeave,
+  controls,
+}: MeetingRoomProps) {
+  const [duration, setDuration] = useState(0);
+  const [isJoined, setIsJoined] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
+  const apiRef = useRef<JitsiExternalApi | null>(null);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isJoined) {
+      interval = setInterval(() => {
+        setDuration((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isJoined]);
+
+  const handleReadyToClose = () => {
+    onLeave();
+  };
+
+  const handleVideoConferenceJoined = () => {
+    setIsJoined(true);
+  };
+
+  const handleVideoConferenceLeft = () => {
+    onLeave();
+  };
+
+  const jitsiConfig = getJitsiConfig(displayName);
+
+  const handleEndMeeting = async () => {
+    if (!controls) return;
+    setIsEnding(true);
+    // Disconnect everyone via Jitsi API if possible, then call backend
+    if (apiRef.current) {
+      apiRef.current.executeCommand("hangup");
+    }
+    await controls.onEndMeeting();
+    onLeave();
+  };
+
+  const handleLeave = () => {
+    if (apiRef.current) {
+      apiRef.current.executeCommand("hangup");
+    }
+    onLeave();
+  };
+
+  return (
+    <div className="flex flex-col h-full w-full relative bg-slate-950">
+      {/* Jitsi IFrame */}
+      <div className="flex-1 w-full bg-slate-950 overflow-hidden">
+        <JitsiMeeting
+          domain={JITSI_DOMAIN}
+          roomName={roomId}
+          configOverwrite={jitsiConfig.configOverwrite}
+          interfaceConfigOverwrite={jitsiConfig.interfaceConfigOverwrite}
+          userInfo={jitsiConfig.userInfo}
+          onApiReady={(externalApi) => {
+            apiRef.current = externalApi;
+            
+            // Add event listeners
+            externalApi.addListener("readyToClose", handleReadyToClose);
+            externalApi.addListener("videoConferenceJoined", handleVideoConferenceJoined);
+            externalApi.addListener("videoConferenceLeft", handleVideoConferenceLeft);
+            
+            // Enforce audio only just in case config doesn't catch everything
+            externalApi.executeCommand("toggleVideo");
+          }}
+          getIFrameRef={(iframeRef) => {
+            iframeRef.style.height = "100%";
+            iframeRef.style.width = "100%";
+            iframeRef.style.border = "none";
+          }}
+          spinner={() => (
+            <div className="flex h-full items-center justify-center text-slate-400">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mr-3"></div>
+              Loading meeting...
+            </div>
+          )}
+        />
+      </div>
+
+      {/* Custom Sticky Footer */}
+      {isJoined && (
+        <div className="sticky bottom-0 left-0 w-full bg-slate-900 border-t border-slate-800 px-6 py-4 flex items-center justify-between shadow-2xl z-20">
+          <div className="flex items-center gap-4">
+            <span className="font-mono text-slate-300 font-medium">
+              {formatDuration(duration)}
+            </span>
+            <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
+          </div>
+
+          <div className="flex items-center gap-3">
+            {controls?.isHost ? (
+              <button
+                onClick={handleEndMeeting}
+                disabled={isEnding}
+                className="rounded-lg bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500 transition-colors disabled:opacity-50"
+              >
+                {isEnding ? "Ending..." : "End Meeting for All"}
+              </button>
+            ) : (
+              <button
+                onClick={handleLeave}
+                className="rounded-lg bg-slate-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-600 transition-colors"
+              >
+                Leave
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

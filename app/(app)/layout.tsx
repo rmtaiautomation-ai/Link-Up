@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { TopNav } from "@/components/TopNav";
 import { AppMain } from "@/components/AppMain";
+import { getPendingCalls } from "@/lib/meetings/queries";
+import { IncomingCallBanner } from "@/components/meetings/IncomingCallBanner";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -18,8 +20,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (access.kind === "pending-invitation") redirect("/pending");
   if (access.kind === "account-disabled") redirect("/account-disabled");
 
+  const pendingCalls = await getPendingCalls();
+
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
+      <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
       <TopNav viewer={access.viewer} />
       <AppMain>{children}</AppMain>
     </div>

@@ -1,7 +1,8 @@
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
-import { getFollowUps, getRecentChats, getUpcomingMeetings } from "@/lib/dashboard/queries";
+import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeetings } from "@/lib/dashboard/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
+import { StartInstantMeetingButton } from "@/components/meetings/StartInstantMeetingButton";
 import { getMyNotifications } from "@/lib/notifications/queries";
 import { formatRelativeTime } from "@/lib/notifications/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -76,6 +77,7 @@ export default async function HomePage() {
     followUps,
     recentChats,
     notifications,
+    activeTeamMeetings,
   ] = await Promise.all([
     supabase
       .from("teams")
@@ -91,6 +93,7 @@ export default async function HomePage() {
     getFollowUps(membership.orgId, 4),
     getRecentChats(viewer.userId, 4),
     getMyNotifications(4),
+    getActiveTeamMeetings(viewer.userId),
   ]);
 
   // Derive team member counts in JS (pure compute, no extra round trips).
@@ -114,10 +117,10 @@ export default async function HomePage() {
       secondary: `“${chat.body}”`,
     }));
 
-  const meetingRows = meetings.map((m) => ({
+  const meetingRows = [...activeTeamMeetings, ...meetings].map((m) => ({
     primary: m.clientName ?? m.title,
     secondary: [m.companyName, formatMeetingTime(m.startsAt), m.purpose].filter(Boolean).join(" · "),
-  }));
+  })).slice(0, 4);
 
   const followUpRows = followUps.map((f) => ({
     primary: f.companyName ?? f.clientName,
@@ -130,7 +133,10 @@ export default async function HomePage() {
   }));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="flex justify-end">
+        <StartInstantMeetingButton />
+      </div>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
           {meetingRows.length === 0 ? (

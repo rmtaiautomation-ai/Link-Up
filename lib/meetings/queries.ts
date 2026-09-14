@@ -1,0 +1,235 @@
+import "server-only";
+
+/**
+ * Meeting & calling queries — Module 6.
+ *
+ * All functions run server-side only and are authorized via RLS — the Supabase
+ * client is created with the viewer's session cookie, so the database enforces
+ * org isolation and participant restrictions automatically.
+ *
+ * No client component may import from this file directly (enforced by the
+ * "server-only" import at the top). Use server actions or page-level data
+ * fetching to pass results down.
+ */
+
+import { createClient } from "@/lib/supabase/server";
+import { getAccessState } from "@/lib/auth/access";
+import type { Meeting, CallSignal } from "@/lib/meetings/types";
+
+// ---------------------------------------------------------------------------
+// getActiveMeetings
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns meetings that the current viewer is currently in or has been invited
+ * to join (status: 'active' | 'ringing').
+ *
+ * Used by:
+ *   - /meetings page to show a "join" button for in-progress meetings.
+ *   - Dashboard as a secondary data point.
+ */
+export async function getActiveMeetings(): Promise<Meeting[]> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return [];
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("meetings")
+    .select(
+      `
+      id,
+      org_id,
+      title,
+      room_id,
+      meeting_type,
+      host_id,
+      team_id,
+      status,
+      started_at,
+      ended_at,
+      duration_seconds,
+      created_at,
+      host:profiles!host_id ( full_name, avatar_url )
+    `,
+    )
+    .in("status", ["active", "ringing"])
+    .eq("org_id", access.membership.orgId)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+
+  return (
+    data as unknown as Array<{
+      id: string;
+      org_id: string;
+      title: string;
+      room_id: string;
+      meeting_type: string;
+      host_id: string;
+      team_id: string | null;
+      status: string;
+      started_at: string | null;
+      ended_at: string | null;
+      duration_seconds: number | null;
+      created_at: string;
+      host: { full_name: string | null; avatar_url: string | null } | null;
+    }>
+  ).map((row) => ({
+    id: row.id,
+    orgId: row.org_id,
+    title: row.title,
+    roomId: row.room_id,
+    meetingType: row.meeting_type as Meeting["meetingType"],
+    hostId: row.host_id,
+    teamId: row.team_id,
+    status: row.status as Meeting["status"],
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    durationSeconds: row.duration_seconds,
+    createdAt: row.created_at,
+    hostName: row.host?.full_name ?? null,
+    hostAvatarUrl: row.host?.avatar_url ?? null,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// getPendingCalls
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns call signals that are currently ringing for the viewer (i.e., the
+ * viewer is the callee and has not yet answered or declined).
+ *
+ * Used by:
+ *   - IncomingCallBanner to show a persistent prompt on initial server render.
+ *     (Realtime handles subsequent arrivals without a page reload.)
+ */
+export async function getPendingCalls(): Promise<CallSignal[]> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return [];
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("call_signals")
+    .select(
+      `
+      id,
+      meeting_id,
+      caller_id,
+      callee_id,
+      status,
+      created_at,
+      responded_at,
+      caller:profiles!caller_id ( full_name, avatar_url ),
+      callee:profiles!callee_id ( full_name )
+    `,
+    )
+    .eq("callee_id", access.viewer.userId)
+    .eq("status", "ringing")
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+
+  return (
+    data as unknown as Array<{
+      id: string;
+      meeting_id: string;
+      caller_id: string;
+      callee_id: string;
+      status: string;
+      created_at: string;
+      responded_at: string | null;
+      caller: { full_name: string | null; avatar_url: string | null } | null;
+      callee: { full_name: string | null } | null;
+    }>
+  ).map((row) => ({
+    id: row.id,
+    meetingId: row.meeting_id,
+    callerId: row.caller_id,
+    calleeId: row.callee_id,
+    status: row.status as CallSignal["status"],
+    createdAt: row.created_at,
+    respondedAt: row.responded_at,
+    callerName: row.caller?.full_name ?? null,
+    callerAvatarUrl: row.caller?.avatar_url ?? null,
+    calleeName: row.callee?.full_name ?? null,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// getMeetingInfo
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetches full meeting details for the /meetings/[meetingId] page.
+ *
+ * Returns null if:
+ *   - The meeting doesn't exist.
+ *   - RLS denies access (viewer is not in the same org).
+ *   - The viewer is not a valid participant for the meeting type.
+ */
+export async function getMeetingInfo(meetingId: string): Promise<Meeting | null> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return null;
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("meetings")
+    .select(
+      `
+      id,
+      org_id,
+      title,
+      room_id,
+      meeting_type,
+      host_id,
+      team_id,
+      status,
+      started_at,
+      ended_at,
+      duration_seconds,
+      created_at,
+      host:profiles!host_id ( full_name, avatar_url )
+    `,
+    )
+    .eq("id", meetingId)
+    .single();
+
+  if (error || !data) return null;
+
+  const row = data as unknown as {
+    id: string;
+    org_id: string;
+    title: string;
+    room_id: string;
+    meeting_type: string;
+    host_id: string;
+    team_id: string | null;
+    status: string;
+    started_at: string | null;
+    ended_at: string | null;
+    duration_seconds: number | null;
+    created_at: string;
+    host: { full_name: string | null; avatar_url: string | null } | null;
+  };
+
+  return {
+    id: row.id,
+    orgId: row.org_id,
+    title: row.title,
+    roomId: row.room_id,
+    meetingType: row.meeting_type as Meeting["meetingType"],
+    hostId: row.host_id,
+    teamId: row.team_id,
+    status: row.status as Meeting["status"],
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    durationSeconds: row.duration_seconds,
+    createdAt: row.created_at,
+    hostName: row.host?.full_name ?? null,
+    hostAvatarUrl: row.host?.avatar_url ?? null,
+  };
+}

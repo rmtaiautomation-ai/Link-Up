@@ -60,6 +60,43 @@ export async function getUpcomingMeetings(userId: string, limit = 5): Promise<Up
   });
 }
 
+/** Active Team Meetings (spec §4) — any active meeting for a team the caller is in. */
+export async function getActiveTeamMeetings(userId: string): Promise<UpcomingMeeting[]> {
+  const supabase = await createClient();
+  
+  // First, get all teams the user is in
+  const { data: teamMembers } = await supabase
+    .from("team_members")
+    .select("team_id")
+    .eq("user_id", userId)
+    .is("removed_at", null);
+    
+  if (!teamMembers || teamMembers.length === 0) return [];
+  
+  const teamIds = teamMembers.map(tm => tm.team_id);
+  
+  // Now get active meetings for these teams
+  const { data } = await supabase
+    .from("meetings")
+    .select("id, title, starts_at, ends_at, team_id, teams(name)")
+    .eq("meeting_type", "team_meeting")
+    .eq("status", "active")
+    .in("team_id", teamIds)
+    .order("starts_at", { ascending: false });
+
+  return (data ?? []).map((row) => {
+    return {
+      id: row.id,
+      title: row.title,
+      clientName: (row.teams as unknown as { name: string })?.name ?? "Team",
+      companyName: null,
+      purpose: "Team Meeting",
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+    };
+  });
+}
+
 /** New Client Bookings (spec §6) — org-wide, most recent first. */
 export async function getClientBookings(orgId: string, limit = 4): Promise<ClientBooking[]> {
   const supabase = await createClient();

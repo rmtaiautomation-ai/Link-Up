@@ -182,7 +182,7 @@ export async function getConversationInfo(
       .select("name")
       .eq("id", conversation.team_id!)
       .maybeSingle();
-    return { id: conversation.id, kind: "team", title: team?.name ?? "Team" };
+    return { id: conversation.id, kind: "team", title: team?.name ?? "Team", targetId: conversation.team_id! };
   }
 
   const { data: participants } = await supabase
@@ -196,6 +196,7 @@ export async function getConversationInfo(
     id: conversation.id,
     kind: "direct",
     title: profile?.full_name ?? profile?.email ?? "Conversation",
+    targetId: other?.user_id,
   };
 }
 

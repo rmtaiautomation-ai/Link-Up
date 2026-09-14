@@ -14,6 +14,7 @@ type ConversationState = {
   id: string;
   title: string;
   kind: ConversationKind;
+  targetId?: string;
   messages: ChatMessage[];
 } | null;
 
@@ -89,6 +90,7 @@ export function ChatShell({
                   id: convRes.info.id,
                   title: convRes.info.title,
                   kind: convRes.info.kind,
+                  targetId: convRes.info.targetId,
                   messages: convRes.messages,
                 });
                 return next;
@@ -114,6 +116,7 @@ export function ChatShell({
                   id: convRes.info.id,
                   title: convRes.info.title,
                   kind: convRes.info.kind,
+                  targetId: convRes.info.targetId,
                   messages: convRes.messages,
                 });
                 return next;
@@ -160,6 +163,7 @@ export function ChatShell({
           id: result.info.id,
           title: result.info.title,
           kind: result.info.kind,
+          targetId: result.info.targetId,
           messages: result.messages,
         };
         setOpenedConversations(prev => {
@@ -173,7 +177,7 @@ export function ChatShell({
       }
       setLoading(false);
     });
-  }, [openedConversations, startTransition]);
+  }, [openedConversations, startTransition, switchToCachedConversation]);
 
   const handleSelectPerson = useCallback(async (userId: string) => {
     setActiveId(userId);
@@ -198,7 +202,7 @@ export function ChatShell({
         setLoading(false);
       }
     });
-  }, [userToConv, openedConversations, loadConversation, startTransition]);
+  }, [userToConv, openedConversations, loadConversation, startTransition, switchToCachedConversation]);
 
   const handleSelectTeam = useCallback(async (teamId: string) => {
     setActiveId(teamId);
@@ -223,7 +227,7 @@ export function ChatShell({
         setLoading(false);
       }
     });
-  }, [teamToConv, openedConversations, loadConversation, startTransition]);
+  }, [teamToConv, openedConversations, loadConversation, startTransition, switchToCachedConversation]);
 
   return (
     <div className="flex h-full w-full flex-col sm:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
@@ -264,6 +268,7 @@ export function ChatShell({
                     kind={conv.kind}
                     viewerId={viewerId}
                     viewerName={viewerName}
+                    targetId={conv.targetId}
                     initialMessages={conv.messages}
                     canDeleteAny={canDeleteAny}
                     canReadAloud={canReadAloud}

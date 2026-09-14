@@ -1,0 +1,713 @@
+"use server";
+
+/**
+ * Meeting & calling server actions — Module 6.
+ *
+ * All actions follow the same pattern as other modules:
+ *   1. Validate input with Zod.
+ *   2. Check access via getAccessState().
+ *   3. Talk to Supabase — never trust client-supplied IDs without a DB check.
+ *   4. Return ActionResult<T> — never throw.
+ *
+ * RoomInfo is returned on success so the client can immediately navigate to
+ * the correct Jitsi room URL without a second round-trip.
+ */
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getAccessState } from "@/lib/auth/access";
+import { createClient } from "@/lib/supabase/server";
+import { describeActionError, type ActionResult } from "@/lib/members/errors";
+import type { RoomInfo } from "@/lib/meetings/types";
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const JITSI_SERVER = "https://meet.jit.si";
+
+const Uuid = z.string().uuid();
+
+/** Generates a cryptographically random, URL-safe room identifier. */
+function generateRoomId(): string {
+  // Produces something like "rh-4f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c"
+  const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `rh-${hex}`;
+}
+
+function buildRoomInfo(
+  meetingId: string,
+  roomId: string,
+  displayName: string,
+): RoomInfo {
+  return {
+    meetingId,
+    roomId,
+    jitsiUrl: `${JITSI_SERVER}/${roomId}`,
+    displayName,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createCall — person-to-person call
+// ---------------------------------------------------------------------------
+
+/**
+ * Initiates a person-to-person audio call.
+ *
+ * Steps:
+ *   1. Create a meetings row (type = 'call', status = 'ringing').
+ *   2. Add the caller as a participant.
+ *   3. Create a call_signals row (status = 'ringing').
+ *   4. Return RoomInfo so the caller can navigate to the meeting room.
+ */
+export async function createCall(
+  calleeUserId: string,
+): Promise<ActionResult & { data?: RoomInfo }> {
+  const parsedCallee = Uuid.safeParse(calleeUserId);
+  if (!parsedCallee.success) return { ok: false, error: "Invalid callee ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer, membership } = access;
+  const callerId = viewer.userId;
+  const calleeId = parsedCallee.data;
+
+  if (callerId === calleeId) {
+    return { ok: false, error: "You cannot call yourself." };
+  }
+
+  const supabase = await createClient();
+  const roomId = generateRoomId();
+
+  // Insert the meeting row
+  const { data: meeting, error: meetingError } = await supabase
+    .from("meetings")
+    .insert({
+      org_id: membership.orgId,
+      title: `Call`,
+      room_id: roomId,
+      meeting_type: "call",
+      host_id: callerId,
+      status: "ringing",
+      starts_at: new Date().toISOString(),
+      ends_at: new Date(Date.now() + 3_600_000).toISOString(), // 1 hour max
+    })
+    .select("id")
+    .single();
+
+  if (meetingError || !meeting) {
+    return {
+      ok: false,
+      error: describeActionError(meetingError, "Could not initiate call."),
+    };
+  }
+
+  const meetingId = meeting.id as string;
+
+  // Add caller as participant
+  await supabase
+    .from("meeting_participants")
+    .insert({ meeting_id: meetingId, user_id: callerId });
+
+  // Create the call signal
+  const { error: signalError } = await supabase.from("call_signals").insert({
+    meeting_id: meetingId,
+    caller_id: callerId,
+    callee_id: calleeId,
+    status: "ringing",
+  });
+
+  if (signalError) {
+    // Clean up the meeting if the signal insert fails (unique constraint
+    // violation means the callee is already in a ringing call).
+    await supabase.from("meetings").delete().eq("id", meetingId);
+    return {
+      ok: false,
+      error:
+        signalError.code === "23505"
+          ? "That person is already on another call. Try again in a moment."
+          : describeActionError(signalError, "Could not initiate call."),
+    };
+  }
+
+  return {
+    ok: true,
+    data: buildRoomInfo(meetingId, roomId, viewer.fullName ?? viewer.email),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createTeamMeeting — meeting for an entire team
+// ---------------------------------------------------------------------------
+
+/**
+ * Creates a team meeting and notifies active team members.
+ * The host is added as the first participant; others join voluntarily.
+ */
+export async function createTeamMeeting(
+  teamId: string,
+): Promise<ActionResult & { data?: RoomInfo }> {
+  const parsedTeam = Uuid.safeParse(teamId);
+  if (!parsedTeam.success) return { ok: false, error: "Invalid team ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer, membership } = access;
+  const supabase = await createClient();
+
+  // Verify the team belongs to the same org
+  const { data: team, error: teamError } = await supabase
+    .from("teams")
+    .select("id, name")
+    .eq("id", parsedTeam.data)
+    .eq("org_id", membership.orgId)
+    .single();
+
+  if (teamError || !team) {
+    return { ok: false, error: "Team not found." };
+  }
+
+  const roomId = generateRoomId();
+  const teamName = (team as { name: string }).name;
+
+  const { data: meeting, error: meetingError } = await supabase
+    .from("meetings")
+    .insert({
+      org_id: membership.orgId,
+      title: `${teamName} Meeting`,
+      room_id: roomId,
+      meeting_type: "team_meeting",
+      team_id: parsedTeam.data,
+      host_id: viewer.userId,
+      status: "active",
+      started_at: new Date().toISOString(),
+      starts_at: new Date().toISOString(),
+      ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    .select("id")
+    .single();
+
+  if (meetingError || !meeting) {
+    return {
+      ok: false,
+      error: describeActionError(meetingError, "Could not start team meeting."),
+    };
+  }
+
+  const meetingId = (meeting as { id: string }).id;
+
+  // Add host as first participant
+  await supabase
+    .from("meeting_participants")
+    .insert({ meeting_id: meetingId, user_id: viewer.userId });
+
+  revalidatePath("/meetings");
+
+  return {
+    ok: true,
+    data: buildRoomInfo(meetingId, roomId, viewer.fullName ?? viewer.email),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createInstantMeeting — ad-hoc meeting from Dashboard
+// ---------------------------------------------------------------------------
+
+/**
+ * Creates an instant (ad-hoc) meeting from the Dashboard "Start Meeting" button.
+ * Anyone with the link / room ID from the same org can join.
+ */
+export async function createInstantMeeting(): Promise<
+  ActionResult & { data?: RoomInfo }
+> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer, membership } = access;
+  const supabase = await createClient();
+  const roomId = generateRoomId();
+
+  const { data: meeting, error: meetingError } = await supabase
+    .from("meetings")
+    .insert({
+      org_id: membership.orgId,
+      title: "Instant Meeting",
+      room_id: roomId,
+      meeting_type: "instant",
+      host_id: viewer.userId,
+      status: "active",
+      started_at: new Date().toISOString(),
+      starts_at: new Date().toISOString(),
+      ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    .select("id")
+    .single();
+
+  if (meetingError || !meeting) {
+    return {
+      ok: false,
+      error: describeActionError(meetingError, "Could not start meeting."),
+    };
+  }
+
+  const meetingId = (meeting as { id: string }).id;
+
+  await supabase
+    .from("meeting_participants")
+    .insert({ meeting_id: meetingId, user_id: viewer.userId });
+
+  revalidatePath("/meetings");
+  revalidatePath("/dashboard");
+
+  return {
+    ok: true,
+    data: buildRoomInfo(meetingId, roomId, viewer.fullName ?? viewer.email),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// answerCall
+// ---------------------------------------------------------------------------
+
+/**
+ * Marks a call_signal as 'answered' and returns the RoomInfo so the callee
+ * can navigate to the meeting room.
+ */
+export async function answerCall(
+  callSignalId: string,
+): Promise<ActionResult & { data?: RoomInfo }> {
+  const parsedId = Uuid.safeParse(callSignalId);
+  if (!parsedId.success) return { ok: false, error: "Invalid call signal ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer } = access;
+  const supabase = await createClient();
+
+  // Fetch the signal — RLS ensures only the caller or callee can see it.
+  const { data: signal, error: signalError } = await supabase
+    .from("call_signals")
+    .select("id, meeting_id, callee_id, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (signalError || !signal) {
+    return { ok: false, error: "Call not found." };
+  }
+
+  const sig = signal as {
+    id: string;
+    meeting_id: string;
+    callee_id: string;
+    status: string;
+  };
+
+  if (sig.callee_id !== viewer.userId) {
+    return { ok: false, error: "You are not the intended recipient of this call." };
+  }
+
+  if (sig.status !== "ringing") {
+    return { ok: false, error: "This call is no longer active." };
+  }
+
+  // Mark signal answered
+  const { error: updateError } = await supabase
+    .from("call_signals")
+    .update({ status: "answered", responded_at: new Date().toISOString() })
+    .eq("id", parsedId.data);
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: describeActionError(updateError, "Could not answer call."),
+    };
+  }
+
+  // Update the meeting status to 'active'
+  await supabase
+    .from("meetings")
+    .update({ status: "active", started_at: new Date().toISOString() })
+    .eq("id", sig.meeting_id);
+
+  // Add the callee as a participant (upsert is idempotent — ignores if already present)
+  await supabase
+    .from("meeting_participants")
+    .upsert(
+      { meeting_id: sig.meeting_id, user_id: viewer.userId },
+      { onConflict: "meeting_id,user_id", ignoreDuplicates: true },
+    );
+
+  // Fetch the room_id
+  const { data: meetingRow } = await supabase
+    .from("meetings")
+    .select("room_id")
+    .eq("id", sig.meeting_id)
+    .single();
+
+  if (!meetingRow) {
+    return { ok: false, error: "Meeting room not found." };
+  }
+
+  const roomId = (meetingRow as { room_id: string }).room_id;
+
+  return {
+    ok: true,
+    data: buildRoomInfo(sig.meeting_id, roomId, viewer.fullName ?? viewer.email),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// declineCall
+// ---------------------------------------------------------------------------
+
+/**
+ * Marks a call_signal as 'declined'. The CallingOverlay on the caller side
+ * will pick this up via Realtime and show a brief "Call declined" message.
+ */
+export async function declineCall(
+  callSignalId: string,
+): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(callSignalId);
+  if (!parsedId.success) return { ok: false, error: "Invalid call signal ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer } = access;
+  const supabase = await createClient();
+
+  const { data: signal, error: signalError } = await supabase
+    .from("call_signals")
+    .select("id, callee_id, meeting_id, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (signalError || !signal) {
+    return { ok: false, error: "Call not found." };
+  }
+
+  const sig = signal as {
+    id: string;
+    callee_id: string;
+    meeting_id: string;
+    status: string;
+  };
+
+  if (sig.callee_id !== viewer.userId) {
+    return { ok: false, error: "You are not the intended recipient of this call." };
+  }
+
+  if (sig.status !== "ringing") {
+    return { ok: false, error: "This call is no longer active." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("call_signals")
+    .update({ status: "declined", responded_at: new Date().toISOString() })
+    .eq("id", parsedId.data);
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: describeActionError(updateError, "Could not decline call."),
+    };
+  }
+
+  // Mark the meeting as declined too
+  await supabase
+    .from("meetings")
+    .update({ status: "declined", ended_at: new Date().toISOString() })
+    .eq("id", sig.meeting_id);
+
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// cancelCall — caller cancels before it is answered
+// ---------------------------------------------------------------------------
+
+/**
+ * Allows the caller to cancel an outgoing call before the callee answers.
+ */
+export async function cancelCall(
+  callSignalId: string,
+): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(callSignalId);
+  if (!parsedId.success) return { ok: false, error: "Invalid call signal ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer } = access;
+  const supabase = await createClient();
+
+  const { data: signal, error: signalError } = await supabase
+    .from("call_signals")
+    .select("id, caller_id, meeting_id, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (signalError || !signal) {
+    return { ok: false, error: "Call not found." };
+  }
+
+  const sig = signal as {
+    id: string;
+    caller_id: string;
+    meeting_id: string;
+    status: string;
+  };
+
+  if (sig.caller_id !== viewer.userId) {
+    return { ok: false, error: "You did not initiate this call." };
+  }
+
+  if (sig.status !== "ringing") {
+    return { ok: false, error: "This call is no longer active." };
+  }
+
+  await supabase
+    .from("call_signals")
+    .update({ status: "cancelled", responded_at: new Date().toISOString() })
+    .eq("id", parsedId.data);
+
+  await supabase
+    .from("meetings")
+    .update({ status: "ended", ended_at: new Date().toISOString() })
+    .eq("id", sig.meeting_id);
+
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// missCall — automatic timeout when caller gives up or 30s passes
+// ---------------------------------------------------------------------------
+
+/**
+ * Called when the 30-second ring timeout is reached without an answer.
+ */
+export async function missCall(
+  callSignalId: string,
+): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(callSignalId);
+  if (!parsedId.success) return { ok: false, error: "Invalid call signal ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer } = access;
+  const supabase = await createClient();
+
+  const { data: signal, error: signalError } = await supabase
+    .from("call_signals")
+    .select("id, caller_id, meeting_id, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (signalError || !signal) {
+    return { ok: false, error: "Call not found." };
+  }
+
+  const sig = signal as {
+    id: string;
+    caller_id: string;
+    meeting_id: string;
+    status: string;
+  };
+
+  if (sig.caller_id !== viewer.userId) {
+    return { ok: false, error: "You did not initiate this call." };
+  }
+
+  if (sig.status !== "ringing") {
+    return { ok: false, error: "This call is no longer active." };
+  }
+
+  await supabase
+    .from("call_signals")
+    .update({ status: "missed", responded_at: new Date().toISOString() })
+    .eq("id", parsedId.data);
+
+  await supabase
+    .from("meetings")
+    .update({ status: "missed", ended_at: new Date().toISOString() })
+    .eq("id", sig.meeting_id);
+
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// endMeeting
+// ---------------------------------------------------------------------------
+
+/**
+ * Called when the last participant leaves (or the host explicitly ends the meeting).
+ * Records the end time and computes duration.
+ */
+export async function endMeeting(meetingId: string): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(meetingId);
+  if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const supabase = await createClient();
+
+  // Fetch the meeting — RLS ensures caller is in the same org.
+  const { data: meeting, error: fetchError } = await supabase
+    .from("meetings")
+    .select("id, started_at, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (fetchError || !meeting) {
+    return { ok: false, error: "Meeting not found." };
+  }
+
+  const m = meeting as { id: string; started_at: string | null; status: string };
+
+  if (m.status === "ended") {
+    // Idempotent — already ended.
+    return { ok: true };
+  }
+
+  const endedAt = new Date();
+  const startedAt = m.started_at ? new Date(m.started_at) : endedAt;
+  const durationSeconds = Math.floor(
+    (endedAt.getTime() - startedAt.getTime()) / 1000,
+  );
+
+  const { error: updateError } = await supabase
+    .from("meetings")
+    .update({
+      status: "ended",
+      ended_at: endedAt.toISOString(),
+      duration_seconds: durationSeconds,
+    })
+    .eq("id", parsedId.data);
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: describeActionError(updateError, "Could not end meeting."),
+    };
+  }
+
+  revalidatePath("/meetings");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// joinMeeting — authorization check before entering an existing meeting
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates that the current user is allowed to join the meeting, then
+ * returns the RoomInfo needed to load the Jitsi room.
+ *
+ * Allowed if:
+ *   - User is in the same org.
+ *   - For 'call' type: user is caller or callee.
+ *   - For 'team_meeting': user is an active member of the team.
+ *   - For 'instant': any org member may join.
+ *   - Meeting is not already 'ended', 'declined', or 'missed'.
+ */
+export async function joinMeeting(
+  meetingId: string,
+): Promise<ActionResult & { data?: RoomInfo }> {
+  const parsedId = Uuid.safeParse(meetingId);
+  if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const { viewer, membership } = access;
+  const supabase = await createClient();
+
+  const { data: meeting, error: fetchError } = await supabase
+    .from("meetings")
+    .select("id, org_id, room_id, meeting_type, team_id, host_id, status")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (fetchError || !meeting) {
+    return { ok: false, error: "Meeting not found." };
+  }
+
+  const m = meeting as {
+    id: string;
+    org_id: string;
+    room_id: string;
+    meeting_type: string;
+    team_id: string | null;
+    host_id: string;
+    status: string;
+  };
+
+  // Org isolation
+  if (m.org_id !== membership.orgId) {
+    return { ok: false, error: "You do not have access to this meeting." };
+  }
+
+  // Status check
+  const closedStatuses = ["ended", "declined", "missed"];
+  if (closedStatuses.includes(m.status)) {
+    return { ok: false, error: "This meeting has already ended." };
+  }
+
+  // Type-specific authorization
+  if (m.meeting_type === "call") {
+    // For person-to-person calls, only the caller and callee may join
+    const { data: signal } = await supabase
+      .from("call_signals")
+      .select("id")
+      .eq("meeting_id", parsedId.data)
+      .or(`caller_id.eq.${viewer.userId},callee_id.eq.${viewer.userId}`)
+      .single();
+
+    if (!signal && m.host_id !== viewer.userId) {
+      return { ok: false, error: "You are not a participant in this call." };
+    }
+  } else if (m.meeting_type === "team_meeting" && m.team_id) {
+    // For team meetings, only active team members may join
+    const { data: teamMembership } = await supabase
+      .from("team_members")
+      .select("id")
+      .eq("team_id", m.team_id)
+      .eq("user_id", viewer.userId)
+      .is("removed_at", null)
+      .single();
+
+
+    if (!teamMembership && m.host_id !== viewer.userId) {
+      return {
+        ok: false,
+        error: "You are not an active member of this team.",
+      };
+    }
+  }
+  // 'instant' — any org member may join; org isolation check above already covers it.
+
+  // Add joiner as participant (idempotent via unique constraint)
+  await supabase
+    .from("meeting_participants")
+    .upsert(
+      { meeting_id: parsedId.data, user_id: viewer.userId },
+      { onConflict: "meeting_id,user_id", ignoreDuplicates: true },
+    );
+
+  return {
+    ok: true,
+    data: buildRoomInfo(
+      parsedId.data,
+      m.room_id,
+      viewer.fullName ?? viewer.email,
+    ),
+  };
+}
