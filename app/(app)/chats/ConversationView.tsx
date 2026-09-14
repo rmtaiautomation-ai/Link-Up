@@ -22,6 +22,7 @@ import {
   SpeakerIcon,
   PaperclipIcon,
   UsersIcon,
+  PhoneIcon,
 } from "@/components/icons";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/types";
 import type { ChatMessage, ConversationKind, ReactionSummary } from "@/lib/chat/types";
@@ -72,6 +73,7 @@ export function ConversationView({
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [callNotice, setCallNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
@@ -357,21 +359,54 @@ export function ConversationView({
       aria-label={title}
       className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg"
     >
-      <header className="flex items-center gap-3 border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
-        {kind === "team" ? (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
-            <UsersIcon width={20} height={20} />
-          </span>
-        ) : (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white font-bold">
-            {title.charAt(0).toUpperCase()}
+      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
+        <div className="flex items-center gap-3 min-w-0">
+          {kind === "team" ? (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
+              <UsersIcon width={20} height={20} />
+            </span>
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white font-bold">
+              {title.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="flex flex-col min-w-0">
+            <h1 className="text-lg font-semibold leading-tight truncate">{title}</h1>
+            <span className="text-[13px] text-chat-surface-muted leading-tight">Active now</span>
           </div>
-        )}
-        <div className="flex flex-col min-w-0">
-          <h1 className="text-lg font-semibold leading-tight truncate">{title}</h1>
-          <span className="text-[13px] text-chat-surface-muted leading-tight">Active now</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCallNotice(`Audio calling (${title}) will be available in the upcoming Meetings module.`);
+              setTimeout(() => setCallNotice(null), 4000);
+            }}
+            aria-label={`Start call with ${title}`}
+            title={`Start call with ${title}`}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <PhoneIcon width={20} height={20} />
+          </button>
         </div>
       </header>
+
+      {callNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between border-b border-chat-border bg-chat-surface-fg/5 px-6 py-2.5 text-sm text-chat-surface-fg"
+        >
+          <span>{callNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCallNotice(null)}
+            className="text-xs font-medium text-chat-surface-muted hover:text-chat-surface-fg underline ml-4 shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6 scroll-smooth">
         {messages.length === 0 && pending.length === 0 ? (
