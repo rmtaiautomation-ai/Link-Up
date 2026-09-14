@@ -80,6 +80,7 @@ export function ConversationView({
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [callNotice, setCallNotice] = useState<string | null>(null);
+  const [isCalling, setIsCalling] = useState(false);
   const [isPending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
@@ -365,7 +366,15 @@ export function ConversationView({
       aria-label={title}
       className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg"
     >
-      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
+      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface relative">
+        {isCalling && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-chat-surface/90 backdrop-blur-sm text-chat-surface-fg">
+            <div className="flex items-center gap-3">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-chat-surface-fg border-t-transparent" />
+              <span className="text-sm font-medium">Initializing call...</span>
+            </div>
+          </div>
+        )}
         <div className="flex items-center gap-3 min-w-0">
           {kind === "team" ? (
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
@@ -386,11 +395,15 @@ export function ConversationView({
           {kind === "direct" && targetId && (
             <button
               type="button"
+              disabled={isCalling}
               onClick={async () => {
+                if (isCalling) return;
+                setIsCalling(true);
                 const res = await createCall(targetId);
                 if (res.ok && res.data) {
                   router.push(`/meetings/${res.data.meetingId}`);
                 } else if (!res.ok) {
+                  setIsCalling(false);
                   setCallNotice(res.error || "Failed to start call");
                   setTimeout(() => setCallNotice(null), 4000);
                 }
@@ -405,11 +418,15 @@ export function ConversationView({
           {kind === "team" && targetId && (
             <button
               type="button"
+              disabled={isCalling}
               onClick={async () => {
+                if (isCalling) return;
+                setIsCalling(true);
                 const res = await createTeamMeeting(targetId);
                 if (res.ok && res.data) {
                   router.push(`/meetings/${res.data.meetingId}`);
                 } else if (!res.ok) {
+                  setIsCalling(false);
                   setCallNotice(res.error || "Failed to start meeting");
                   setTimeout(() => setCallNotice(null), 4000);
                 }
