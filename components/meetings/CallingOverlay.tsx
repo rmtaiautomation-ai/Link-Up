@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cancelCall, missCall } from "@/lib/meetings/actions";
@@ -12,6 +12,74 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
   const [calleeName, setCalleeName] = useState<string>("Someone");
   const [isCancelling, setIsCancelling] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const ringbackIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const stopRingback = useCallback(() => {
+    if (ringbackIntervalRef.current) {
+      clearInterval(ringbackIntervalRef.current);
+      ringbackIntervalRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+  }, []);
+
+  const startRingback = useCallback(() => {
+    stopRingback();
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    try {
+      const ctx = new AudioContextClass();
+      audioCtxRef.current = ctx;
+
+      const playRingbackTone = () => {
+        if (ctx.state === "closed") return;
+        
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        // US Standard Ringback (440Hz + 480Hz)
+        osc1.type = "sine";
+        osc1.frequency.value = 440;
+        osc2.type = "sine";
+        osc2.frequency.value = 480;
+        
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime + 1.9);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 2.0);
+        
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+        
+        osc1.start(ctx.currentTime);
+        osc2.start(ctx.currentTime);
+        osc1.stop(ctx.currentTime + 2.0);
+        osc2.stop(ctx.currentTime + 2.0);
+      };
+
+      playRingbackTone();
+      ringbackIntervalRef.current = setInterval(playRingbackTone, 6000);
+      
+      if (ctx.state === "suspended") ctx.resume();
+    } catch (err) {
+      console.error("Audio API error:", err);
+    }
+  }, [stopRingback]);
+
+  useEffect(() => {
+    if (signal?.status === "ringing") {
+      startRingback();
+    } else {
+      stopRingback();
+    }
+    return stopRingback;
+  }, [signal?.status, startRingback, stopRingback]);
 
   useEffect(() => {
     const supabase = createClient();

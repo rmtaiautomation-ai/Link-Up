@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useTransition } from "react";
+import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall } from "@/lib/meetings/actions";
@@ -16,32 +16,71 @@ export function IncomingCallBanner({
   const router = useRouter();
   const [calls, setCalls] = useState<CallSignal[]>(initialCalls);
   const [isPending, startTransition] = useTransition();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
-    // Create an audio element for the ringtone
-    // A real app would have a dedicated ringtone file, we use a beep here
-    const audio = new Audio("data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU");
-    audio.loop = true;
-    audioRef.current = audio;
-
-    return () => {
-      audio.pause();
-      audioRef.current = null;
-    };
+  const stopRinging = useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
   }, []);
+
+  const startRinging = useCallback(() => {
+    stopRinging();
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    try {
+      const ctx = new AudioContextClass();
+      audioCtxRef.current = ctx;
+
+      const playTone = () => {
+        if (ctx.state === "closed") return;
+        
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(600, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
+        
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.4);
+      };
+
+      const ringCycle = () => {
+        playTone();
+        setTimeout(playTone, 200);
+      };
+
+      ringCycle();
+      intervalRef.current = setInterval(ringCycle, 2000);
+      
+      if (ctx.state === "suspended") ctx.resume();
+    } catch (err) {
+      console.error("Audio API error:", err);
+    }
+  }, [stopRinging]);
 
   useEffect(() => {
     if (calls.length > 0) {
-      // Play ringtone if not already playing
-      audioRef.current?.play().catch(() => {
-        // Autoplay policy might block this until user interacts
-      });
+      startRinging();
     } else {
-      audioRef.current?.pause();
-      if (audioRef.current) audioRef.current.currentTime = 0;
+      stopRinging();
     }
-  }, [calls]);
+    return stopRinging;
+  }, [calls, startRinging, stopRinging]);
 
   useEffect(() => {
     const supabase = createClient();
