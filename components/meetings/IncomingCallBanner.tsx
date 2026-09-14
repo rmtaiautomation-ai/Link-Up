@@ -87,17 +87,17 @@ export function IncomingCallBanner({
     
     // Subscribe to new incoming calls
     const channel = supabase
-      .channel("incoming_calls")
+      .channel(`incoming_calls_${viewerId}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "call_signals",
-          filter: `callee_id=eq.${viewerId}`,
         },
         async (payload) => {
           const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
+          if (row.callee_id !== viewerId) return;
           if (row.status !== "ringing") return;
           
           // Fetch caller details
@@ -120,7 +120,10 @@ export function IncomingCallBanner({
             calleeName: null,
           };
           
-          setCalls((prev) => [...prev, newCall]);
+          setCalls((prev) => {
+            if (prev.some((c) => c.id === newCall.id)) return prev;
+            return [...prev, newCall];
+          });
         }
       )
       .on(
@@ -129,10 +132,10 @@ export function IncomingCallBanner({
           event: "UPDATE",
           schema: "public",
           table: "call_signals",
-          filter: `callee_id=eq.${viewerId}`,
         },
         (payload) => {
           const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
+          if (row.callee_id !== viewerId) return;
           if (row.status !== "ringing") {
             setCalls((prev) => prev.filter((c) => c.id !== row.id));
           }
