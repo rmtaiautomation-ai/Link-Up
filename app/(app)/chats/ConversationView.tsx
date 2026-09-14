@@ -415,8 +415,9 @@ export function ConversationView({
                 setIsCalling(true);
                 const res = await createCall(targetId);
                 if (res.ok && res.data) {
+                  const meetingId = res.data.meetingId;
                   startTransition(() => {
-                    router.push(`/meetings/${res.data.meetingId}`);
+                    router.push(`/meetings/${meetingId}`);
                   });
                 } else if (!res.ok) {
                   setIsCalling(false);
@@ -440,8 +441,9 @@ export function ConversationView({
                 setIsCalling(true);
                 const res = await createTeamMeeting(targetId);
                 if (res.ok && res.data) {
+                  const meetingId = res.data.meetingId;
                   startTransition(() => {
-                    router.push(`/meetings/${res.data.meetingId}`);
+                    router.push(`/meetings/${meetingId}`);
                   });
                 } else if (!res.ok) {
                   setIsCalling(false);
