@@ -100,6 +100,7 @@ export async function createCall(
     .single();
 
   if (meetingError || !meeting) {
+    console.error("meetingError:", meetingError);
     return {
       ok: false,
       error: describeActionError(meetingError, "Could not initiate call."),
@@ -122,6 +123,7 @@ export async function createCall(
   });
 
   if (signalError) {
+    console.error("signalError:", signalError);
     // Clean up the meeting if the signal insert fails (unique constraint
     // violation means the callee is already in a ringing call).
     await supabase.from("meetings").delete().eq("id", meetingId);
