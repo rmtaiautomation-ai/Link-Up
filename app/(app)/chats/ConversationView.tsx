@@ -415,7 +415,9 @@ export function ConversationView({
                 setIsCalling(true);
                 const res = await createCall(targetId);
                 if (res.ok && res.data) {
-                  router.push(`/meetings/${res.data.meetingId}`);
+                  startTransition(() => {
+                    router.push(`/meetings/${res.data.meetingId}`);
+                  });
                 } else if (!res.ok) {
                   setIsCalling(false);
                   setCallNotice(res.error || "Failed to start call");
@@ -438,7 +440,9 @@ export function ConversationView({
                 setIsCalling(true);
                 const res = await createTeamMeeting(targetId);
                 if (res.ok && res.data) {
-                  router.push(`/meetings/${res.data.meetingId}`);
+                  startTransition(() => {
+                    router.push(`/meetings/${res.data.meetingId}`);
+                  });
                 } else if (!res.ok) {
                   setIsCalling(false);
                   setCallNotice(res.error || "Failed to start meeting");
