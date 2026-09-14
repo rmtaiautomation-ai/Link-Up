@@ -85,7 +85,7 @@ export function IncomingCallBanner({
   useEffect(() => {
     const supabase = createClient();
     
-    // Subscribe to new incoming calls
+    // 1. Realtime Subscription (Instant)
     const channel = supabase
       .channel(`incoming_calls_${viewerId}`)
       .on(
@@ -97,10 +97,9 @@ export function IncomingCallBanner({
         },
         async (payload) => {
           const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
-          if (row.callee_id !== viewerId) return;
+          if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
           if (row.status !== "ringing") return;
           
-          // Fetch caller details
           const { data } = await supabase
             .from("profiles")
             .select("full_name, avatar_url")
@@ -135,16 +134,69 @@ export function IncomingCallBanner({
         },
         (payload) => {
           const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
-          if (row.callee_id !== viewerId) return;
+          if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
           if (row.status !== "ringing") {
             setCalls((prev) => prev.filter((c) => c.id !== row.id));
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log("IncomingCallBanner realtime status:", status);
+      });
+
+    // 2. Polling Fallback (Resilient against WebSocket drops / strict RLS realtime blocks)
+    // Runs every 3 seconds to ensure we never miss a call.
+    const pollInterval = setInterval(async () => {
+      const { data, error } = await supabase
+        .from("call_signals")
+        .select(`
+          id, meeting_id, caller_id, callee_id, status, created_at, responded_at,
+          caller:profiles!caller_id(full_name, avatar_url)
+        `)
+        .eq("callee_id", viewerId)
+        .eq("status", "ringing");
+
+      if (!error && data) {
+        setCalls((prev) => {
+          let updated = [...prev];
+          let changed = false;
+          
+          // Add missing ringing calls
+          for (const row of data) {
+            if (!updated.some((c) => c.id === row.id)) {
+              const caller = Array.isArray(row.caller) ? row.caller[0] : row.caller;
+              updated.push({
+                id: row.id,
+                meetingId: row.meeting_id,
+                callerId: row.caller_id,
+                calleeId: row.callee_id,
+                status: row.status,
+                createdAt: row.created_at,
+                respondedAt: row.responded_at,
+                callerName: (caller as any)?.full_name ?? "Someone",
+                callerAvatarUrl: (caller as any)?.avatar_url ?? null,
+                calleeName: null,
+              });
+              changed = true;
+            }
+          }
+          
+          // Remove outdated calls that are no longer ringing in the DB
+          const currentRingingIds = data.map((r) => r.id);
+          const filtered = updated.filter((c) => currentRingingIds.includes(c.id));
+          if (filtered.length !== updated.length) {
+            updated = filtered;
+            changed = true;
+          }
+          
+          return changed ? updated : prev;
+        });
+      }
+    }, 3000);
 
     return () => {
       supabase.removeChannel(channel);
+      clearInterval(pollInterval);
     };
   }, [viewerId]);
 
