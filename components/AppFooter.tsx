@@ -7,7 +7,7 @@ export function AppFooter() {
   if (pathname?.startsWith("/chats") || pathname?.startsWith("/meetings/")) return null;
 
   return (
-    <footer className="border-t border-border px-6 py-6">
+    <footer className="mt-12 border-t border-border px-6 py-6">
       <p className="mx-auto w-full max-w-4xl text-base text-muted">Robots Helper</p>
     </footer>
   );
