@@ -25,7 +25,7 @@ export function MeetingPageClient({
 
   const handleLeave = () => {
     const returnTo = searchParams.get("returnTo");
-    router.replace(returnTo || "/meetings");
+    router.replace((returnTo || "/meetings") as any);
   };
 
   return (

@@ -111,12 +111,12 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
           if (remaining > 0) {
             timeoutRef.current = setTimeout(() => {
               missCall(data.id);
-              router.replace(returnTo);
+              router.replace(returnTo as any);
             }, remaining);
           } else {
             // Already expired
             missCall(data.id);
-            router.replace(returnTo);
+            router.replace(returnTo as any);
           }
         }
       }
@@ -159,7 +159,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
     if (!signal) return;
     setIsCancelling(true);
     await cancelCall(signal.id);
-    router.replace(returnTo);
+    router.replace(returnTo as any);
   };
 
   return (
@@ -189,7 +189,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
         </button>
       ) : (
         <button
-          onClick={() => router.replace(returnTo)}
+          onClick={() => router.replace(returnTo as any)}
           className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors"
         >
           Close

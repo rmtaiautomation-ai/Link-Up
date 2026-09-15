@@ -101,7 +101,7 @@ export function ChatShell({
             const index = prev.findIndex((p) => p.conversationId === convId);
             if (index === -1) return prev;
             const updated = [...prev];
-            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at };
+            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at } as ChatPerson;
             return updated.sort(sortFunc);
           });
 
@@ -109,7 +109,7 @@ export function ChatShell({
             const index = prev.findIndex((t) => t.conversationId === convId);
             if (index === -1) return prev;
             const updated = [...prev];
-            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at };
+            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at } as ChatTeam;
             return updated.sort(sortFunc);
           });
         }
