@@ -141,23 +141,23 @@ export function ConversationView({
       prev.some((m) => m.id === id)
         ? prev
         : [
-            ...prev,
-            {
-              id,
-              conversationId,
-              senderId: viewerId,
-              senderName: viewerName,
-              body,
-              kind: "text",
-              createdAt,
-              wasEdited: false,
-              isOwn: true,
-              delivery: "sent",
-              reactions: [],
-              attachments: [],
-              voice: null,
-            },
-          ],
+          ...prev,
+          {
+            id,
+            conversationId,
+            senderId: viewerId,
+            senderName: viewerName,
+            body,
+            kind: "text",
+            createdAt,
+            wasEdited: false,
+            isOwn: true,
+            delivery: "sent",
+            reactions: [],
+            attachments: [],
+            voice: null,
+          },
+        ],
     );
   }
 
@@ -366,28 +366,7 @@ export function ConversationView({
       aria-label={title}
       className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg relative"
     >
-      {isCalling && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
-          <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 font-bold text-4xl shadow-xl">
-              {kind === "team" ? (
-                <UsersIcon width={48} height={48} />
-              ) : (
-                title.charAt(0).toUpperCase()
-              )}
-            </div>
-          </div>
-          
-          <h2 className="text-2xl font-semibold mb-2">
-            {kind === "team" ? "Starting team meeting..." : `Calling ${title}...`}
-          </h2>
-          
-          <p className="text-slate-400 mb-12 flex items-center gap-2">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-            Initializing...
-          </p>
-        </div>
-      )}
+
       <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
         <div className="flex items-center gap-3 min-w-0">
           {kind === "team" ? (
@@ -413,15 +392,37 @@ export function ConversationView({
               onClick={async () => {
                 if (isCalling) return;
                 setIsCalling(true);
+                
+                const newWindow = window.open('about:blank', '_blank');
+                if (newWindow) {
+                  newWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head><title>Calling ${title}...</title></head>
+                    <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
+                      <div style="display: flex; flex-direction: column; align-items: center;">
+                        <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Calling ${title}...</h2>
+                        <p style="color: #94a3b8;">Initializing...</p>
+                      </div>
+                    </body>
+                    </html>
+                  `);
+                }
+
                 const res = await createCall(targetId);
+                setIsCalling(false);
+                
                 if (res.ok && res.data) {
                   const meetingId = res.data.meetingId;
-                  startTransition(() => {
-                    const returnTo = window.location.pathname + window.location.search;
-                    router.push(`/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`);
-                  });
+                  const returnTo = window.location.pathname + window.location.search;
+                  const url = `/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`;
+                  if (newWindow) {
+                    newWindow.location.href = url;
+                  } else {
+                    window.open(url, '_blank');
+                  }
                 } else if (!res.ok) {
-                  setIsCalling(false);
+                  if (newWindow) newWindow.close();
                   setCallNotice(res.error || "Failed to start call");
                   setTimeout(() => setCallNotice(null), 4000);
                 }
@@ -440,15 +441,37 @@ export function ConversationView({
               onClick={async () => {
                 if (isCalling) return;
                 setIsCalling(true);
+                
+                const newWindow = window.open('about:blank', '_blank');
+                if (newWindow) {
+                  newWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head><title>Starting team meeting...</title></head>
+                    <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
+                      <div style="display: flex; flex-direction: column; align-items: center;">
+                        <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Starting team meeting...</h2>
+                        <p style="color: #94a3b8;">Initializing...</p>
+                      </div>
+                    </body>
+                    </html>
+                  `);
+                }
+
                 const res = await createTeamMeeting(targetId);
+                setIsCalling(false);
+                
                 if (res.ok && res.data) {
                   const meetingId = res.data.meetingId;
-                  startTransition(() => {
-                    const returnTo = window.location.pathname + window.location.search;
-                    router.push(`/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`);
-                  });
+                  const returnTo = window.location.pathname + window.location.search;
+                  const url = `/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`;
+                  if (newWindow) {
+                    newWindow.location.href = url;
+                  } else {
+                    window.open(url, '_blank');
+                  }
                 } else if (!res.ok) {
-                  setIsCalling(false);
+                  if (newWindow) newWindow.close();
                   setCallNotice(res.error || "Failed to start meeting");
                   setTimeout(() => setCallNotice(null), 4000);
                 }
@@ -579,9 +602,9 @@ export function ConversationView({
                   style={{ minHeight: "76px" }}
                 />
               </div>
-              <button 
-                type="submit" 
-                disabled={isPending || draft.trim().length === 0} 
+              <button
+                type="submit"
+                disabled={isPending || draft.trim().length === 0}
                 aria-label="Send"
                 className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white shadow-md hover:brightness-110 disabled:opacity-50 transition-all pb-0.5"
               >
@@ -779,9 +802,9 @@ function MessageBubble({
                 type="button"
                 onClick={handleReadAloud}
                 aria-label="Read Aloud"
-                className="flex h-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all px-3"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all"
               >
-                <span className="text-xs font-medium tracking-wide">Read Aloud</span>
+                <SpeakerIcon width={18} height={18} />
               </button>
             </div>
 
@@ -812,11 +835,10 @@ function MessageBubble({
               type="button"
               onClick={() => handleToggleReaction(reaction.emoji)}
               aria-pressed={reaction.reactedByViewer}
-              className={`flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] font-medium transition-colors ${
-                reaction.reactedByViewer
+              className={`flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] font-medium transition-colors ${reaction.reactedByViewer
                   ? "border-chat-bubble-own bg-chat-bubble-own/20 text-chat-surface-fg"
                   : "border-chat-border bg-chat-sidebar-bg text-chat-surface-muted"
-              }`}
+                }`}
             >
               <span aria-hidden="true">{reaction.emoji}</span>
               <span>{reaction.count}</span>
@@ -888,9 +910,8 @@ function MenuItem({ label, onClick, danger = false }: { label: string; onClick: 
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-white/10 ${
-        danger ? "text-red-500" : "text-white"
-      }`}
+      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-white/10 ${danger ? "text-red-500" : "text-white"
+        }`}
     >
       {label}
     </button>
