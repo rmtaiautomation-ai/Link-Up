@@ -5,7 +5,7 @@
  * https://jitsi.github.io/handbook/docs/dev-guide/dev-guide-iframe/
  */
 
-export const JITSI_DOMAIN = "meet.ffmuc.net";
+export const JITSI_DOMAIN = "meet.jit.si";
 
 export function getJitsiConfig(displayName: string) {
   return {
