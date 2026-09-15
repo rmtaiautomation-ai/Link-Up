@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
+import { getAudioContext, setupAudioUnlock } from "@/lib/audio";
 
 export function IncomingCallBanner({
   viewerId,
@@ -24,20 +25,19 @@ export function IncomingCallBanner({
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
-    }
+    // We no longer close the shared audio context, we just stop playing the tone
+  }, []);
+
+  useEffect(() => {
+    setupAudioUnlock();
   }, []);
 
   const startRinging = useCallback(() => {
     stopRinging();
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-
+    
     try {
-      const ctx = new AudioContextClass();
-      audioCtxRef.current = ctx;
+      const ctx = getAudioContext();
+      if (!ctx || ctx.state !== "running") return;
 
       const playTone = () => {
         if (ctx.state === "closed") return;
@@ -67,7 +67,6 @@ export function IncomingCallBanner({
       ringCycle();
       intervalRef.current = setInterval(ringCycle, 2000);
       
-      if (ctx.state === "suspended") ctx.resume();
     } catch (err) {
       console.error("Audio API error:", err);
     }

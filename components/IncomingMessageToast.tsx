@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+import { getAudioContext, setupAudioUnlock } from "@/lib/audio";
+
 type ToastMessage = {
   id: string;
   senderName: string;
@@ -12,41 +14,13 @@ type ToastMessage = {
 
 export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
   const [messages, setMessages] = useState<ToastMessage[]>([]);
-  const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    const handleFirstInteraction = () => {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContextClass) return;
-
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioContextClass();
-      }
-      
-      if (audioCtxRef.current.state === "suspended") {
-        audioCtxRef.current.resume();
-      }
-
-      if (audioCtxRef.current.state === "running") {
-        window.removeEventListener("click", handleFirstInteraction);
-        window.removeEventListener("keydown", handleFirstInteraction);
-        window.removeEventListener("touchstart", handleFirstInteraction);
-      }
-    };
-
-    window.addEventListener("click", handleFirstInteraction);
-    window.addEventListener("keydown", handleFirstInteraction);
-    window.addEventListener("touchstart", handleFirstInteraction);
-
-    return () => {
-      window.removeEventListener("click", handleFirstInteraction);
-      window.removeEventListener("keydown", handleFirstInteraction);
-      window.removeEventListener("touchstart", handleFirstInteraction);
-    };
+    setupAudioUnlock();
   }, []);
 
   const playDing = useCallback(() => {
-    const ctx = audioCtxRef.current;
+    const ctx = getAudioContext();
     if (!ctx || ctx.state !== "running") return;
 
     try {
