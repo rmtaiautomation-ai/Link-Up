@@ -4,6 +4,7 @@ import { TopNav } from "@/components/TopNav";
 import { AppMain } from "@/components/AppMain";
 import { getPendingCalls } from "@/lib/meetings/queries";
 import { IncomingCallBanner } from "@/components/meetings/IncomingCallBanner";
+import { IncomingMessageToast } from "@/components/IncomingMessageToast";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
       <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
+      <IncomingMessageToast viewerId={access.viewer.userId} />
       <TopNav viewer={access.viewer} />
       <AppMain>{children}</AppMain>
     </div>
