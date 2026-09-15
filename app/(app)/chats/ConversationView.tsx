@@ -779,9 +779,9 @@ function MessageBubble({
                 type="button"
                 onClick={handleReadAloud}
                 aria-label="Read Aloud"
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all"
+                className="flex h-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all px-3"
               >
-                <SpeakerIcon width={18} height={18} />
+                <span className="text-xs font-medium tracking-wide">Read Aloud</span>
               </button>
             </div>
 
