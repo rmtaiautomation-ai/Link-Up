@@ -417,7 +417,8 @@ export function ConversationView({
                 if (res.ok && res.data) {
                   const meetingId = res.data.meetingId;
                   startTransition(() => {
-                    router.push(`/meetings/${meetingId}`);
+                    const returnTo = window.location.pathname + window.location.search;
+                    router.push(`/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`);
                   });
                 } else if (!res.ok) {
                   setIsCalling(false);
@@ -443,7 +444,8 @@ export function ConversationView({
                 if (res.ok && res.data) {
                   const meetingId = res.data.meetingId;
                   startTransition(() => {
-                    router.push(`/meetings/${meetingId}`);
+                    const returnTo = window.location.pathname + window.location.search;
+                    router.push(`/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`);
                   });
                 } else if (!res.ok) {
                   setIsCalling(false);

@@ -57,6 +57,7 @@ export type ChatPerson = {
    *  a placeholder; both come from an actual message row, or are null. */
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
+  conversationId: string | null;
 };
 
 export type ChatTeam = {
@@ -64,6 +65,7 @@ export type ChatTeam = {
   name: string;
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
+  conversationId: string | null;
 };
 
 export type DeliveryState = "sent" | "delivered";

@@ -8,6 +8,7 @@ import {
   openTeamConversation,
   fetchConversation,
 } from "@/lib/chat/actions";
+import { createClient } from "@/lib/supabase/client";
 import type { ChatPerson, ChatTeam, ConversationKind, ChatMessage } from "@/lib/chat/types";
 
 type ConversationState = {
@@ -40,6 +41,14 @@ export function ChatShell({
   canReadAloud: boolean;
   initialConversation: ConversationState;
 }) {
+  const [localPeople, setLocalPeople] = useState(people);
+  const [localTeams, setLocalTeams] = useState(teams);
+  
+  useEffect(() => {
+    setLocalPeople(people);
+    setLocalTeams(teams);
+  }, [people, teams]);
+
   // Cache of all conversations that have been loaded in this session
   const [openedConversations, setOpenedConversations] = useState<Map<string, ConversationState>>(() => {
     const map = new Map<string, ConversationState>();
@@ -64,6 +73,53 @@ export function ChatShell({
       : "/chats";
     window.history.replaceState(null, "", url);
   }, [activeConversationId]);
+
+  // Real-time listener for incoming messages to reorder the rails
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("chat_rails_messages")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages" },
+        (payload) => {
+          const newMsg = payload.new as any;
+          const convId = newMsg.conversation_id;
+          const preview = newMsg.kind === "voice" ? "🎤 Voice message" : newMsg.body;
+          const at = newMsg.created_at;
+
+          const sortFunc = (a: any, b: any) => {
+            if (a.lastMessageAt && b.lastMessageAt) {
+              return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+            }
+            if (a.lastMessageAt) return -1;
+            if (b.lastMessageAt) return 1;
+            return a.name.localeCompare(b.name);
+          };
+
+          setLocalPeople((prev) => {
+            const index = prev.findIndex((p) => p.conversationId === convId);
+            if (index === -1) return prev;
+            const updated = [...prev];
+            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at };
+            return updated.sort(sortFunc);
+          });
+
+          setLocalTeams((prev) => {
+            const index = prev.findIndex((t) => t.conversationId === convId);
+            if (index === -1) return prev;
+            const updated = [...prev];
+            updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at };
+            return updated.sort(sortFunc);
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   // Background preloader for visible active conversations
   useEffect(() => {
@@ -234,8 +290,8 @@ export function ChatShell({
       {/* Sidebar — always visible on sm+ screens, hidden on phone only when a conversation is open */}
       <div className={`h-full w-full sm:w-[270px] sm:shrink-0 sm:border-r sm:border-chat-border bg-chat-sidebar-bg ${activeConversationId ? "hidden sm:block" : "block"}`}>
         <ChatRails
-          people={people}
-          teams={teams}
+          people={localPeople}
+          teams={localTeams}
           activeId={activeId}
           onSelectPerson={handleSelectPerson}
           onSelectTeam={handleSelectTeam}

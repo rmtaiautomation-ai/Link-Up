@@ -107,9 +107,17 @@ export async function getChatPeople(orgId: string, viewerId: string): Promise<Ch
         ...person,
         lastMessagePreview: latest?.preview ?? null,
         lastMessageAt: latest?.at ?? null,
+        conversationId: conversationId ?? null,
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      if (a.lastMessageAt && b.lastMessageAt) {
+        return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+      }
+      if (a.lastMessageAt) return -1;
+      if (b.lastMessageAt) return 1;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 /** The Teams rail (spec §2) — active teams the viewer currently belongs to, with the
@@ -154,9 +162,17 @@ export async function getChatTeams(viewerId: string): Promise<ChatTeam[]> {
         ...team,
         lastMessagePreview: latest?.preview ?? null,
         lastMessageAt: latest?.at ?? null,
+        conversationId: conversationId ?? null,
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      if (a.lastMessageAt && b.lastMessageAt) {
+        return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+      }
+      if (a.lastMessageAt) return -1;
+      if (b.lastMessageAt) return 1;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 /**

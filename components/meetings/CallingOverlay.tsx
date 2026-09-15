@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cancelCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
 
 export function CallingOverlay({ meetingId }: { meetingId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnTo = searchParams.get("returnTo") || "/meetings";
   const [signal, setSignal] = useState<CallSignal | null>(null);
   const [calleeName, setCalleeName] = useState<string>("Someone");
   const [isCancelling, setIsCancelling] = useState(false);
@@ -109,12 +111,12 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
           if (remaining > 0) {
             timeoutRef.current = setTimeout(() => {
               missCall(data.id);
-              router.replace("/meetings");
+              router.replace(returnTo);
             }, remaining);
           } else {
             // Already expired
             missCall(data.id);
-            router.replace("/meetings");
+            router.replace(returnTo);
           }
         }
       }
@@ -157,7 +159,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
     if (!signal) return;
     setIsCancelling(true);
     await cancelCall(signal.id);
-    router.replace("/meetings");
+    router.replace(returnTo);
   };
 
   return (
@@ -187,7 +189,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
         </button>
       ) : (
         <button
-          onClick={() => router.replace("/meetings")}
+          onClick={() => router.replace(returnTo)}
           className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors"
         >
           Close

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MeetingRoom } from "@/components/meetings/MeetingRoom";
 import { CallingOverlay } from "@/components/meetings/CallingOverlay";
 import { endMeeting } from "@/lib/meetings/actions";
@@ -21,9 +21,11 @@ export function MeetingPageClient({
   isHost,
 }: MeetingPageClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const handleLeave = () => {
-    router.replace("/meetings");
+    const returnTo = searchParams.get("returnTo");
+    router.replace(returnTo || "/meetings");
   };
 
   return (
