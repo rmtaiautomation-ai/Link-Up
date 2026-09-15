@@ -206,11 +206,34 @@ export function IncomingCallBanner({
   if (!currentCall) return null;
 
   const handleAnswer = () => {
+    const newWindow = window.open('about:blank', '_blank');
+    if (newWindow) {
+      newWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head><title>Connecting...</title></head>
+        <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
+          <div style="display: flex; flex-direction: column; align-items: center;">
+            <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Connecting...</h2>
+            <p style="color: #94a3b8;">Joining meeting...</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
     startTransition(async () => {
       const res = await answerCall(currentCall.id);
       if (res.ok) {
         setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
-        router.push(`/meetings/${currentCall.meetingId}`);
+        const url = `/meetings/${currentCall.meetingId}`;
+        if (newWindow) {
+          newWindow.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
+      } else {
+        if (newWindow) newWindow.close();
       }
     });
   };

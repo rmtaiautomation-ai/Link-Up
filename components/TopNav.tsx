@@ -25,7 +25,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  if (pathname?.startsWith("/meetings")) return null;
+  if (pathname?.startsWith("/meetings/")) return null;
 
   // Live unread notification count & realtime subscription
   useEffect(() => {
