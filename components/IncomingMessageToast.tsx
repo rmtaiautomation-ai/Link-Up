@@ -14,17 +14,42 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
   const [messages, setMessages] = useState<ToastMessage[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
-  const playDing = useCallback(() => {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
+  useEffect(() => {
+    const handleFirstInteraction = () => {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
 
-    try {
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioContextClass();
       }
-      const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") ctx.resume();
+      
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume();
+      }
 
+      if (audioCtxRef.current.state === "running") {
+        window.removeEventListener("click", handleFirstInteraction);
+        window.removeEventListener("keydown", handleFirstInteraction);
+        window.removeEventListener("touchstart", handleFirstInteraction);
+      }
+    };
+
+    window.addEventListener("click", handleFirstInteraction);
+    window.addEventListener("keydown", handleFirstInteraction);
+    window.addEventListener("touchstart", handleFirstInteraction);
+
+    return () => {
+      window.removeEventListener("click", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+      window.removeEventListener("touchstart", handleFirstInteraction);
+    };
+  }, []);
+
+  const playDing = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state !== "running") return;
+
+    try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       
