@@ -429,7 +429,7 @@ export function ConversationView({
               title={`Start call with ${title}`}
               className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <PhoneIcon width={28} height={28} />
+              <PhoneIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
             </button>
           )}
           {kind === "team" && targetId && (
@@ -455,7 +455,7 @@ export function ConversationView({
               title={`Start video meeting with ${title}`}
               className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <VideoIcon width={28} height={28} />
+              <VideoIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
             </button>
           )}
         </div>
