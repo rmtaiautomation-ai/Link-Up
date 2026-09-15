@@ -295,6 +295,24 @@ export function ConversationView({
     if (toMark.length > 0) void markDelivered(toMark);
   }, [messages]);
 
+  function handleOptimisticReaction(messageId: string, emoji: string) {
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const existing = m.reactions.find((r) => r.emoji === emoji);
+        const reactedByViewer = existing ? !existing.reactedByViewer : true;
+        let count = existing ? existing.count + (reactedByViewer ? 1 : -1) : 1;
+        
+        let newReactions = m.reactions.filter((r) => r.emoji !== emoji);
+        if (count > 0) {
+          newReactions.push({ emoji, count, reactedByViewer });
+        }
+        newReactions.sort((a, b) => a.emoji.localeCompare(b.emoji));
+        return { ...m, reactions: newReactions };
+      })
+    );
+  }
+
   function submitDraft() {
     const body = draft.trim();
     if (!body || isPending) return;
@@ -309,17 +327,28 @@ export function ConversationView({
       return;
     }
 
+    const tempId = crypto.randomUUID();
+    appendOptimisticMessage(tempId, body, new Date().toISOString());
+
     startTransition(async () => {
       try {
         const result = await sendMessage(conversationId, body);
         if (result.ok) {
-          appendOptimisticMessage(result.id, body, result.createdAt);
+          setMessages((prev) => {
+            if (prev.some(m => m.id === result.id)) {
+              return prev.filter(m => m.id !== tempId);
+            }
+            return prev.map((m) => (m.id === tempId ? { ...m, id: result.id, createdAt: result.createdAt } : m));
+          });
         } else {
           setError(result.error);
           setDraft(body);
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
         }
       } catch {
-        setPending((prev) => [...prev, { tempId: crypto.randomUUID(), body }]);
+        setError("Network error.");
+        setDraft(body);
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
       }
     });
   }
@@ -532,6 +561,7 @@ export function ConversationView({
                 canDeleteAny={canDeleteAny}
                 onDeleted={handleDeleted}
                 attachmentUrls={attachmentUrls}
+                onReactionOptimistic={handleOptimisticReaction}
               />
             ))}
             {pending.map((item) => (
@@ -643,11 +673,13 @@ function MessageBubble({
   canDeleteAny,
   onDeleted,
   attachmentUrls,
+  onReactionOptimistic,
 }: {
   message: ChatMessage;
   canDeleteAny: boolean;
   onDeleted: (messageId: string) => void;
   attachmentUrls: Record<string, string>;
+  onReactionOptimistic: (messageId: string, emoji: string) => void;
 }) {
   const [showDotsMenu, setShowDotsMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -688,6 +720,8 @@ function MessageBubble({
   }
 
   function handleToggleReaction(emoji: string) {
+    if (actionError) setActionError(null);
+    onReactionOptimistic(message.id, emoji);
     startTransition(async () => {
       const result = await toggleReaction(message.id, emoji);
       if (!result.ok) setActionError(result.error);
