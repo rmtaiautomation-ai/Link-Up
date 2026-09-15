@@ -5,6 +5,20 @@ import { useEffect, useState, useRef } from "react";
 import { JitsiMeeting } from "@jitsi/react-sdk";
 import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
 
+const MeetingSpinner = () => (
+  <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
+    <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
+      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 shadow-xl">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
+      </div>
+    </div>
+    <h2 className="text-2xl font-semibold mb-2">Initializing...</h2>
+    <p className="text-slate-400 flex items-center gap-2">
+      Connecting to meeting
+    </p>
+  </div>
+);
+
 type MeetingRoomProps = {
   roomId: string;
   displayName: string;
@@ -106,19 +120,7 @@ export function MeetingRoom({
             iframeRef.style.width = "100%";
             iframeRef.style.border = "none";
           }}
-          spinner={() => (
-            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
-              <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
-                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 shadow-xl">
-                  <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
-                </div>
-              </div>
-              <h2 className="text-2xl font-semibold mb-2">Initializing...</h2>
-              <p className="text-slate-400 flex items-center gap-2">
-                Connecting to meeting
-              </p>
-            </div>
-          )}
+          spinner={MeetingSpinner}
         />
       </div>
 
