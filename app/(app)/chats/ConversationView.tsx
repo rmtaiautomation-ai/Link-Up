@@ -822,30 +822,33 @@ function MessageBubble({
                 <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
               )}
             </div>
+
+            {/* Reaction pills overlapping bottom right border */}
+            {message.reactions.length > 0 && (
+              <div className="absolute -bottom-5 -right-3 flex flex-row-reverse flex-wrap-reverse gap-2 z-10" role="group" aria-label="Reactions">
+                {message.reactions.map((reaction) => (
+                  <button
+                    key={reaction.emoji}
+                    type="button"
+                    onClick={() => handleToggleReaction(reaction.emoji)}
+                    aria-pressed={reaction.reactedByViewer}
+                    className={`flex h-12 min-w-[3rem] items-center justify-center gap-1.5 rounded-full border-4 px-3 shadow-xl transition-transform hover:scale-110 active:scale-95 ${
+                      reaction.reactedByViewer
+                        ? "border-white bg-chat-bubble-own text-white"
+                        : "border-white bg-black text-white"
+                      }`}
+                  >
+                    <span className="text-2xl" aria-hidden="true">{reaction.emoji}</span>
+                    <span className="text-lg font-bold">{reaction.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Reaction pills below the bubble */}
-      {message.reactions.length > 0 && (
-        <div className={`mt-0.5 flex flex-wrap gap-1 ${isOwn ? "justify-end" : "justify-start"}`} role="group" aria-label="Reactions">
-          {message.reactions.map((reaction) => (
-            <button
-              key={reaction.emoji}
-              type="button"
-              onClick={() => handleToggleReaction(reaction.emoji)}
-              aria-pressed={reaction.reactedByViewer}
-              className={`flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] font-medium transition-colors ${reaction.reactedByViewer
-                  ? "border-chat-bubble-own bg-chat-bubble-own/20 text-chat-surface-fg"
-                  : "border-chat-border bg-chat-sidebar-bg text-chat-surface-muted"
-                }`}
-            >
-              <span aria-hidden="true">{reaction.emoji}</span>
-              <span>{reaction.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
+
 
       {actionError && (
         <p role="alert" className="text-xs text-danger mt-1">
