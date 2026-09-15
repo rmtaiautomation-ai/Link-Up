@@ -29,7 +29,7 @@ export function MeetingPageClient({
   };
 
   return (
-    <div className="h-[calc(100vh-6rem)] w-full relative">
+    <div className="h-dvh w-full relative">
       {meetingType === "call" && isHost && <CallingOverlay meetingId={meetingId} />}
       <MeetingRoom
         roomId={roomId}
