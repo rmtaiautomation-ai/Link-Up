@@ -23,6 +23,7 @@ export function getJitsiConfig(displayName: string) {
       disableDeepLinking: true,
       prejoinPageEnabled: false,
       requireDisplayName: false,
+      prejoinConfig: { enabled: false },
       
       // UI features we want disabled entirely
       disablePolls: true,

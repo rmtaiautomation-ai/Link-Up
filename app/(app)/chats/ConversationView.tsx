@@ -427,9 +427,9 @@ export function ConversationView({
               }}
               aria-label={`Start call with ${title}`}
               title={`Start call with ${title}`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <PhoneIcon width={20} height={20} />
+              <PhoneIcon width={28} height={28} />
             </button>
           )}
           {kind === "team" && targetId && (
@@ -453,9 +453,9 @@ export function ConversationView({
               }}
               aria-label={`Start video meeting with ${title}`}
               title={`Start video meeting with ${title}`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <VideoIcon width={20} height={20} />
+              <VideoIcon width={28} height={28} />
             </button>
           )}
         </div>

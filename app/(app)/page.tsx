@@ -2,7 +2,6 @@ import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeetings } from "@/lib/dashboard/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
-import { StartInstantMeetingButton } from "@/components/meetings/StartInstantMeetingButton";
 import { getMyNotifications } from "@/lib/notifications/queries";
 import { formatRelativeTime } from "@/lib/notifications/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -134,9 +133,6 @@ export default async function HomePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="flex justify-end">
-        <StartInstantMeetingButton />
-      </div>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
           {meetingRows.length === 0 ? (
