@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { NotificationItem, formatRelativeTime } from "@/lib/notifications/types";
-import { getMyNotifications } from "@/lib/notifications/queries";
+import { NotificationItem, formatRelativeTime, getNotificationTargetHref } from "@/lib/notifications/types";
+import { createClient } from "@/lib/supabase/client";
 import { markNotificationRead } from "@/lib/notifications/actions";
 import { BellIcon, ChatIcon, MeetingIcon, CheckCircleIcon, PhoneIcon, MoreIcon } from "@/components/icons";
 
@@ -32,8 +32,62 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
 
   useEffect(() => {
     async function load() {
-      const data = await getMyNotifications(10, 0);
-      setNotifications(data);
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("notifications")
+        .select(`
+          id,
+          org_id,
+          user_id,
+          kind,
+          title,
+          body,
+          actor_id,
+          related_type,
+          related_id,
+          read_at,
+          created_at,
+          event_id,
+          metadata,
+          actor:profiles!notifications_actor_id_fkey(
+            full_name,
+            avatar_url
+          )
+        `)
+        .eq("user_id", viewerId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (data && !error) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const formatted = data.map((row: any) => {
+          const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
+          return {
+            id: row.id,
+            orgId: row.org_id,
+            userId: row.user_id,
+            kind: row.kind,
+            title: row.title,
+            body: row.body,
+            actorId: row.actor_id,
+            actorName: actor?.full_name ?? null,
+            actorAvatarUrl: actor?.avatar_url ?? null,
+            relatedType: row.related_type,
+            relatedId: row.related_id,
+            readAt: row.read_at,
+            createdAt: row.created_at,
+            eventId: row.event_id,
+            metadata: row.metadata,
+            targetHref: getNotificationTargetHref({
+              kind: row.kind,
+              relatedType: row.related_type,
+              relatedId: row.related_id,
+              metadata: row.metadata,
+            }),
+          };
+        });
+        setNotifications(formatted);
+      }
       setLoading(false);
     }
     load();
