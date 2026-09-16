@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { NotificationItem, formatRelativeTime } from "@/lib/notifications/types";
+import { getMyNotifications } from "@/lib/notifications/queries";
+import { markNotificationRead } from "@/lib/notifications/actions";
+import { BellIcon, ChatIcon, MeetingIcon, CheckCircleIcon, PhoneIcon, MoreIcon } from "@/components/icons";
+
+function getKindIcon(kind: NotificationItem["kind"]) {
+  switch (kind) {
+    case "message":
+    case "team_message":
+      return <ChatIcon width={14} height={14} />;
+    case "meeting_soon":
+      return <MeetingIcon width={14} height={14} />;
+    case "client_booking":
+    case "follow_up":
+      return <CheckCircleIcon width={14} height={14} />;
+    case "missed_call":
+    case "incoming_call":
+      return <PhoneIcon width={14} height={14} />;
+    default:
+      return <BellIcon width={14} height={14} />;
+  }
+}
+
+export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, onClose: () => void }) {
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      const data = await getMyNotifications(10, 0);
+      setNotifications(data);
+      setLoading(false);
+    }
+    load();
+  }, [viewerId]);
+
+  const displayed = notifications.filter(n => filter === "all" || !n.readAt);
+  
+  // Group by Today and Earlier
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const todaysNotifications = displayed.filter(n => new Date(n.createdAt) >= today);
+  const earlierNotifications = displayed.filter(n => new Date(n.createdAt) < today);
+
+  function handleItemClick(item: NotificationItem) {
+    if (!item.readAt) {
+      void markNotificationRead(item.id);
+    }
+    onClose();
+  }
+
+  return (
+    <div className="flex flex-col w-full bg-[#242526] text-[#e4e6eb] rounded-xl shadow-2xl overflow-hidden font-sans border border-white/10"
+         onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between px-4 pt-4 pb-2">
+        <h2 className="text-[24px] font-bold text-[#e4e6eb]">Notifications</h2>
+        <button className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors text-[#b0b3b8]">
+          <MoreIcon width={20} height={20} />
+        </button>
+      </div>
+
+      <div className="flex px-4 gap-2 pb-2">
+        <button 
+          onClick={() => setFilter("all")}
+          className={`px-3 py-1.5 rounded-full text-[15px] font-semibold transition-colors ${filter === "all" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
+        >
+          All
+        </button>
+        <button 
+          onClick={() => setFilter("unread")}
+          className={`px-3 py-1.5 rounded-full text-[15px] font-semibold transition-colors ${filter === "unread" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
+        >
+          Unread
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto max-h-[60vh] pb-2 px-2 custom-scrollbar">
+        {loading ? (
+          <div className="p-4 text-center text-[#b0b3b8]">Loading...</div>
+        ) : displayed.length === 0 ? (
+          <div className="p-4 text-center text-[#b0b3b8]">No notifications</div>
+        ) : (
+          <>
+            {todaysNotifications.length > 0 && (
+              <div className="mt-2">
+                <div className="px-2 py-1 text-[16px] font-semibold text-[#e4e6eb]">Today</div>
+                {todaysNotifications.map(n => (
+                  <NotificationItemRow key={n.id} item={n} onClick={() => handleItemClick(n)} />
+                ))}
+              </div>
+            )}
+            
+            {earlierNotifications.length > 0 && (
+              <div className="mt-2">
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-[16px] font-semibold text-[#e4e6eb]">Earlier</span>
+                  <Link href="/notifications" onClick={onClose} className="text-[15px] text-[#2d88ff] hover:bg-white/5 px-2 py-1 rounded-md transition-colors">
+                    See all
+                  </Link>
+                </div>
+                {earlierNotifications.map(n => (
+                  <NotificationItemRow key={n.id} item={n} onClick={() => handleItemClick(n)} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="p-4 border-t border-white/10 bg-[#242526]">
+        <Link 
+          href="/notifications" 
+          onClick={onClose}
+          className="flex items-center justify-center w-full py-2.5 bg-white/10 hover:bg-white/20 transition-colors rounded-[8px] text-[15px] font-semibold text-[#e4e6eb]"
+        >
+          See previous notifications
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClick: () => void }) {
+  const isUnread = !item.readAt;
+  
+  return (
+    <Link
+      // @ts-expect-error dynamic href
+      href={item.targetHref}
+      onClick={onClick}
+      className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors relative"
+    >
+      <div className="relative w-14 h-14 shrink-0">
+        <div className="w-14 h-14 rounded-full overflow-hidden bg-[#3a3b3c] flex items-center justify-center text-xl font-bold">
+          {item.actorAvatarUrl ? (
+            <img src={item.actorAvatarUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            item.actorName ? item.actorName.charAt(0).toUpperCase() : <BellIcon />
+          )}
+        </div>
+        <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2d88ff] border-[3px] border-[#242526] flex items-center justify-center text-white">
+          {getKindIcon(item.kind)}
+        </div>
+      </div>
+      
+      <div className="flex-1 min-w-0 pr-4">
+        <p className="text-[15px] text-[#e4e6eb] leading-[1.3] line-clamp-3">
+          {item.actorName && <span className="font-semibold">{item.actorName}</span>}{" "}
+          {item.body || item.title}
+        </p>
+        <span className={`text-[13px] ${isUnread ? 'text-[#2d88ff] font-semibold' : 'text-[#b0b3b8]'}`}>
+          {formatRelativeTime(item.createdAt)}
+        </span>
+      </div>
+
+      {isUnread && (
+        <div className="w-3 h-3 rounded-full bg-[#2d88ff] shrink-0 absolute right-4 top-1/2 -translate-y-1/2"></div>
+      )}
+    </Link>
+  );
+}

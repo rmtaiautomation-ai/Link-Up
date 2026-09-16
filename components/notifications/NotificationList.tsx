@@ -21,6 +21,7 @@ import {
   MeetingIcon,
   SettingsIcon,
   CheckCircleIcon,
+  PhoneIcon,
 } from "@/components/icons";
 
 type Props = {
@@ -178,6 +179,9 @@ export function NotificationList({
       case "client_booking":
       case "follow_up":
         return <CheckCircleIcon />;
+      case "missed_call":
+      case "incoming_call":
+        return <PhoneIcon />;
       default:
         return <BellIcon />;
     }

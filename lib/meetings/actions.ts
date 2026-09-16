@@ -451,7 +451,7 @@ export async function cancelCall(
 
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, caller_id, meeting_id, status")
+    .select("id, caller_id, callee_id, meeting_id, status")
     .eq("id", parsedId.data)
     .single();
 
@@ -462,6 +462,7 @@ export async function cancelCall(
   const sig = signal as {
     id: string;
     caller_id: string;
+    callee_id: string;
     meeting_id: string;
     status: string;
   };
@@ -483,6 +484,20 @@ export async function cancelCall(
     .from("meetings")
     .update({ status: "ended", ended_at: new Date().toISOString() })
     .eq("id", sig.meeting_id);
+
+  // Add call_log to chat
+  const { data: convId } = await supabase.rpc("open_direct_conversation", {
+    p_other_user_id: sig.callee_id,
+  });
+
+  if (convId) {
+    await supabase.from("messages").insert({
+      conversation_id: convId as string,
+      sender_id: viewer.userId,
+      body: JSON.stringify({ event: "cancelled" }),
+      kind: "call_log",
+    });
+  }
 
   return { ok: true };
 }
@@ -508,7 +523,7 @@ export async function missCall(
 
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, caller_id, meeting_id, status")
+    .select("id, caller_id, callee_id, meeting_id, status")
     .eq("id", parsedId.data)
     .single();
 
@@ -519,6 +534,7 @@ export async function missCall(
   const sig = signal as {
     id: string;
     caller_id: string;
+    callee_id: string;
     meeting_id: string;
     status: string;
   };
@@ -540,6 +556,32 @@ export async function missCall(
     .from("meetings")
     .update({ status: "missed", ended_at: new Date().toISOString() })
     .eq("id", sig.meeting_id);
+
+  // Send missed_call notification to callee
+  await supabase.from("notifications").insert({
+    org_id: access.membership.orgId,
+    user_id: sig.callee_id,
+    kind: "missed_call",
+    title: `Missed call from ${viewer.fullName ?? viewer.email ?? "Someone"}`,
+    body: "You missed a call.",
+    actor_id: viewer.userId,
+    related_type: "meeting",
+    related_id: sig.meeting_id,
+  });
+
+  // Add call_log to chat
+  const { data: convId } = await supabase.rpc("open_direct_conversation", {
+    p_other_user_id: sig.callee_id,
+  });
+
+  if (convId) {
+    await supabase.from("messages").insert({
+      conversation_id: convId as string,
+      sender_id: viewer.userId,
+      body: JSON.stringify({ event: "missed" }),
+      kind: "call_log",
+    });
+  }
 
   return { ok: true };
 }
@@ -564,7 +606,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   // Fetch the meeting — RLS ensures caller is in the same org.
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, started_at, status")
+    .select("id, started_at, status, meeting_type, team_id, host_id")
     .eq("id", parsedId.data)
     .single();
 
@@ -572,7 +614,14 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     return { ok: false, error: "Meeting not found." };
   }
 
-  const m = meeting as { id: string; started_at: string | null; status: string };
+  const m = meeting as { 
+    id: string; 
+    started_at: string | null; 
+    status: string;
+    meeting_type: string;
+    team_id: string | null;
+    host_id: string;
+  };
 
   if (m.status === "ended") {
     // Idempotent — already ended.
@@ -599,6 +648,41 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
       ok: false,
       error: describeActionError(updateError, "Could not end meeting."),
     };
+  }
+
+  // Record call_log in the chat
+  if (m.meeting_type === "call") {
+    const { data: signal } = await supabase
+      .from("call_signals")
+      .select("caller_id, callee_id")
+      .eq("meeting_id", parsedId.data)
+      .single();
+
+    if (signal) {
+      const otherUserId = signal.caller_id === access.viewer.userId ? signal.callee_id : signal.caller_id;
+      const { data: convId } = await supabase.rpc("open_direct_conversation", {
+        p_other_user_id: otherUserId,
+      });
+
+      if (convId) {
+        await supabase.from("messages").insert({
+          conversation_id: convId as string,
+          sender_id: m.host_id,
+          body: JSON.stringify({ event: "ended", durationSeconds }),
+          kind: "call_log",
+        });
+      }
+    }
+  } else if (m.meeting_type === "team_meeting" && m.team_id) {
+    const { data: convId } = await supabase.rpc("team_conversation_id", { p_team_id: m.team_id });
+    if (convId) {
+      await supabase.from("messages").insert({
+        conversation_id: convId as string,
+        sender_id: access.viewer.userId,
+        body: JSON.stringify({ event: "ended", durationSeconds }),
+        kind: "call_log",
+      });
+    }
   }
 
   revalidatePath("/meetings");

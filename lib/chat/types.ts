@@ -6,7 +6,7 @@
  */
 
 export type ConversationKind = "direct" | "team";
-export type MessageKind = "text" | "voice";
+export type MessageKind = "text" | "voice" | "call_log";
 export type TranscriptStatus = "pending" | "ready" | "failed" | "unsupported";
 
 /**

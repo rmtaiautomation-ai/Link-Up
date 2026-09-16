@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { BellIcon, SettingsIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/client";
 import { signOut } from "@/lib/auth/actions";
@@ -24,8 +25,7 @@ type Viewer = {
 export function TopNav({ viewer }: { viewer: Viewer }) {
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
-
-  if (pathname?.startsWith("/meetings/")) return null;
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Live unread notification count & realtime subscription
   useEffect(() => {
@@ -76,6 +76,8 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
     };
   }, [pathname, viewer.userId]);
 
+  if (pathname?.startsWith("/meetings/")) return null;
+
   return (
     <header
       id="top-bar"
@@ -92,24 +94,41 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
         <div className="flex items-center gap-3">
           <ThemeToggle />
           
-          <Link
-            href="/notifications"
-            id="top-nav-notifications"
-            aria-label={
-              unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
-            }
-            className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
-          >
-            <BellIcon />
-            {unreadCount > 0 && (
-              <span
-                id="top-nav-unread-count"
-                className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white shadow-xs"
-              >
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
+          <div className="relative">
+            <button
+              id="top-nav-notifications"
+              aria-label={
+                unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
+              }
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
+            >
+              <BellIcon />
+              {unreadCount > 0 && (
+                <span
+                  id="top-nav-unread-count"
+                  className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white shadow-xs"
+                >
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+            
+            {dropdownOpen && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setDropdownOpen(false)} 
+                />
+                <div className="absolute right-0 top-14 w-[360px] z-50">
+                  <NotificationDropdown 
+                    viewerId={viewer.userId} 
+                    onClose={() => setDropdownOpen(false)} 
+                  />
+                </div>
+              </>
             )}
-          </Link>
+          </div>
           
           <Link
             href="/settings"

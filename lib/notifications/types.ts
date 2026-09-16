@@ -11,7 +11,9 @@ export type NotificationKind =
   | "meeting_soon"
   | "file"
   | "follow_up"
-  | "admin_action";
+  | "admin_action"
+  | "incoming_call"
+  | "missed_call";
 
 export type NotificationItem = {
   id: string;

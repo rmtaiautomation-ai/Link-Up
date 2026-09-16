@@ -301,9 +301,9 @@ export function ConversationView({
         if (m.id !== messageId) return m;
         const existing = m.reactions.find((r) => r.emoji === emoji);
         const reactedByViewer = existing ? !existing.reactedByViewer : true;
-        let count = existing ? existing.count + (reactedByViewer ? 1 : -1) : 1;
+        const count = existing ? existing.count + (reactedByViewer ? 1 : -1) : 1;
         
-        let newReactions = m.reactions.filter((r) => r.emoji !== emoji);
+        const newReactions = m.reactions.filter((r) => r.emoji !== emoji);
         if (count > 0) {
           newReactions.push({ emoji, count, reactedByViewer });
         }
@@ -752,6 +752,48 @@ function MessageBubble({
   // Whether this message can have text actions (edit/copy) — voice/attachment messages
   // only support delete and reactions.
   const isTextMessage = message.kind === "text" && message.attachments.length === 0;
+
+  if (message.kind === "call_log") {
+    let payload = { event: "unknown", durationSeconds: 0 };
+    try {
+      payload = JSON.parse(message.body);
+    } catch {}
+
+    const isEnded = payload.event === "ended";
+    const isMissed = payload.event === "missed";
+    const isCancelled = payload.event === "cancelled";
+
+    let label = "Call";
+    if (isEnded && payload.durationSeconds !== undefined) {
+      const m = Math.floor(payload.durationSeconds / 60);
+      const s = payload.durationSeconds % 60;
+      label = m > 0 ? `Call ended ${m}m ${s}s` : `Call ended ${s}s`;
+    } else if (isEnded) {
+      label = "Call ended";
+    } else if (isMissed) {
+      label = "Missed call";
+    } else if (isCancelled) {
+      label = "Cancelled call";
+    }
+
+    const timeStr = new Date(message.createdAt).toLocaleString(undefined, { 
+      weekday: 'long', hour: 'numeric', minute: '2-digit' 
+    });
+
+    return (
+      <div className={`flex w-full ${isOwn ? "justify-end" : "justify-start"} py-2`}>
+        <div className="flex items-center gap-4 px-4 py-2 w-fit max-w-full text-chat-surface-muted rounded-xl bg-chat-surface-fg/5 hover:bg-chat-surface-fg/10 transition-colors cursor-default">
+          <span className="flex shrink-0 items-center justify-center opacity-70">
+            <PhoneIcon width={20} height={20} />
+          </span>
+          <div className="flex gap-3 items-center text-[14px]">
+            <span className="text-chat-surface-fg/70 whitespace-nowrap">{timeStr}</span>
+            <span className="font-semibold text-chat-surface-fg whitespace-nowrap">{label}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
