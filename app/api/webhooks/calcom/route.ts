@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHmac } from "crypto";
+import { createHmac, randomUUID } from "crypto";
 import { serverEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -118,6 +118,7 @@ export async function POST(request: Request) {
       }
 
       // 3. Create Meeting
+      const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
       const { data: meeting, error: meetingError } = await supabase
         .from("meetings")
         .insert({
@@ -131,6 +132,7 @@ export async function POST(request: Request) {
           ends_at: payload.endTime,
           timezone: attendee.timeZone || "UTC",
           notes: payload.description || "",
+          room_id: roomId,
           team_id: teamId,
         })
         .select("id")
@@ -233,6 +235,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, message: "Unhandled event type" });
   } catch (error) {
     console.error("Webhook error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Internal Server Error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
