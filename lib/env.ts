@@ -31,6 +31,7 @@ const serverSchema = z.object({
       error:
         "SUPABASE_SECRET_KEY holds a publishable key. The secret key starts with sb_secret_ and is revealed under Settings -> API Keys.",
     }),
+  CALCOM_WEBHOOK_SECRET: z.string().optional(),
 });
 
 function parse<T extends z.ZodType>(schema: T, source: unknown, scope: string): z.infer<T> {
@@ -68,7 +69,10 @@ export function serverEnv() {
   }
   return parse(
     serverSchema,
-    { SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY },
+    { 
+      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+      CALCOM_WEBHOOK_SECRET: process.env.CALCOM_WEBHOOK_SECRET,
+    },
     "server",
   );
 }

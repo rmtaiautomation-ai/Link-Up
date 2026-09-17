@@ -10,7 +10,7 @@
 // Enum-like literals
 // ---------------------------------------------------------------------------
 
-export type MeetingType = "call" | "team_meeting" | "instant";
+export type MeetingType = "call" | "team_meeting" | "instant" | "client";
 
 export type MeetingStatus =
   | "pending"
@@ -18,7 +18,11 @@ export type MeetingStatus =
   | "active"
   | "declined"
   | "missed"
-  | "ended";
+  | "ended"
+  | "scheduled"
+  | "waiting"
+  | "in_progress"
+  | "cancelled";
 
 export type CallStatus =
   | "ringing"
@@ -46,6 +50,10 @@ export type Meeting = {
   endedAt: string | null;
   durationSeconds: number | null;
   createdAt: string;
+  clientId?: string | null;
+  bookingUid?: string | null;
+  timezone?: string | null;
+  notes?: string | null;
   /** Populated by join queries — not a DB column. */
   hostName?: string | null;
   hostAvatarUrl?: string | null;

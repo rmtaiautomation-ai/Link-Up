@@ -6,6 +6,7 @@
 
 export type NotificationKind =
   | "client_booking"
+  | "client_waiting"
   | "message"
   | "team_message"
   | "meeting_soon"
@@ -72,6 +73,10 @@ export function getNotificationTargetHref(item: {
 
   if (item.kind === "client_booking" || item.kind === "follow_up" || item.relatedType === "client") {
     return "/dashboard";
+  }
+
+  if (item.kind === "client_waiting") {
+    return "/meetings";
   }
 
   if (item.kind === "file") {

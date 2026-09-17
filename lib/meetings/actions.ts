@@ -797,3 +797,103 @@ export async function joinMeeting(
     ),
   };
 }
+
+// ---------------------------------------------------------------------------
+// updateMeetingStatus
+// ---------------------------------------------------------------------------
+
+export async function updateMeetingStatus(
+  meetingId: string,
+  status: "scheduled" | "waiting" | "in_progress" | "cancelled" | "ended",
+): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(meetingId);
+  if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const supabase = await createClient();
+
+  // Basic org isolation and permissions check - Admin or Team Leader can update
+  const { data: meeting, error: fetchError } = await supabase
+    .from("meetings")
+    .select("org_id, team_id")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (fetchError || !meeting) {
+    return { ok: false, error: "Meeting not found." };
+  }
+
+  if (meeting.org_id !== access.membership.orgId) {
+    return { ok: false, error: "You do not have access to this meeting." };
+  }
+
+  // Need admin or team leader to admit a client
+  if (status === "in_progress") {
+    if (access.membership.role === "team_member") {
+      return { ok: false, error: "Only Team Leaders or Admins can admit clients." };
+    }
+  }
+
+  const updates: any = { status };
+  if (status === "in_progress") {
+    updates.started_at = new Date().toISOString();
+  }
+
+  const { error: updateError } = await supabase
+    .from("meetings")
+    .update(updates)
+    .eq("id", parsedId.data);
+
+  if (updateError) {
+    return { ok: false, error: describeActionError(updateError, "Failed to update meeting status") };
+  }
+
+  revalidatePath("/meetings");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// assignMeetingToTeam
+// ---------------------------------------------------------------------------
+
+export async function assignMeetingToTeam(
+  meetingId: string,
+  teamId: string | null,
+): Promise<ActionResult> {
+  const parsedId = Uuid.safeParse(meetingId);
+  if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  if (access.membership.role !== "primary_admin") {
+    return { ok: false, error: "Only admins can reassign meetings." };
+  }
+
+  const supabase = await createClient();
+
+  // Verify meeting belongs to org
+  const { data: meeting, error: fetchError } = await supabase
+    .from("meetings")
+    .select("org_id")
+    .eq("id", parsedId.data)
+    .single();
+
+  if (fetchError || !meeting || meeting.org_id !== access.membership.orgId) {
+    return { ok: false, error: "Meeting not found." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("meetings")
+    .update({ team_id: teamId })
+    .eq("id", parsedId.data);
+
+  if (updateError) {
+    return { ok: false, error: describeActionError(updateError, "Failed to reassign meeting") };
+  }
+
+  revalidatePath("/meetings");
+  return { ok: true };
+}

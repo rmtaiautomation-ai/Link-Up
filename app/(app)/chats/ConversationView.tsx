@@ -745,8 +745,8 @@ function MessageBubble({
   }
 
   const isOwn = message.isOwn;
-  const bubbleBg = isOwn ? "bg-chat-bubble-own" : "bg-chat-bubble-other";
-  const bubbleFg = isOwn ? "text-chat-bubble-own-fg" : "text-chat-bubble-other-fg";
+  const bubbleBg = "bg-black";
+  const bubbleFg = "text-white";
   const bubbleShape = isOwn ? "rounded-3xl rounded-br-sm" : "rounded-3xl rounded-bl-sm";
 
   // Whether this message can have text actions (edit/copy) — voice/attachment messages
@@ -885,7 +885,7 @@ function MessageBubble({
             </div>
 
             {/* The bubble itself */}
-            <div className={`flex flex-col gap-2 px-5 py-5 border-4 border-white shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
+            <div className={`flex flex-col gap-2 px-5 py-5 border-2 border-white shadow-sm ${bubbleBg} ${bubbleFg} ${bubbleShape}`}>
               {message.kind === "voice" && message.voice ? (
                 <VoicePlayer voice={message.voice} url={attachmentUrls[message.voice.storagePath]} />
               ) : message.attachments.length > 0 ? (

@@ -233,3 +233,85 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
     hostAvatarUrl: row.host?.avatar_url ?? null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// getUpcomingClientMeetings
+// ---------------------------------------------------------------------------
+
+export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientName: string | null; clientCompany: string | null; hasConflict: boolean })[]> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return [];
+
+  const supabase = await createClient();
+
+  // Primary Admin sees all, Team Leader/Member sees assigned to their team
+  let query = supabase
+    .from("meetings")
+    .select(`
+      id, org_id, title, room_id, meeting_type, host_id, team_id, status,
+      started_at, ended_at, duration_seconds, created_at, client_id, booking_uid, timezone, notes,
+      client:clients ( name, company_name ),
+      team:teams ( name )
+    `)
+    .eq("org_id", access.membership.orgId)
+    .eq("meeting_type", "client")
+    .in("status", ["scheduled", "waiting", "in_progress"])
+    .order("started_at", { ascending: true });
+
+  if (access.membership.role !== "primary_admin") {
+    // Only fetch meetings assigned to a team the user is in
+    const { data: userTeams } = await supabase
+      .from("team_members")
+      .select("team_id")
+      .eq("user_id", access.viewer.userId)
+      .is("removed_at", null);
+      
+    const teamIds = userTeams?.map(t => t.team_id) || [];
+    if (teamIds.length > 0) {
+      query = query.in("team_id", teamIds);
+    } else {
+      // If not in any team, return nothing
+      return [];
+    }
+  }
+
+  const { data, error } = await query;
+  if (error || !data) return [];
+
+  // Check conflicts
+  const upcoming = data;
+  
+  // Find all active meetings to check for busy team members
+  const { data: activeMeetings } = await supabase
+    .from("meetings")
+    .select("id, team_id, status")
+    .eq("org_id", access.membership.orgId)
+    .in("status", ["active", "in_progress"]);
+    
+  const activeTeamIds = new Set((activeMeetings || []).map(m => m.team_id).filter(Boolean));
+
+  return upcoming.map((row: any) => ({
+    id: row.id,
+    orgId: row.org_id,
+    title: row.title,
+    roomId: row.room_id,
+    meetingType: row.meeting_type as Meeting["meetingType"],
+    hostId: row.host_id,
+    teamId: row.team_id,
+    status: row.status as Meeting["status"],
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    durationSeconds: row.duration_seconds,
+    createdAt: row.created_at,
+    clientId: row.client_id,
+    bookingUid: row.booking_uid,
+    timezone: row.timezone,
+    notes: row.notes,
+    clientName: row.client?.name ?? null,
+    clientCompany: row.client?.company_name ?? null,
+    teamName: row.team?.name ?? null,
+    // A simple conflict heuristic: If this meeting is waiting/scheduled and its assigned team is already in another active meeting
+    hasConflict: row.status !== "in_progress" && row.team_id && activeTeamIds.has(row.team_id)
+  }));
+}
+

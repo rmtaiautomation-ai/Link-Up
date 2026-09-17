@@ -86,6 +86,13 @@
     --color-warning: #fcc86a;
     --color-warning-bg: #2a1f0d;
 
+    --color-card-meetings: #4263eb;
+    --color-card-notification: #f03e3e;
+    --color-card-teams: #1098ad;
+    --color-card-followups: #f76707;
+    --color-card-quotes: #37b24d;
+    --color-card-chats: #ae3ec9;
+
     --color-chat-surface: #000000;
     --color-chat-surface-fg: #ffffff;
     --color-chat-surface-muted: #ffffff;
@@ -122,6 +129,13 @@
   --color-success-bg: #0f2419;
   --color-warning: #fcc86a;
   --color-warning-bg: #2a1f0d;
+
+  --color-card-meetings: #4263eb;
+  --color-card-notification: #f03e3e;
+  --color-card-teams: #1098ad;
+  --color-card-followups: #f76707;
+  --color-card-quotes: #37b24d;
+  --color-card-chats: #ae3ec9;
 
   --color-chat-surface: #000000;
   --color-chat-surface-fg: #ffffff;
