@@ -149,7 +149,7 @@ export async function POST(request: Request) {
         .from("org_members")
         .select("user_id")
         .eq("org_id", orgId)
-        .eq("role", "primary_admin")
+        .in("role", ["primary_admin", "administrator"])
         .is("removed_at", null);
 
       const usersToNotify = new Set<string>();
