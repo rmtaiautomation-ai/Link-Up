@@ -118,7 +118,13 @@ export async function POST(request: Request) {
       }
 
       // 3. Create Meeting
-      const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
+      let roomId = `rh-${randomUUID().replace(/-/g, "")}`;
+      if (payload.location && payload.location.includes("meet.jit.si/")) {
+        const parts = payload.location.split("meet.jit.si/");
+        if (parts.length > 1 && parts[1]) {
+          roomId = parts[1].replace(/#.*/, "");
+        }
+      }
       const { data: meeting, error: meetingError } = await supabase
         .from("meetings")
         .insert({
