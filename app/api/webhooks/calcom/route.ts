@@ -31,6 +31,10 @@ export async function POST(request: Request) {
     }
 
     const { triggerEvent, payload } = event;
+    if (triggerEvent === "PING") {
+      return NextResponse.json({ success: true, message: "Ping received" });
+    }
+
     if (!triggerEvent || !payload || !payload.uid) {
       return NextResponse.json({ error: "Invalid payload format" }, { status: 400 });
     }
