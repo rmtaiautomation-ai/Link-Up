@@ -18,8 +18,9 @@ export default async function MeetingsPage() {
     getUpcomingClientMeetings(),
   ]);
 
+  const isAdmin = access.membership.role === "primary_admin" || access.membership.role === "administrator";
   let orgTeams: { id: string; name: string }[] = [];
-  if (access.membership.role === "primary_admin") {
+  if (isAdmin) {
     const supabase = await createClient();
     const { data: teams } = await supabase
       .from("teams")
@@ -81,7 +82,7 @@ export default async function MeetingsPage() {
               <ClientMeetingCard
                 key={m.id}
                 meeting={m}
-                isAdmin={access.membership.role === "primary_admin"}
+                isAdmin={isAdmin}
                 teams={orgTeams}
               />
             ))}

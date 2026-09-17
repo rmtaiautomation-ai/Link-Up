@@ -48,6 +48,8 @@ export type Meeting = {
   status: MeetingStatus;
   startedAt: string | null;
   endedAt: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   durationSeconds: number | null;
   createdAt: string;
   clientId?: string | null;

@@ -44,7 +44,16 @@ export function ClientMeetingCard({
         <p className="text-sm text-slate-400 mt-1">{meeting.title}</p>
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-slate-500">
-            {meeting.startedAt ? formatRelativeTime(meeting.startedAt) : "Scheduled"}
+            {meeting.startsAt
+              ? new Date(meeting.startsAt).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : meeting.startedAt
+                ? formatRelativeTime(meeting.startedAt)
+                : "Scheduled"}
           </p>
           <span
             className={`px-2 py-0.5 rounded text-xs font-medium ${

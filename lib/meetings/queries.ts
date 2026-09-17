@@ -244,21 +244,23 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
 
   const supabase = await createClient();
 
-  // Primary Admin sees all, Team Leader/Member sees assigned to their team
+  const isAdmin = access.membership.role === "primary_admin" || access.membership.role === "administrator";
+
+  // Primary Admin & Administrator see all, Team Leader/Member sees assigned to their team
   let query = supabase
     .from("meetings")
     .select(`
       id, org_id, title, room_id, meeting_type, host_id, team_id, status,
-      started_at, ended_at, duration_seconds, created_at, client_id, booking_uid, timezone, notes,
+      starts_at, ends_at, started_at, ended_at, duration_seconds, created_at, client_id, booking_uid, timezone, notes,
       client:clients ( name, company_name ),
       team:teams ( name )
     `)
     .eq("org_id", access.membership.orgId)
     .eq("meeting_type", "client")
     .in("status", ["scheduled", "waiting", "in_progress"])
-    .order("started_at", { ascending: true });
+    .order("starts_at", { ascending: true });
 
-  if (access.membership.role !== "primary_admin") {
+  if (!isAdmin) {
     // Only fetch meetings assigned to a team the user is in
     const { data: userTeams } = await supabase
       .from("team_members")
@@ -299,6 +301,8 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     hostId: row.host_id,
     teamId: row.team_id,
     status: row.status as Meeting["status"],
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
     durationSeconds: row.duration_seconds,
