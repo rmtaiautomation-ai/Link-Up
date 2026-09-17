@@ -102,6 +102,19 @@ export function ClientMeetingCard({
             </div>
           )}
         </div>
+        
+        <div className="mt-4 pt-3 border-t border-slate-800/60">
+          <button
+            onClick={() => {
+              const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
+              navigator.clipboard.writeText(url);
+              alert("Guest link copied to clipboard!");
+            }}
+            className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors"
+          >
+            📋 Copy Guest Link
+          </button>
+        </div>
       </div>
       
       <div className="mt-6 flex justify-end gap-3">
