@@ -128,7 +128,7 @@ export default async function HomePage() {
       primary: m.clientName ?? m.title,
       secondary: [
         m.clientCompany ?? "No Company", 
-        formatMeetingTime(m.startsAt),
+        m.startsAt ? formatMeetingTime(m.startsAt) : "No time set",
         statusLabel
       ].filter(Boolean).join(" · "),
     };
@@ -136,7 +136,7 @@ export default async function HomePage() {
 
   const formattedInternalMeetings = [...activeTeamMeetings, ...meetings].map((m) => ({
     primary: m.clientName ?? m.title,
-    secondary: [m.companyName, formatMeetingTime(m.startsAt), m.purpose].filter(Boolean).join(" · "),
+    secondary: [m.companyName, m.startsAt ? formatMeetingTime(m.startsAt) : "No time set", m.purpose].filter(Boolean).join(" · "),
   }));
 
   const meetingRows = [...formattedClientMeetings, ...formattedInternalMeetings].slice(0, 4);
