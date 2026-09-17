@@ -1,6 +1,7 @@
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeetings } from "@/lib/dashboard/queries";
+import { getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
 import { getMyNotifications } from "@/lib/notifications/queries";
 import { formatRelativeTime } from "@/lib/notifications/types";
@@ -77,6 +78,7 @@ export default async function HomePage() {
     recentChats,
     notifications,
     activeTeamMeetings,
+    clientMeetings,
   ] = await Promise.all([
     supabase
       .from("teams")
@@ -93,6 +95,7 @@ export default async function HomePage() {
     getRecentChats(viewer.userId, 4),
     getMyNotifications(4),
     getActiveTeamMeetings(viewer.userId),
+    getUpcomingClientMeetings(),
   ]);
 
   // Derive team member counts in JS (pure compute, no extra round trips).
@@ -116,10 +119,27 @@ export default async function HomePage() {
       secondary: `“${chat.body}”`,
     }));
 
-  const meetingRows = [...activeTeamMeetings, ...meetings].map((m) => ({
+  const formattedClientMeetings = clientMeetings.map((m) => {
+    let statusLabel = "";
+    if (m.status === "waiting") statusLabel = "Guest Waiting";
+    else if (m.status === "in_progress") statusLabel = "In Progress";
+    
+    return {
+      primary: m.clientName ?? m.title,
+      secondary: [
+        m.clientCompany ?? "No Company", 
+        formatMeetingTime(m.startsAt),
+        statusLabel
+      ].filter(Boolean).join(" · "),
+    };
+  });
+
+  const formattedInternalMeetings = [...activeTeamMeetings, ...meetings].map((m) => ({
     primary: m.clientName ?? m.title,
     secondary: [m.companyName, formatMeetingTime(m.startsAt), m.purpose].filter(Boolean).join(" · "),
-  })).slice(0, 4);
+  }));
+
+  const meetingRows = [...formattedClientMeetings, ...formattedInternalMeetings].slice(0, 4);
 
   const followUpRows = followUps.map((f) => ({
     primary: f.companyName ?? f.clientName,
