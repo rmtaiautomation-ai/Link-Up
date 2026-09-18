@@ -44,7 +44,7 @@ export default function GuestMeetingClient({
   useEffect(() => {
     if (status === "in_progress") {
       // We provide a link and automatically try to open it
-      const url = `https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`;
+      const url = `https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`;
       window.open(url, "_blank");
     }
   }, [status, meeting]);
@@ -72,7 +72,7 @@ export default function GuestMeetingClient({
             The meeting has opened in a new browser tab. You can safely close this window when you&apos;re done.
           </p>
           <a
-            href={`https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
+            href={`https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors"
