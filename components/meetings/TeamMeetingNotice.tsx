@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { VideoIcon } from "@/components/icons";
+import { PhoneIcon } from "@/components/icons";
 
 export function TeamMeetingNotice({ teamId }: { teamId: string }) {
   const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function TeamMeetingNotice({ teamId }: { teamId: string }) {
     <div className="mx-6 mt-4 flex items-center justify-between rounded-lg bg-blue-600/10 px-4 py-3 border border-blue-600/20">
       <div className="flex items-center gap-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white animate-pulse">
-          <VideoIcon width={16} height={16} />
+          <PhoneIcon width={16} height={16} />
         </span>
         <div>
           <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Team meeting in progress</p>

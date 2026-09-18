@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { VideoIcon } from "@/components/icons";
+import { PhoneIcon } from "@/components/icons";
 import { createInstantMeeting } from "@/lib/meetings/actions";
 
 export function StartInstantMeetingButton() {
@@ -34,7 +34,7 @@ export function StartInstantMeetingButton() {
         handleStart();
       }}
     >
-      <VideoIcon width={16} height={16} />
+      <PhoneIcon width={16} height={16} />
       {isPending ? "Starting..." : "Start Instant Meeting"}
     </Button>
   );
