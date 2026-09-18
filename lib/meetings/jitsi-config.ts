@@ -7,17 +7,17 @@
 
 export const JITSI_DOMAIN = "meet.jit.si";
 
-export function getJitsiConfig(displayName: string) {
+export function getJitsiConfig(displayName: string, email: string) {
   return {
     userInfo: {
       displayName,
-      email: "guest@robotshelper.com", // Jitsi SDK requires this property
+      email, // Jitsi SDK requires this property to pull Gravatars correctly
     },
     configOverwrite: {
       // Audio only settings
       startWithAudioMuted: false,
       startWithVideoMuted: true,
-      disableVideo: true,
+      disableVideo: false,
       
       // Hide video/camera related buttons and UI
       disableDeepLinking: true,
@@ -33,6 +33,7 @@ export function getJitsiConfig(displayName: string) {
       // Toolbar buttons to keep
       TOOLBAR_BUTTONS: [
         "microphone",
+        "camera",
         "chat",
         "desktop",
         "participants-pane",

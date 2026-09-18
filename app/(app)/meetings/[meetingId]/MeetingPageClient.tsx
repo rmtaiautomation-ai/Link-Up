@@ -9,6 +9,7 @@ type MeetingPageClientProps = {
   meetingId: string;
   roomId: string;
   displayName: string;
+  email: string;
   meetingType: string;
   isHost: boolean;
 };
@@ -17,6 +18,7 @@ export function MeetingPageClient({
   meetingId,
   roomId,
   displayName,
+  email,
   meetingType,
   isHost,
 }: MeetingPageClientProps) {
@@ -35,6 +37,7 @@ export function MeetingPageClient({
       <MeetingRoom
         roomId={roomId}
         displayName={displayName}
+        email={email}
         onLeave={handleLeave}
         controls={{
           isHost,

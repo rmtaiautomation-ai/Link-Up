@@ -28,6 +28,7 @@ export default async function MeetingPage(props: {
       meetingId={meeting.id}
       roomId={meeting.roomId}
       displayName={displayName}
+      email={access.viewer.email}
       meetingType={meeting.meetingType}
       isHost={meeting.hostId === access.viewer.userId}
     />

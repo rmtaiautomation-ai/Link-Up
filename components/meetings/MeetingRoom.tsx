@@ -8,6 +8,7 @@ import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
 type MeetingRoomProps = {
   roomId: string;
   displayName: string;
+  email: string;
   onLeave: () => void;
   controls?: {
     isHost: boolean;
@@ -30,6 +31,7 @@ interface JitsiExternalApi {
 export function MeetingRoom({
   roomId,
   displayName,
+  email,
   onLeave,
   controls,
 }: MeetingRoomProps) {
@@ -60,7 +62,7 @@ export function MeetingRoom({
     onLeave();
   };
 
-  const jitsiConfig = getJitsiConfig(displayName);
+  const jitsiConfig = getJitsiConfig(displayName, email);
 
   const handleEndMeeting = async () => {
     if (!controls) return;
@@ -97,9 +99,6 @@ export function MeetingRoom({
             externalApi.addListener("readyToClose", handleReadyToClose);
             externalApi.addListener("videoConferenceJoined", handleVideoConferenceJoined);
             externalApi.addListener("videoConferenceLeft", handleVideoConferenceLeft);
-
-            // Enforce audio only just in case config doesn't catch everything
-            externalApi.executeCommand("toggleVideo");
           }}
           getIFrameRef={(iframeRef) => {
             iframeRef.style.height = "100%";
