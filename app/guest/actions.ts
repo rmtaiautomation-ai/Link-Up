@@ -1,6 +1,6 @@
 "use server";
 
-import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function guestArriveAtMeeting(bookingUid: string) {
@@ -74,4 +74,32 @@ export async function guestArriveAtMeeting(bookingUid: string) {
   }
 
   return { ok: true, meetingId: meeting.id, status: meeting.status === "scheduled" ? "waiting" : meeting.status };
+}
+
+export async function lookupMeetingByEmail(email: string) {
+  const supabase = createAdminClient();
+  const { data: client } = await supabase
+    .from("clients")
+    .select("id")
+    .eq("email", email)
+    .single();
+
+  if (!client) {
+    return { ok: false, error: "No client found with this email" };
+  }
+
+  // Find most recent/upcoming meeting
+  const { data: meetings } = await supabase
+    .from("meetings")
+    .select("booking_uid")
+    .eq("client_id", client.id)
+    .in("status", ["scheduled", "in_progress", "active"])
+    .order("starts_at", { ascending: false })
+    .limit(1);
+
+  if (!meetings || meetings.length === 0) {
+    return { ok: false, error: "No upcoming meetings found for this email" };
+  }
+
+  return { ok: true, bookingUid: meetings[0].booking_uid };
 }

@@ -8,7 +8,7 @@ export default function GuestMeetingClient({
   meeting,
   bookingUid,
 }: {
-  meeting: any;
+  meeting: { status: string; room_id: string; client?: { name?: string } };
   bookingUid: string;
 }) {
   const [status, setStatus] = useState(meeting.status);
@@ -69,7 +69,7 @@ export default function GuestMeetingClient({
           </div>
           <h2 className="text-2xl font-bold text-slate-100 mb-3 tracking-tight">Meeting in Progress</h2>
           <p className="text-slate-400 mb-8 leading-relaxed">
-            The meeting has opened in a new browser tab. You can safely close this window when you're done.
+            The meeting has opened in a new browser tab. You can safely close this window when you&apos;re done.
           </p>
           <a
             href={`https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
@@ -93,7 +93,7 @@ export default function GuestMeetingClient({
         <h1 className="text-2xl font-bold text-slate-100 mb-6 tracking-tight">Robots Helper</h1>
         
         <div className="bg-slate-800/50 rounded-xl p-6 mb-8 border border-slate-700/50">
-          <p className="text-slate-300 font-medium text-lg">You're in the right place.</p>
+          <p className="text-slate-300 font-medium text-lg">You&apos;re in the right place.</p>
           <p className="text-slate-400 mt-2">Your meeting will begin shortly.</p>
         </div>
 

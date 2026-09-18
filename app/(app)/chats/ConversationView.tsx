@@ -63,7 +63,7 @@ export function ConversationView({
   targetId,
   initialMessages,
   canDeleteAny,
-  canReadAloud,
+  canReadAloud: _canReadAloud,
 }: {
   conversationId: string;
   title: string;
@@ -75,7 +75,6 @@ export function ConversationView({
   canDeleteAny: boolean;
   canReadAloud: boolean;
 }) {
-  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);

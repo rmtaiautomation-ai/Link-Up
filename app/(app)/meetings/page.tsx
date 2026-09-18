@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getAccessState } from "@/lib/auth/access";
 import { getActiveMeetings, getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { createClient } from "@/lib/supabase/server";
-import { MeetingIcon, UsersIcon } from "@/components/icons";
+import { MeetingIcon } from "@/components/icons";
 import { StartMeetingButton } from "./StartMeetingButton";
 import { ClientMeetingCard } from "./ClientMeetingCard";
 

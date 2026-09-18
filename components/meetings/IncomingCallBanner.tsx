@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useTransition, useCallback } from "react";
-import { useRouter } from "next/navigation";
+// unused import removed
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
@@ -14,10 +14,8 @@ export function IncomingCallBanner({
   viewerId: string;
   initialCalls: CallSignal[];
 }) {
-  const router = useRouter();
   const [calls, setCalls] = useState<CallSignal[]>(initialCalls);
   const [isPending, startTransition] = useTransition();
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const stopRinging = useCallback(() => {
@@ -172,8 +170,8 @@ export function IncomingCallBanner({
                 status: row.status,
                 createdAt: row.created_at,
                 respondedAt: row.responded_at,
-                callerName: (caller as any)?.full_name ?? "Someone",
-                callerAvatarUrl: (caller as any)?.avatar_url ?? null,
+                callerName: (caller as { full_name?: string })?.full_name ?? "Someone",
+                callerAvatarUrl: (caller as { avatar_url?: string })?.avatar_url ?? null,
                 calleeName: null,
               });
               changed = true;

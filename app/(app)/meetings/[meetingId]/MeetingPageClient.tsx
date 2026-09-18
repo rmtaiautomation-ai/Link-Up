@@ -25,6 +25,7 @@ export function MeetingPageClient({
 
   const handleLeave = () => {
     const returnTo = searchParams.get("returnTo");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     router.replace((returnTo || "/meetings") as any);
   };
 

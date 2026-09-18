@@ -111,12 +111,14 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
           if (remaining > 0) {
             timeoutRef.current = setTimeout(() => {
               missCall(data.id);
-              router.replace(returnTo as any);
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+router.replace(returnTo as any);
             }, remaining);
           } else {
             // Already expired
             missCall(data.id);
-            router.replace(returnTo as any);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+router.replace(returnTo as any);
           }
         }
       }
@@ -148,7 +150,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
       supabase.removeChannel(channel);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [meetingId, router]);
+  }, [meetingId, router, returnTo]);
 
   if (!signal) return null; // Still loading
 
@@ -159,7 +161,8 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
     if (!signal) return;
     setIsCancelling(true);
     await cancelCall(signal.id);
-    router.replace(returnTo as any);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+router.replace(returnTo as any);
   };
 
   return (
@@ -189,6 +192,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
         </button>
       ) : (
         <button
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           onClick={() => router.replace(returnTo as any)}
           className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors"
         >

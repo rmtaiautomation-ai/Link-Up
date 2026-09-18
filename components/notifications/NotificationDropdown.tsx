@@ -193,6 +193,7 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
       <div className="relative w-14 h-14 shrink-0">
         <div className="w-14 h-14 rounded-full overflow-hidden bg-[#3a3b3c] flex items-center justify-center text-xl font-bold">
           {item.actorAvatarUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img src={item.actorAvatarUrl} alt="" className="w-full h-full object-cover" />
           ) : (
             item.actorName ? item.actorName.charAt(0).toUpperCase() : <BellIcon />

@@ -8,7 +8,7 @@ export function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
   
   if (!sharedAudioCtx) {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (AudioContextClass) {
       sharedAudioCtx = new AudioContextClass();
     }

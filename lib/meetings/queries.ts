@@ -292,6 +292,7 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     
   const activeTeamIds = new Set((activeMeetings || []).map(m => m.team_id).filter(Boolean));
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return upcoming.map((row: any) => ({
     id: row.id,
     orgId: row.org_id,

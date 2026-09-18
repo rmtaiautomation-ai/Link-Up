@@ -836,7 +836,7 @@ export async function updateMeetingStatus(
     }
   }
 
-  const updates: any = { status };
+  const updates: { status: string; started_at?: string } = { status };
   if (status === "in_progress") {
     updates.started_at = new Date().toISOString();
   }
