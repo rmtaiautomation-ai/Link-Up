@@ -84,6 +84,11 @@ export function MeetingRoom({
 
   return (
     <div className="flex flex-col h-full w-full relative bg-slate-950">
+      {/* Debug Overlay */}
+      <div className="absolute top-4 left-4 z-50 bg-black/75 text-white text-xs px-3 py-1.5 rounded-lg border border-white/20 font-mono select-all">
+        Room: {roomId}
+      </div>
+
       {/* Jitsi IFrame */}
       <div className="flex-1 w-full bg-slate-950 overflow-hidden">
         <JitsiMeeting
