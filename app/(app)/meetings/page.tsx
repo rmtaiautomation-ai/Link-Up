@@ -5,7 +5,7 @@ import { getActiveMeetings, getUpcomingClientMeetings } from "@/lib/meetings/que
 import { createClient } from "@/lib/supabase/server";
 import { MeetingIcon } from "@/components/icons";
 import { StartMeetingButton } from "./StartMeetingButton";
-import { ClientMeetingCard } from "./ClientMeetingCard";
+import { ClientMeetingList } from "./ClientMeetingList";
 
 export const metadata: Metadata = { title: "Meetings" };
 
@@ -75,19 +75,11 @@ export default async function MeetingsPage() {
       )}
 
       {clientMeetings.length > 0 && (
-        <div className="mb-12">
-          <h2 className="text-xl font-medium text-slate-200 mb-4">Upcoming Client Meetings</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {clientMeetings.map((m) => (
-              <ClientMeetingCard
-                key={m.id}
-                meeting={m}
-                isAdmin={isAdmin}
-                teams={orgTeams}
-              />
-            ))}
-          </div>
-        </div>
+        <ClientMeetingList
+          clientMeetings={clientMeetings}
+          isAdmin={isAdmin}
+          teams={orgTeams}
+        />
       )}
 
       {activeMeetings.length === 0 && clientMeetings.length === 0 && (

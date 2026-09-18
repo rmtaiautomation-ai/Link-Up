@@ -38,23 +38,33 @@ export function ClientMeetingCard({
       } flex flex-col justify-between`}
     >
       <div>
-        <h3 className="font-medium text-slate-200">
-          {meeting.clientName} {meeting.clientCompany ? `— ${meeting.clientCompany}` : ""}
+        <h3 className="font-medium text-slate-200 text-lg tracking-tight">
+          {meeting.clientName}
         </h3>
+        {meeting.clientCompany && (
+          <div className="flex items-center gap-1.5 mt-1 text-sm font-medium text-slate-300">
+            <span aria-hidden="true" className="text-slate-500">🏢</span>
+            <span>{meeting.clientCompany}</span>
+          </div>
+        )}
         <p className="text-sm text-slate-400 mt-1">{meeting.title}</p>
-        <div className="flex items-center justify-between mt-3">
-          <p className="text-sm text-slate-500">
-            {meeting.startsAt
-              ? new Date(meeting.startsAt).toLocaleString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })
-              : meeting.startedAt
-                ? formatRelativeTime(meeting.startedAt)
-                : "Scheduled"}
-          </p>
+        <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center gap-1.5 text-sm text-slate-300 bg-slate-800/50 px-2.5 py-1 rounded-md border border-slate-700/50">
+            <span aria-hidden="true" className="text-blue-400">📅</span>
+            <span>
+              {meeting.startsAt
+                ? new Date(meeting.startsAt).toLocaleString(undefined, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : meeting.startedAt
+                  ? formatRelativeTime(meeting.startedAt)
+                  : "Scheduled"}
+            </span>
+          </div>
           <span
             className={`px-2 py-0.5 rounded text-xs font-medium ${
               isWaiting
@@ -103,7 +113,7 @@ export function ClientMeetingCard({
           )}
         </div>
         
-        <div className="mt-4 pt-3 border-t border-slate-800/60">
+        <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between">
           <button
             onClick={() => {
               const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
@@ -114,6 +124,10 @@ export function ClientMeetingCard({
           >
             📋 Copy Guest Link
           </button>
+          
+          <span className="text-xs text-slate-500">
+            Booked: {new Date(meeting.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          </span>
         </div>
       </div>
       
