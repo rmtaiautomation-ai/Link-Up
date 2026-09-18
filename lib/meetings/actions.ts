@@ -208,6 +208,28 @@ export async function createTeamMeeting(
     .from("meeting_participants")
     .insert({ meeting_id: meetingId, user_id: viewer.userId });
 
+  // Ring all other active team members
+  const { data: members } = await supabase
+    .from("team_members")
+    .select("user_id")
+    .eq("team_id", parsedTeam.data)
+    .is("removed_at", null);
+
+  if (members && members.length > 0) {
+    const signalsToInsert = members
+      .filter((m) => m.user_id !== viewer.userId)
+      .map((m) => ({
+        meeting_id: meetingId,
+        caller_id: viewer.userId,
+        callee_id: m.user_id,
+        status: "ringing",
+      }));
+
+    if (signalsToInsert.length > 0) {
+      await supabase.from("call_signals").insert(signalsToInsert);
+    }
+  }
+
   revalidatePath("/meetings");
 
   return {
@@ -386,7 +408,7 @@ export async function declineCall(
 
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, callee_id, meeting_id, status")
+    .select("id, callee_id, meeting_id, status, meetings!inner(meeting_type)")
     .eq("id", parsedId.data)
     .single();
 
@@ -394,12 +416,15 @@ export async function declineCall(
     return { ok: false, error: "Call not found." };
   }
 
-  const sig = signal as {
+  const sig = signal as unknown as {
     id: string;
     callee_id: string;
     meeting_id: string;
     status: string;
+    meetings: any;
   };
+
+  const meetingType = Array.isArray(sig.meetings) ? sig.meetings[0]?.meeting_type : sig.meetings?.meeting_type;
 
   if (sig.callee_id !== viewer.userId) {
     return { ok: false, error: "You are not the intended recipient of this call." };
@@ -421,11 +446,13 @@ export async function declineCall(
     };
   }
 
-  // Mark the meeting as declined too
-  await supabase
-    .from("meetings")
-    .update({ status: "declined", ended_at: new Date().toISOString() })
-    .eq("id", sig.meeting_id);
+  // Mark the meeting as declined too, unless it's a team meeting
+  if (meetingType !== "team_meeting") {
+    await supabase
+      .from("meetings")
+      .update({ status: "declined", ended_at: new Date().toISOString() })
+      .eq("id", sig.meeting_id);
+  }
 
   return { ok: true };
 }
@@ -451,7 +478,7 @@ export async function cancelCall(
 
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, caller_id, callee_id, meeting_id, status")
+    .select("id, caller_id, callee_id, meeting_id, status, meetings!inner(meeting_type)")
     .eq("id", parsedId.data)
     .single();
 
@@ -459,13 +486,16 @@ export async function cancelCall(
     return { ok: false, error: "Call not found." };
   }
 
-  const sig = signal as {
+  const sig = signal as unknown as {
     id: string;
     caller_id: string;
     callee_id: string;
     meeting_id: string;
     status: string;
+    meetings: any;
   };
+
+  const meetingType = Array.isArray(sig.meetings) ? sig.meetings[0]?.meeting_type : sig.meetings?.meeting_type;
 
   if (sig.caller_id !== viewer.userId) {
     return { ok: false, error: "You did not initiate this call." };
@@ -480,23 +510,25 @@ export async function cancelCall(
     .update({ status: "cancelled", responded_at: new Date().toISOString() })
     .eq("id", parsedId.data);
 
-  await supabase
-    .from("meetings")
-    .update({ status: "ended", ended_at: new Date().toISOString() })
-    .eq("id", sig.meeting_id);
+  if (meetingType !== "team_meeting") {
+    await supabase
+      .from("meetings")
+      .update({ status: "ended", ended_at: new Date().toISOString() })
+      .eq("id", sig.meeting_id);
 
-  // Add call_log to chat
-  const { data: convId } = await supabase.rpc("open_direct_conversation", {
-    p_other_user_id: sig.callee_id,
-  });
-
-  if (convId) {
-    await supabase.from("messages").insert({
-      conversation_id: convId as string,
-      sender_id: viewer.userId,
-      body: JSON.stringify({ event: "cancelled" }),
-      kind: "call_log",
+    // Add call_log to chat
+    const { data: convId } = await supabase.rpc("open_direct_conversation", {
+      p_other_user_id: sig.callee_id,
     });
+
+    if (convId) {
+      await supabase.from("messages").insert({
+        conversation_id: convId as string,
+        sender_id: viewer.userId,
+        body: JSON.stringify({ event: "cancelled" }),
+        kind: "call_log",
+      });
+    }
   }
 
   return { ok: true };
@@ -523,7 +555,7 @@ export async function missCall(
 
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, caller_id, callee_id, meeting_id, status")
+    .select("id, caller_id, callee_id, meeting_id, status, meetings!inner(meeting_type)")
     .eq("id", parsedId.data)
     .single();
 
@@ -531,13 +563,16 @@ export async function missCall(
     return { ok: false, error: "Call not found." };
   }
 
-  const sig = signal as {
+  const sig = signal as unknown as {
     id: string;
     caller_id: string;
     callee_id: string;
     meeting_id: string;
     status: string;
+    meetings: any;
   };
+
+  const meetingType = Array.isArray(sig.meetings) ? sig.meetings[0]?.meeting_type : sig.meetings?.meeting_type;
 
   if (sig.caller_id !== viewer.userId) {
     return { ok: false, error: "You did not initiate this call." };
@@ -552,10 +587,26 @@ export async function missCall(
     .update({ status: "missed", responded_at: new Date().toISOString() })
     .eq("id", parsedId.data);
 
-  await supabase
-    .from("meetings")
-    .update({ status: "missed", ended_at: new Date().toISOString() })
-    .eq("id", sig.meeting_id);
+  if (meetingType !== "team_meeting") {
+    await supabase
+      .from("meetings")
+      .update({ status: "missed", ended_at: new Date().toISOString() })
+      .eq("id", sig.meeting_id);
+
+    // Add call_log to direct chat
+    const { data: convId } = await supabase.rpc("open_direct_conversation", {
+      p_other_user_id: sig.callee_id,
+    });
+
+    if (convId) {
+      await supabase.from("messages").insert({
+        conversation_id: convId as string,
+        sender_id: viewer.userId,
+        body: JSON.stringify({ event: "missed" }),
+        kind: "call_log",
+      });
+    }
+  }
 
   // Send missed_call notification to callee
   await supabase.from("notifications").insert({
@@ -568,20 +619,6 @@ export async function missCall(
     related_type: "meeting",
     related_id: sig.meeting_id,
   });
-
-  // Add call_log to chat
-  const { data: convId } = await supabase.rpc("open_direct_conversation", {
-    p_other_user_id: sig.callee_id,
-  });
-
-  if (convId) {
-    await supabase.from("messages").insert({
-      conversation_id: convId as string,
-      sender_id: viewer.userId,
-      body: JSON.stringify({ event: "missed" }),
-      kind: "call_log",
-    });
-  }
 
   return { ok: true };
 }
