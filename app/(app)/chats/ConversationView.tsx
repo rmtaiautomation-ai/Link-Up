@@ -461,6 +461,55 @@ export function ConversationView({
               <PhoneIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
             </button>
           )}
+          {kind === "team" && targetId && (
+            <button
+              type="button"
+              disabled={isCalling}
+              onClick={async () => {
+                if (isCalling) return;
+                setIsCalling(true);
+                
+                const newWindow = window.open('about:blank', '_blank');
+                if (newWindow) {
+                  newWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head><title>Starting team meeting...</title></head>
+                    <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
+                      <div style="display: flex; flex-direction: column; align-items: center;">
+                        <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Starting team meeting...</h2>
+                        <p style="color: #94a3b8;">Initializing...</p>
+                      </div>
+                    </body>
+                    </html>
+                  `);
+                }
+
+                const res = await createTeamMeeting(targetId);
+                setIsCalling(false);
+                
+                if (res.ok && res.data) {
+                  const meetingId = res.data.meetingId;
+                  const returnTo = window.location.pathname + window.location.search;
+                  const url = `/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`;
+                  if (newWindow) {
+                    newWindow.location.href = url;
+                  } else {
+                    window.open(url, '_blank');
+                  }
+                } else if (!res.ok) {
+                  if (newWindow) newWindow.close();
+                  setCallNotice(res.error || "Failed to start meeting");
+                  setTimeout(() => setCallNotice(null), 4000);
+                }
+              }}
+              aria-label={`Start team meeting with ${title}`}
+              title={`Start team meeting with ${title}`}
+              className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <PhoneIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
+            </button>
+          )}
         </div>
       </header>
 
