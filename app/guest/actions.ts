@@ -101,5 +101,5 @@ export async function lookupMeetingByEmail(email: string) {
     return { ok: false, error: "No upcoming meetings found for this email" };
   }
 
-  return { ok: true, bookingUid: meetings[0].booking_uid };
+  return { ok: true, bookingUid: meetings[0]!.booking_uid };
 }
