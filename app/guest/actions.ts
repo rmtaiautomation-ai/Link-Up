@@ -93,7 +93,7 @@ export async function lookupMeetingByEmail(email: string) {
     .from("meetings")
     .select("booking_uid")
     .eq("client_id", client.id)
-    .in("status", ["scheduled", "in_progress", "active"])
+    .in("status", ["scheduled", "waiting", "in_progress", "active"])
     .order("starts_at", { ascending: false })
     .limit(1);
 
