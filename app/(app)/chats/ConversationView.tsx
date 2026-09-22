@@ -456,9 +456,9 @@ export function ConversationView({
               }}
               aria-label={`Start call with ${title}`}
               title={`Start call with ${title}`}
-              className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex h-16 w-16 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <PhoneIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
+              <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />
             </button>
           )}
           {kind === "team" && targetId && (
@@ -505,9 +505,9 @@ export function ConversationView({
               }}
               aria-label={`Start team meeting with ${title}`}
               title={`Start team meeting with ${title}`}
-              className="flex h-14 w-14 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex h-16 w-16 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <PhoneIcon width={28} height={28} fill="currentColor" strokeWidth={2} />
+              <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />
             </button>
           )}
         </div>
