@@ -31,6 +31,7 @@ import { AttachmentCard, VoicePlayer } from "./AttachmentContent";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { OfflineBanner } from "./OfflineBanner";
 import { TeamMeetingNotice } from "@/components/meetings/TeamMeetingNotice";
+import { playSendSound, playReceiveSound } from "@/lib/chat/sounds";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -222,6 +223,7 @@ export function ConversationView({
 
           if (row.sender_id !== viewerId) {
             void markDelivered([row.id]);
+            playReceiveSound();
           }
         },
       )
@@ -316,6 +318,7 @@ export function ConversationView({
     if (!body || isPending) return;
     setError(null);
     setDraft("");
+    playSendSound();
 
     // Spec §39: never silently lose a typed message. Offline, or a genuine network
     // failure (not a rejected-by-the-server ActionResult), both queue it for the

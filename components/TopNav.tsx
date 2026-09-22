@@ -7,6 +7,7 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { BellIcon, SettingsIcon } from "@/components/icons";
+import { playReceiveSound } from "@/lib/chat/sounds";
 import { createClient } from "@/lib/supabase/client";
 import { signOut } from "@/lib/auth/actions";
 
@@ -53,13 +54,17 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
             table: "notifications",
             filter: `user_id=eq.${viewer.userId}`,
           },
-          async () => {
+          async (payload) => {
             const { count: newCount } = await supabase
               .from("notifications")
               .select("id", { count: "exact", head: true })
               .eq("user_id", viewer.userId)
               .is("read_at", null);
             setUnreadCount(newCount ?? 0);
+            
+            if (payload.eventType === "INSERT") {
+              playReceiveSound();
+            }
           },
         )
         .subscribe();
