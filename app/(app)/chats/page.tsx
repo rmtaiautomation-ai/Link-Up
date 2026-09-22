@@ -53,6 +53,7 @@ export default async function ChatsPage({
         id: info.id,
         title: info.title,
         kind: info.kind,
+        targetId: info.targetId,
         messages,
       };
     }

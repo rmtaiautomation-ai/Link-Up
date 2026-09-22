@@ -226,7 +226,11 @@ export async function createTeamMeeting(
       }));
 
     if (signalsToInsert.length > 0) {
-      await supabase.from("call_signals").insert(signalsToInsert);
+      await Promise.all(
+        signalsToInsert.map((signal) =>
+          supabase.from("call_signals").insert(signal)
+        )
+      );
     }
   }
 
