@@ -394,7 +394,7 @@ export function ConversationView({
       className="flex h-full flex-col overflow-hidden bg-chat-surface text-chat-surface-fg relative"
     >
 
-      <header className="flex items-center justify-between border-b border-chat-border px-6 py-4 shadow-sm z-10 bg-chat-surface">
+      <header className="flex items-center justify-between px-6 py-4 z-10 bg-chat-surface">
         <div className="flex items-center gap-3 min-w-0">
           {kind === "team" ? (
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">

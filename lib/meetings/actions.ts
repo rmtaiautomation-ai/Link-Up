@@ -142,12 +142,15 @@ export async function createCall(
   });
 
   if (convId) {
-    await supabase.from("messages").insert({
+    const { error: insertError } = await supabase.from("messages").insert({
       conversation_id: convId as string,
       sender_id: callerId,
       body: JSON.stringify({ event: "started" }),
       kind: "call_log",
     });
+    if (insertError) {
+      console.error("Failed to insert call started log:", insertError);
+    }
   }
 
   return {
