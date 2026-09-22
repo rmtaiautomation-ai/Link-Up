@@ -47,9 +47,13 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
 
           const isMsg = row.kind === "message" || row.kind === "team_message";
 
-          // If it's a message and we are looking at the chat, play sound but ignore pop-up
+          // If it's a message and we are looking at the chat AND the window is focused, play sound but ignore pop-up
           if (isMsg) {
-            if (window.location.pathname === "/chats" && window.location.search.includes(row.related_id || "")) {
+            if (
+              window.location.pathname === "/chats" &&
+              window.location.search.includes(row.related_id || "") &&
+              document.hasFocus()
+            ) {
                playMessageSound();
                return; 
             }
