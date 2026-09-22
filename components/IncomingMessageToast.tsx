@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-
-import { getAudioContext, setupAudioUnlock } from "@/lib/audio";
+import { setupAudioUnlock, playNotificationSound, playMessageSound } from "@/lib/audio";
 
 type ToastMessage = {
   id: string;
@@ -18,32 +17,6 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
 
   useEffect(() => {
     setupAudioUnlock();
-  }, []);
-
-  const playDing = useCallback(() => {
-    const ctx = getAudioContext();
-    if (!ctx || ctx.state !== "running") return;
-
-    try {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      
-      // A pleasant "ding" sound
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
-      osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.5);
-      
-      gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-      
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.5);
-    } catch (err) {
-      console.error("Audio API error:", err);
-    }
   }, []);
 
   useEffect(() => {
@@ -72,11 +45,20 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
           
           if (row.actor_id === viewerId) return; // Ignore if we somehow triggered it ourselves
 
-          // If it's a message and we are looking at the chat, ignore it
-          if (row.kind === "message" || row.kind === "team_message") {
+          const isMsg = row.kind === "message" || row.kind === "team_message";
+
+          // If it's a message and we are looking at the chat, play sound but ignore pop-up
+          if (isMsg) {
             if (window.location.pathname === "/chats" && window.location.search.includes(row.related_id || "")) {
+               playMessageSound();
                return; 
             }
+          }
+
+          if (isMsg) {
+            playMessageSound();
+          } else {
+            playNotificationSound();
           }
 
           const newToast: ToastMessage = {
@@ -88,7 +70,6 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
           };
           
           setMessages((prev) => [...prev, newToast]);
-          playDing();
           
           // Auto-dismiss after 7 seconds
           setTimeout(() => {
@@ -101,7 +82,7 @@ export function IncomingMessageToast({ viewerId }: { viewerId: string }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [viewerId, playDing]);
+  }, [viewerId]);
 
   if (messages.length === 0) return null;
 
