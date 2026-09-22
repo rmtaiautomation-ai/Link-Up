@@ -760,6 +760,7 @@ function MessageBubble({
     const isEnded = payload.event === "ended";
     const isMissed = payload.event === "missed";
     const isCancelled = payload.event === "cancelled";
+    const isStarted = payload.event === "started";
 
     let label = "Call";
     if (isEnded && payload.durationSeconds !== undefined) {
@@ -772,6 +773,8 @@ function MessageBubble({
       label = "Missed call";
     } else if (isCancelled) {
       label = "Cancelled call";
+    } else if (isStarted) {
+      label = "Call started";
     }
 
     const timeStr = new Date(message.createdAt).toLocaleString(undefined, { 

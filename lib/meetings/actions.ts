@@ -136,6 +136,20 @@ export async function createCall(
     };
   }
 
+  // Add call_log to chat
+  const { data: convId } = await supabase.rpc("open_direct_conversation", {
+    p_other_user_id: calleeId,
+  });
+
+  if (convId) {
+    await supabase.from("messages").insert({
+      conversation_id: convId as string,
+      sender_id: callerId,
+      body: JSON.stringify({ event: "started" }),
+      kind: "call_log",
+    });
+  }
+
   return {
     ok: true,
     data: buildRoomInfo(meetingId, roomId, viewer.fullName ?? viewer.email),
@@ -235,6 +249,16 @@ export async function createTeamMeeting(
   }
 
   revalidatePath("/meetings");
+
+  const { data: convId } = await supabase.rpc("team_conversation_id", { p_team_id: parsedTeam.data });
+  if (convId) {
+    await supabase.from("messages").insert({
+      conversation_id: convId as string,
+      sender_id: viewer.userId,
+      body: JSON.stringify({ event: "started" }),
+      kind: "call_log",
+    });
+  }
 
   return {
     ok: true,
@@ -708,7 +732,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
       if (convId) {
         await supabase.from("messages").insert({
           conversation_id: convId as string,
-          sender_id: m.host_id,
+          sender_id: access.viewer.userId,
           body: JSON.stringify({ event: "ended", durationSeconds }),
           kind: "call_log",
         });
