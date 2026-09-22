@@ -146,7 +146,7 @@ export async function getRecentChats(userId: string, limit = 4): Promise<ChatPre
       .limit(limit),
     supabase
       .from("messages")
-      .select("conversation_id, body, created_at, sender:profiles(full_name, email)")
+      .select("conversation_id, body, created_at, sender:profiles!messages_sender_id_fkey(full_name, email)")
       .in("conversation_id", conversationIds)
       .order("created_at", { ascending: false }),
   ]);

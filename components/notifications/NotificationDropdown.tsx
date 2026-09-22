@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { NotificationItem, formatRelativeTime, getNotificationTargetHref } from "@/lib/notifications/types";
 import { createClient } from "@/lib/supabase/client";
-import { markNotificationRead } from "@/lib/notifications/actions";
+import { markNotificationRead, markAllNotificationsRead } from "@/lib/notifications/actions";
 import { BellIcon, ChatIcon, MeetingIcon, CheckCircleIcon, PhoneIcon, MoreIcon } from "@/components/icons";
 
 function getKindIcon(kind: NotificationItem["kind"]) {
@@ -59,6 +59,12 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
         .limit(10);
 
       if (data && !error) {
+        // Mark all as read silently in the background when the dropdown opens
+        const hasUnread = data.some((row: any) => !row.read_at);
+        if (hasUnread) {
+          void markAllNotificationsRead();
+        }
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const formatted = data.map((row: any) => {
           const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
