@@ -119,6 +119,9 @@ export async function POST(request: Request) {
 
       // 3. Create Meeting
       const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
+      const extractedNotes = payload.responses?.notes || payload.description || "";
+      const extractedEmail = attendee.email;
+      
       const { data: meeting, error: meetingError } = await supabase
         .from("meetings")
         .insert({
@@ -131,7 +134,7 @@ export async function POST(request: Request) {
           starts_at: payload.startTime,
           ends_at: payload.endTime,
           timezone: attendee.timeZone || "UTC",
-          notes: payload.description || "",
+          notes: extractedNotes,
           room_id: roomId,
           team_id: teamId,
         })
