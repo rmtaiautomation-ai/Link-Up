@@ -42,6 +42,7 @@ export default async function ChatsPage({
     id: string;
     title: string;
     kind: "direct" | "team";
+    targetId?: string;
     messages: Awaited<ReturnType<typeof getConversationMessages>>;
   } | null = null;
 
