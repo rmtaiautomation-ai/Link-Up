@@ -25,7 +25,10 @@ export function MeetingPageClient({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const handleLeave = () => {
+  const handleLeave = async () => {
+    if (meetingType === "call") {
+      await endMeeting(meetingId);
+    }
     const returnTo = searchParams.get("returnTo");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     router.replace((returnTo || "/meetings") as any);
