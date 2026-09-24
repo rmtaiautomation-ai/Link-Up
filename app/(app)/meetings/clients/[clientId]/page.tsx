@@ -10,7 +10,8 @@ import { ClientNotesArea } from "@/components/clients/ClientNotesArea";
 
 export const metadata: Metadata = { title: "Client Record" };
 
-export default async function ClientRecordPage({ params }: { params: { clientId: string } }) {
+export default async function ClientRecordPage(props: { params: Promise<{ clientId: string }> }) {
+  const params = await props.params;
   const access = await getAccessState();
   if (access.kind !== "allowed") return null;
 
