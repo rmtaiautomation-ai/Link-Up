@@ -5,7 +5,16 @@
  * https://jitsi.github.io/handbook/docs/dev-guide/dev-guide-iframe/
  */
 
-export const JITSI_DOMAIN = "meet.jit.si";
+export const JITSI_DOMAIN = "8x8.vc";
+
+export function getJitsiRoomName(roomId: string): string {
+  const appId = process.env.NEXT_PUBLIC_JAAS_APP_ID;
+  if (!appId) {
+    console.warn("NEXT_PUBLIC_JAAS_APP_ID is not set. Falling back to plain room ID, which may not work with JaaS.");
+    return roomId;
+  }
+  return `${appId}/${roomId}`;
+}
 
 export function getJitsiConfig(displayName: string, email: string) {
   return {

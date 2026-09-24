@@ -33,8 +33,12 @@ export function ClientMeetingCard({
 
   return (
     <div
-      className={`p-5 rounded-xl border ${
-        isWaiting ? "border-amber-500/50 bg-amber-950/20" : "border-slate-800 bg-slate-900/50"
+      className={`p-5 rounded-xl border transition-all duration-300 ${
+        isWaiting 
+          ? "border-white bg-slate-900/80 shadow-[0_0_15px_rgba(255,255,255,0.4)] animate-pulse" 
+          : inProgress
+            ? "border-emerald-500/50 bg-emerald-950/20"
+            : "border-slate-800 bg-slate-900/50"
       } flex flex-col justify-between`}
     >
       <div>
@@ -68,7 +72,7 @@ export function ClientMeetingCard({
           <span
             className={`px-2 py-0.5 rounded text-xs font-medium ${
               isWaiting
-                ? "bg-amber-500/20 text-amber-300"
+                ? "bg-white/20 text-white animate-pulse"
                 : inProgress
                   ? "bg-emerald-500/20 text-emerald-300"
                   : "bg-slate-800 text-slate-400"

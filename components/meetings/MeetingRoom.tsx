@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 
 import { JitsiMeeting } from "@jitsi/react-sdk";
-import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
+import { getJitsiConfig, JITSI_DOMAIN, getJitsiRoomName } from "@/lib/meetings/jitsi-config";
 
 type MeetingRoomProps = {
   roomId: string;
@@ -93,7 +93,7 @@ export function MeetingRoom({
       <div className="flex-1 w-full bg-slate-950 overflow-hidden">
         <JitsiMeeting
           domain={JITSI_DOMAIN}
-          roomName={roomId}
+          roomName={getJitsiRoomName(roomId)}
           configOverwrite={jitsiConfig.configOverwrite}
           interfaceConfigOverwrite={jitsiConfig.interfaceConfigOverwrite}
           userInfo={jitsiConfig.userInfo}

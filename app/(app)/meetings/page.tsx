@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MeetingIcon } from "@/components/icons";
 import { StartMeetingButton } from "./StartMeetingButton";
 import { ClientMeetingList } from "./ClientMeetingList";
+import { MeetingsSectionTabs } from "@/components/meetings/MeetingsSectionTabs";
 
 export const metadata: Metadata = { title: "Meetings" };
 
@@ -39,6 +40,8 @@ export default async function MeetingsPage() {
         </div>
         <StartMeetingButton />
       </div>
+
+      <MeetingsSectionTabs active="meetings" />
 
       {activeMeetings.length > 0 && (
         <div className="mb-12">

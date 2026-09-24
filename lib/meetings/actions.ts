@@ -24,7 +24,7 @@ import type { RoomInfo } from "@/lib/meetings/types";
 // Helpers
 // ---------------------------------------------------------------------------
 
-const JITSI_SERVER = "https://meet.jit.si";
+import { JITSI_DOMAIN, getJitsiRoomName } from "./jitsi-config";
 
 const Uuid = z.string().uuid();
 
@@ -45,7 +45,7 @@ function buildRoomInfo(
   return {
     meetingId,
     roomId,
-    jitsiUrl: `${JITSI_SERVER}/${roomId}`,
+    jitsiUrl: `https://${JITSI_DOMAIN}/${getJitsiRoomName(roomId)}`,
     displayName,
   };
 }

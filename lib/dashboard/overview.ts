@@ -42,11 +42,11 @@ export async function getNeedsAttention(orgId: string, userId: string): Promise<
 
     supabase
       .from("client_follow_ups")
-      .select("id, client_name, label, due_on")
-      .eq("org_id", orgId)
-      .eq("owner_user_id", userId)
-      .is("completed_at", null)
-      .lte("due_on", today),
+      .select("id, title, due_date, clients!inner(name, org_id)")
+      .eq("clients.org_id", orgId)
+      .eq("assigned_to_id", userId)
+      .in("status", ["not_started", "in_progress"])
+      .lte("due_date", today),
   ]);
 
   const items: AttentionItem[] = [];
@@ -74,8 +74,8 @@ export async function getNeedsAttention(orgId: string, userId: string): Promise<
     items.push({
       kind: "follow_up_due",
       id: row.id,
-      label: `${row.label} — ${row.client_name}`,
-      sortAt: row.due_on ?? today,
+      label: `${row.title} — ${row.clients?.name || "Client"}`,
+      sortAt: row.due_date ?? today,
     });
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { guestArriveAtMeeting } from "../../actions";
 import { guestCheckStatus } from "./actions";
+import { getJitsiRoomName, JITSI_DOMAIN } from "../../../../lib/meetings/jitsi-config";
 
 export default function GuestMeetingClient({
   meeting,
@@ -40,12 +41,23 @@ export default function GuestMeetingClient({
     return () => clearInterval(interval);
   }, [bookingUid, status]);
 
-  // Jitsi auto-open or button when in_progress
+  // Jitsi auto-open attempt (often blocked by browsers)
   useEffect(() => {
     if (status === "in_progress") {
-      // We provide a link and automatically try to open it
-      const url = `https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`;
-      window.open(url, "_blank");
+      // Browsers often block window.open when triggered by a polling interval.
+      // We still try it, but we update the UI below to rely on a manual click.
+      const roomName = getJitsiRoomName(meeting.room_id);
+      const url = `https://${JITSI_DOMAIN}/${roomName}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`;
+      
+      // Try to open it, but don't rely on it.
+      try {
+        const newWindow = window.open(url, "_blank");
+        if (newWindow) {
+            // Success
+        }
+      } catch (e) {
+        console.error("Popup blocked");
+      }
     }
   }, [status, meeting]);
 
@@ -67,17 +79,17 @@ export default function GuestMeetingClient({
           <div className="w-16 h-16 bg-blue-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
             <div className="w-8 h-8 bg-blue-500 rounded-full animate-pulse"></div>
           </div>
-          <h2 className="text-2xl font-bold text-slate-100 mb-3 tracking-tight">Meeting in Progress</h2>
+          <h2 className="text-2xl font-bold text-slate-100 mb-3 tracking-tight">The Host is Ready!</h2>
           <p className="text-slate-400 mb-8 leading-relaxed">
-            The meeting has opened in a new browser tab. You can safely close this window when you&apos;re done.
+            Your meeting is ready to begin. Please click the button below to join the meeting in a new tab.
           </p>
           <a
-            href={`https://meet.jit.si/${meeting.room_id}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
+            href={`https://${JITSI_DOMAIN}/${getJitsiRoomName(meeting.room_id)}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors"
+            className="inline-flex items-center justify-center px-8 py-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-lg shadow-lg hover:shadow-blue-600/20 transition-all scale-105"
           >
-            Open Meeting Tab Again
+            Join Meeting Now
           </a>
         </div>
       </div>

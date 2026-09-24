@@ -180,18 +180,18 @@ export async function getFollowUps(orgId: string, limit = 5): Promise<FollowUp[]
   const supabase = await createClient();
   const { data } = await supabase
     .from("client_follow_ups")
-    .select("id, client_name, company_name, label, due_on")
-    .eq("org_id", orgId)
-    .is("completed_at", null)
-    .order("due_on", { ascending: true, nullsFirst: false })
+    .select("id, title, due_date, clients!inner(name, company_name, org_id)")
+    .eq("clients.org_id", orgId)
+    .in("status", ["not_started", "in_progress"])
+    .order("due_date", { ascending: true })
     .limit(limit);
 
-  return (data ?? []).map((row) => ({
+  return (data ?? []).map((row: any) => ({
     id: row.id,
-    clientName: row.client_name,
-    companyName: row.company_name,
-    label: row.label,
-    dueOn: row.due_on,
+    clientName: row.clients.name,
+    companyName: row.clients.company_name,
+    label: row.title,
+    dueOn: row.due_date,
   }));
 }
 

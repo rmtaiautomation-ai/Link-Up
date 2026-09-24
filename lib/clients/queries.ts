@@ -1,0 +1,181 @@
+import { createClient } from "@/lib/supabase/server";
+import { getAccessState } from "@/lib/auth/access";
+import type { Client } from "./types";
+
+/**
+ * Get all active clients for the organization, optionally filtered.
+ * Enforces organization isolation automatically via RLS and the org_id filter.
+ */
+export async function getClients({ archived = false }: { archived?: boolean } = {}): Promise<Client[]> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return [];
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("clients")
+    .select(`
+      id,
+      org_id,
+      name,
+      email,
+      company_name,
+      phone,
+      pipeline_stage,
+      outcome,
+      responsible_team_id,
+      last_activity_at,
+      is_archived,
+      created_at,
+      teams ( name )
+    `)
+    .eq("org_id", access.membership.orgId)
+    .eq("is_archived", archived)
+    .order("last_activity_at", { ascending: false });
+
+  if (error || !data) {
+    console.error("Error fetching clients:", error);
+    return [];
+  }
+
+  // Cast and format the DB response
+  return data.map((row: any) => ({
+    id: row.id,
+    orgId: row.org_id,
+    name: row.name,
+    email: row.email,
+    companyName: row.company_name,
+    phone: row.phone,
+    pipelineStage: row.pipeline_stage,
+    outcome: row.outcome,
+    responsibleTeamId: row.responsible_team_id,
+    lastActivityAt: row.last_activity_at,
+    isArchived: row.is_archived,
+    createdAt: row.created_at,
+    responsibleTeamName: row.teams?.name ?? null,
+  })) as Client[];
+}
+
+export async function getClientById(clientId: string) {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { client: null };
+
+  const supabase = await createClient();
+
+  // Get Client
+  const { data: clientData, error: clientError } = await supabase
+    .from("clients")
+    .select(`
+      id, org_id, name, email, company_name, phone, pipeline_stage, outcome, responsible_team_id, last_activity_at, is_archived, created_at,
+      teams ( name )
+    `)
+    .eq("id", clientId)
+    .eq("org_id", access.membership.orgId)
+    .single();
+
+  if (clientError || !clientData) {
+    return { client: null };
+  }
+
+  const client = {
+    id: clientData.id,
+    orgId: clientData.org_id,
+    name: clientData.name,
+    email: clientData.email,
+    companyName: clientData.company_name,
+    phone: clientData.phone,
+    pipelineStage: clientData.pipeline_stage,
+    outcome: clientData.outcome,
+    responsibleTeamId: clientData.responsible_team_id,
+    lastActivityAt: clientData.last_activity_at,
+    isArchived: clientData.is_archived,
+    createdAt: clientData.created_at,
+    responsibleTeamName: clientData.teams?.name ?? null,
+  } as import("./types").Client;
+
+  // Follow-ups
+  const { data: followUpsData } = await supabase
+    .from("client_follow_ups")
+    .select("*, auth_users!assigned_to_id(full_name, email)")
+    .eq("client_id", clientId)
+    .order("due_date", { ascending: true });
+
+  const followUps = (followUpsData || []).map((r: any) => ({
+    id: r.id,
+    clientId: r.client_id,
+    title: r.title,
+    assignedToId: r.assigned_to_id,
+    dueDate: r.due_date,
+    status: r.status,
+    notes: r.notes,
+    createdAt: r.created_at,
+    completedAt: r.completed_at,
+    assignedToName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+  })) as import("./types").ClientFollowUp[];
+
+  // Notes
+  const { data: notesData } = await supabase
+    .from("client_notes")
+    .select("*, auth_users!author_id(full_name, email)")
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+
+  const notes = (notesData || []).map((r: any) => ({
+    id: r.id,
+    clientId: r.client_id,
+    authorId: r.author_id,
+    text: r.text,
+    createdAt: r.created_at,
+    authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+  })) as import("./types").ClientNote[];
+
+  // Activities
+  const { data: activitiesData } = await supabase
+    .from("client_activities")
+    .select("*, auth_users!author_id(full_name, email)")
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+
+  const activities = (activitiesData || []).map((r: any) => ({
+    id: r.id,
+    clientId: r.client_id,
+    authorId: r.author_id,
+    type: r.type,
+    details: r.details,
+    createdAt: r.created_at,
+    authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+  })) as import("./types").ClientActivity[];
+
+  // Meetings (from meetings table)
+  const { data: meetingsData } = await supabase
+    .from("meetings")
+    .select("id, title, status, meeting_type, started_at, starts_at, duration_seconds")
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+
+  return {
+    client,
+    followUps,
+    notes,
+    activities,
+    meetings: meetingsData || [],
+  };
+}
+
+export async function getOrgMembers() {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return [];
+
+  const supabase = await createClient();
+
+  const { data } = await supabase
+    .from("org_members")
+    .select("user_id, auth_users!inner(full_name, email)")
+    .eq("org_id", access.membership.orgId)
+    .is("removed_at", null);
+
+  return (data || []).map((row: any) => ({
+    id: row.user_id,
+    name: row.auth_users?.full_name || row.auth_users?.email || "Unknown"
+  }));
+}
