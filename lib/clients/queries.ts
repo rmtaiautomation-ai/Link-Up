@@ -90,7 +90,7 @@ export async function getClientById(clientId: string) {
     lastActivityAt: clientData.last_activity_at,
     isArchived: clientData.is_archived,
     createdAt: clientData.created_at,
-    responsibleTeamName: clientData.teams?.name ?? null,
+    responsibleTeamName: Array.isArray(clientData.teams) ? (clientData.teams[0] as any)?.name : (clientData.teams as any)?.name ?? null,
   } as import("./types").Client;
 
   // Follow-ups
@@ -149,7 +149,7 @@ export async function getClientById(clientId: string) {
   // Meetings (from meetings table)
   const { data: meetingsData } = await supabase
     .from("meetings")
-    .select("id, title, status, meeting_type, started_at, starts_at, duration_seconds")
+    .select("id, title, status, meeting_type, started_at, starts_at, duration_seconds, created_at")
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });
 
@@ -174,8 +174,19 @@ export async function getOrgMembers() {
     .eq("org_id", access.membership.orgId)
     .is("removed_at", null);
 
-  return (data || []).map((row: any) => ({
-    id: row.user_id,
-    name: row.auth_users?.full_name || row.auth_users?.email || "Unknown"
-  }));
+  return (data || []).map((row: any) => {
+    // Determine the name
+    let name = "Unknown";
+    if (row.auth_users) {
+      if (Array.isArray(row.auth_users)) {
+        name = row.auth_users[0]?.full_name || row.auth_users[0]?.email || "Unknown";
+      } else {
+        name = row.auth_users.full_name || row.auth_users.email || "Unknown";
+      }
+    }
+    return {
+      id: row.user_id,
+      name
+    };
+  });
 }

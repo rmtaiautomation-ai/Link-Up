@@ -70,11 +70,16 @@ export async function getNeedsAttention(orgId: string, userId: string): Promise<
     });
   }
 
-  for (const row of overdueFollowUps.data ?? []) {
+  for (const r of overdueFollowUps.data ?? []) {
+    const row = r as any;
+    let clientName = "Client";
+    if (row.clients) {
+      clientName = Array.isArray(row.clients) ? row.clients[0]?.name : row.clients.name;
+    }
     items.push({
       kind: "follow_up_due",
       id: row.id,
-      label: `${row.title} — ${row.clients?.name || "Client"}`,
+      label: `${row.title} — ${clientName || "Client"}`,
       sortAt: row.due_date ?? today,
     });
   }

@@ -91,7 +91,7 @@ export async function updateClientStatus(clientId: string, pipelineStage: string
   // Record activity
   await supabase.from("client_activities").insert({
     client_id: clientId,
-    author_id: access.membership.userId,
+    author_id: access.viewer.userId,
     type: "pipeline_updated",
     details: { pipelineStage, outcome }
   });
@@ -113,7 +113,7 @@ export async function addClientNote(clientId: string, text: string) {
     .from("client_notes")
     .insert({
       client_id: clientId,
-      author_id: access.membership.userId,
+      author_id: access.viewer.userId,
       text: text
     });
 
@@ -125,7 +125,7 @@ export async function addClientNote(clientId: string, text: string) {
   // Record activity
   await supabase.from("client_activities").insert({
     client_id: clientId,
-    author_id: access.membership.userId,
+    author_id: access.viewer.userId,
     type: "note_added"
   });
 
@@ -160,13 +160,13 @@ export async function addFollowUp(clientId: string, title: string, dueDate: stri
   // Record activity
   await supabase.from("client_activities").insert({
     client_id: clientId,
-    author_id: access.membership.userId,
+    author_id: access.viewer.userId,
     type: "follow_up_created",
     details: { title }
   });
 
   // Create a notification for the assigned user (if it's not the creator themselves)
-  if (assignedToId !== access.membership.userId) {
+  if (assignedToId !== access.viewer.userId) {
     await supabase.from("notifications").insert({
       org_id: access.membership.orgId,
       user_id: assignedToId,
@@ -212,7 +212,7 @@ export async function updateFollowUpStatus(clientId: string, followUpId: string,
   // Record activity
   await supabase.from("client_activities").insert({
     client_id: clientId,
-    author_id: access.membership.userId,
+    author_id: access.viewer.userId,
     type: "follow_up_updated",
     details: { status }
   });
