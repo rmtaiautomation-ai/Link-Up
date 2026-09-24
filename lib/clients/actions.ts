@@ -36,6 +36,35 @@ export async function archiveClient(clientId: string) {
 }
 
 /**
+ * Restore a client
+ */
+export async function restoreClient(clientId: string) {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "Unauthorized" };
+
+  if (access.membership.role !== "primary_admin" && access.membership.role !== "administrator") {
+    return { ok: false, error: "Only administrators can restore clients" };
+  }
+
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("clients")
+    .update({ is_archived: false })
+    .eq("id", clientId)
+    .eq("org_id", access.membership.orgId);
+
+  if (error) {
+    console.error("Error restoring client:", error);
+    return { ok: false, error: "Failed to restore client" };
+  }
+
+  revalidatePath("/meetings/clients");
+  revalidatePath(`/meetings/clients/${clientId}`);
+  return { ok: true };
+}
+
+/**
  * Update Client Pipeline / Outcome
  */
 export async function updateClientStatus(clientId: string, pipelineStage: string, outcome: string | null) {
