@@ -67,15 +67,25 @@ async function makeBooking(orgId: string) {
   return data.id as string;
 }
 
+async function makeClient(orgId: string) {
+  const { data, error } = await admin
+    .from("clients")
+    .insert({ org_id: orgId, name: "Smith Electric", email: "smith" + Math.random() + "@example.com" })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`makeClient: ${error?.message}`);
+  return data.id as string;
+}
+
 async function makeFollowUp(orgId: string, ownerUserId: string) {
+  const clientId = await makeClient(orgId);
   const { data, error } = await admin
     .from("client_follow_ups")
     .insert({
-      org_id: orgId,
-      client_name: "Smith Electric",
-      label: "Follow-Up Today",
-      due_on: new Date().toISOString().slice(0, 10),
-      owner_user_id: ownerUserId,
+      client_id: clientId,
+      title: "Follow-Up Today",
+      due_date: new Date().toISOString(),
+      assigned_to_id: ownerUserId,
     })
     .select("id")
     .single();

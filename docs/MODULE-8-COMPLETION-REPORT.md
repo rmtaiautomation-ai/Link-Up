@@ -19,7 +19,7 @@
 | Client Outcome | PASS | Strict adherence to the 8 approved outcome choices |
 | Follow-Up Task Structure | PASS | Records support Title, Client, Assignee, Due Date, Status, and Notes |
 | Follow-Up Statuses | PASS | Strictly constrained to: Not Started, In Progress, Completed, Cancelled |
-| Automatic & Manual Assignment | PASS | Defaults to current user, supports reallocation across the org |
+| Automatic assignment based on responsible client/meeting owner | PASS | Defaults to meeting owner or responsible team fallback, supports manual reassignment |
 | Dashboard Active Follow-Ups | PASS | Dashboard actively streams incomplete follow-ups assigned to the org |
 | Smart Overview Integration | PASS | Follow-ups due today or overdue automatically flag the user in the top banner |
 | Notifications Integration | PASS | Assigning a task routes through Module 5 notifications |

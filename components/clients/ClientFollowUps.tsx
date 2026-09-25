@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ClientFollowUp } from "@/lib/clients/types";
-import { addFollowUp, updateFollowUpStatus } from "@/lib/clients/actions";
+import { addFollowUp, updateFollowUpStatus, updateFollowUpAssignee } from "@/lib/clients/actions";
 
 export function ClientFollowUps({ 
   clientId, 
@@ -20,9 +20,9 @@ export function ClientFollowUps({
   const [isPending, setIsPending] = useState(false);
 
   const handleAdd = async () => {
-    if (!title || !dueDate || !assignedToId) return;
+    if (!title || !dueDate) return;
     setIsPending(true);
-    await addFollowUp(clientId, title, dueDate, assignedToId);
+    await addFollowUp(clientId, title, dueDate, assignedToId || null);
     setTitle("");
     setDueDate("");
     setAssignedToId("");
@@ -33,6 +33,13 @@ export function ClientFollowUps({
   const handleStatusChange = async (taskId: string, status: "not_started" | "in_progress" | "completed" | "cancelled") => {
     setIsPending(true);
     await updateFollowUpStatus(clientId, taskId, status);
+    setIsPending(false);
+  };
+
+  const handleAssigneeChange = async (taskId: string, newAssigneeId: string) => {
+    if (!newAssigneeId) return;
+    setIsPending(true);
+    await updateFollowUpAssignee(clientId, taskId, newAssigneeId);
     setIsPending(false);
   };
 
@@ -77,7 +84,7 @@ export function ClientFollowUps({
                 onChange={(e) => setAssignedToId(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-200 focus:ring-1 focus:ring-blue-500"
               >
-                <option value="">-- Select Member --</option>
+                <option value="">Auto-assign to responsible person</option>
                 {orgMembers.map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
@@ -87,7 +94,7 @@ export function ClientFollowUps({
           <div className="flex justify-end">
             <button 
               onClick={handleAdd}
-              disabled={isPending || !title || !dueDate || !assignedToId}
+              disabled={isPending || !title || !dueDate}
               className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50"
             >
               {isPending ? "Saving..." : "Save Task"}
@@ -104,7 +111,19 @@ export function ClientFollowUps({
             <div key={task.id} className="p-4 rounded-lg bg-slate-800/50 border border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <div className="font-medium text-slate-200 text-sm">{task.title}</div>
-                <div className="text-xs text-slate-400 mt-1">Due: {new Date(task.dueDate).toLocaleDateString()} • Assigned to: {task.assignedToName}</div>
+                <div className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                  <span>Due: {new Date(task.dueDate).toLocaleDateString()} • Assigned to:</span>
+                  <select
+                    disabled={isPending}
+                    value={task.assignedToId}
+                    onChange={(e) => handleAssigneeChange(task.id, e.target.value)}
+                    className="bg-transparent text-slate-300 border-none focus:ring-0 p-0 m-0 text-xs cursor-pointer hover:text-slate-100"
+                  >
+                    {orgMembers.map(m => (
+                      <option key={m.id} value={m.id} className="bg-slate-800 text-slate-200">{m.name}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <select
                 disabled={isPending}

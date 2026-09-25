@@ -152,8 +152,10 @@ export default async function HomePage() {
   }));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+      <h1 className="text-3xl font-bold uppercase tracking-wide text-text mt-4">Dashboard</h1>
+      
+      <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
           {meetingRows.length === 0 ? (
             <p className="text-base text-muted">No upcoming meetings.</p>

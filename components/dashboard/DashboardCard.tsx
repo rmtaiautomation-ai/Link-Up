@@ -67,21 +67,20 @@ export function DashboardCard({
   const headingId = `dashboard-card-${slugify(title)}`;
   const palette = accent ? ACCENTS[accent] : null;
 
-  // One plain border colour, shared by all six cards — thick (6px) for visibility, but a
-  // single colour rather than one per card so the grid reads as calm, not busy.
-  const boxClassName = `mt-3 flex flex-1 flex-col gap-4 overflow-hidden rounded-[var(--radius-panel)] bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:h-80 ${
-    palette ? "border-[6px] border-accent" : "border border-border"
+  // A 3px solid border as requested, shared by all six cards.
+  const boxClassName = `mt-4 flex flex-1 flex-col gap-5 overflow-hidden rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] sm:h-[22rem] ${
+    palette ? "border-[3px] border-border" : "border-[3px] border-border"
   } ${href ? "transition-transform hover:-translate-y-0.5" : ""}`;
 
   return (
     <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`}>
       <h2
         id={headingId}
-        className="flex min-w-0 items-center gap-2.5 text-lg font-semibold text-text"
+        className="flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text"
       >
         <span
           aria-hidden="true"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
             palette ? `${palette.chipBg} ${palette.chipText}` : "bg-accent/10 text-accent"
           }`}
         >
