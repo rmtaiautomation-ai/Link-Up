@@ -106,7 +106,7 @@ export function ChatRails({
                         isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
                       }`}
                     >
-                      <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={48} />
+                      <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={64} />
                       <RailRowText
                         primary={person.name}
                         preview={person.lastMessagePreview}
@@ -141,9 +141,9 @@ export function ChatRails({
                     >
                       <span
                         aria-hidden="true"
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg"
+                        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg"
                       >
-                        <UsersIcon width={24} height={24} />
+                        <UsersIcon width={32} height={32} />
                       </span>
                       <RailRowText 
                         primary={team.name} 
@@ -177,13 +177,13 @@ function RailRowText({
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
       <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <span className="truncate text-base font-semibold text-chat-sidebar-fg">{primary}</span>
+        <span className="truncate text-xl font-bold text-chat-sidebar-fg">{primary}</span>
         {preview ? (
-          <span className={`min-w-0 truncate text-[15px] ${isActive ? "text-chat-sidebar-fg/80" : "text-chat-sidebar-muted"}`}>
+          <span className={`min-w-0 truncate text-lg ${isActive ? "text-chat-sidebar-fg/80" : "text-chat-sidebar-muted"}`}>
             {preview} {at && `· ${formatRelativeTime(at)}`}
           </span>
         ) : (
-          <span className="min-w-0 truncate text-[15px] text-chat-sidebar-muted italic">
+          <span className="min-w-0 truncate text-lg text-chat-sidebar-muted italic">
             Say hi!
           </span>
         )}
