@@ -30,7 +30,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           return (
             <div
               key={m.id}
-              className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] sm:min-h-[22rem] ${
+              className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] ${
                 isUpcoming24h 
                   ? "border-focus bg-surface-raised animate-soft-glow" 
                   : "border-border bg-surface-raised hover:border-border-strong"
@@ -48,10 +48,30 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
               <p className="text-base text-muted mt-1 capitalize">
                 {m.meetingType.replace("_", " ")}
               </p>
+              
+              <div className="flex items-center gap-2 mt-4">
+                <div className="flex items-center gap-2 text-sm text-text bg-surface px-2.5 py-1.5 rounded-[var(--radius-control)] border border-border w-fit">
+                  <span aria-hidden="true" className="text-accent">📅</span>
+                  <span className="font-medium">
+                    {m.startsAt
+                      ? new Date(m.startsAt).toLocaleString(undefined, {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })
+                      : "No time set"}
+                  </span>
+                </div>
+              </div>
+
               {m.hostName && (
-                <p className="text-base text-muted mt-2">
-                  Started by {m.hostName}
-                </p>
+                <div className="mt-4 pt-4 border-t border-border">
+                  <p className="text-base text-muted">
+                    <span className="font-medium">Started by:</span> {m.hostName}
+                  </p>
+                </div>
               )}
             </div>
             <div className="mt-6 flex justify-end">
