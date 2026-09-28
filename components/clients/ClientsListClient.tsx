@@ -120,7 +120,6 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
             </button>
           </div>
         </div>
-        </div>
       </div>
 
       {/* List / Pipeline View */}
