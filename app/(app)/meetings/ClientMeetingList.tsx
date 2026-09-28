@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Meeting } from "@/lib/meetings/types";
 import { ClientMeetingCard } from "./ClientMeetingCard";
+import { Pagination } from "@/components/Pagination";
 
 type ClientMeetingItem = Meeting & {
   clientName: string | null;
@@ -22,6 +23,12 @@ export function ClientMeetingList({
 }) {
   const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("today");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [currentPage, setCurrentPage] = useState(0);
+
+  // Reset page when tab or sort changes
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [activeTab, sortOrder]);
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -100,16 +107,23 @@ export function ClientMeetingList({
       </div>
 
       {filteredMeetings.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {filteredMeetings.map((m) => (
-            <ClientMeetingCard
-              key={m.id}
-              meeting={m}
-              isAdmin={isAdmin}
-              teams={teams}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {filteredMeetings.slice(currentPage * 4, currentPage * 4 + 4).map((m) => (
+              <ClientMeetingCard
+                key={m.id}
+                meeting={m}
+                isAdmin={isAdmin}
+                teams={teams}
+              />
+            ))}
+          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={Math.ceil(filteredMeetings.length / 4)}
+            onPageChange={setCurrentPage}
+          />
+        </>
       ) : (
         <div className="p-10 text-center rounded-xl border border-slate-800 bg-slate-900/30 text-slate-400">
           No {activeTab} client meetings.

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import type { Meeting } from "@/lib/meetings/types";
+import { Pagination } from "@/components/Pagination";
 
 export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
   const [currentPage, setCurrentPage] = useState(0);
@@ -13,14 +14,6 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
 
   const startIndex = currentPage * ITEMS_PER_PAGE;
   const visibleMeetings = meetings.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-
-  const handlePrev = () => {
-    if (currentPage > 0) setCurrentPage(currentPage - 1);
-  };
-
-  const handleNext = () => {
-    if (currentPage < totalPages - 1) setCurrentPage(currentPage + 1);
-  };
 
   if (meetings.length === 0) return null;
 
@@ -57,47 +50,11 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
         ))}
       </div>
 
-      {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={handlePrev}
-            disabled={currentPage === 0}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            aria-label="Previous page"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-          </button>
-          
-          <div className="flex items-center gap-2">
-            {Array.from({ length: totalPages }).map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setCurrentPage(idx)}
-                aria-label={`Go to page ${idx + 1}`}
-                className={`w-2.5 h-2.5 rounded-full transition-colors ${
-                  idx === currentPage ? "bg-blue-500" : "bg-slate-700 hover:bg-slate-500"
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleNext}
-            disabled={currentPage === totalPages - 1}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            aria-label="Next page"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </button>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }
