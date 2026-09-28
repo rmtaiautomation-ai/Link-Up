@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MeetingIcon } from "@/components/icons";
 import { StartMeetingButton } from "./StartMeetingButton";
 import { ClientMeetingList } from "./ClientMeetingList";
+import { InternalMeetingList } from "@/components/meetings/InternalMeetingList";
 import { MeetingsSectionTabs } from "@/components/meetings/MeetingsSectionTabs";
 
 export const metadata: Metadata = { title: "Meetings" };
@@ -44,37 +45,7 @@ export default async function MeetingsPage() {
       <MeetingsSectionTabs active="meetings" />
 
       {activeMeetings.length > 0 && (
-        <div className="mb-12">
-          <h2 className="text-xl font-medium text-slate-200 mb-4">Internal Meetings</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {activeMeetings.map((m) => (
-              <div
-                key={m.id}
-                className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 hover:bg-slate-800/80 transition-colors flex flex-col justify-between"
-              >
-                <div>
-                  <h3 className="font-medium text-slate-200">{m.title}</h3>
-                  <p className="text-sm text-slate-400 mt-1 capitalize">
-                    {m.meetingType.replace("_", " ")}
-                  </p>
-                  {m.hostName && (
-                    <p className="text-sm text-slate-500 mt-2">
-                      Started by {m.hostName}
-                    </p>
-                  )}
-                </div>
-                <div className="mt-6 flex justify-end">
-                  <Link
-                    href={`/meetings/${m.id}` as Route}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors"
-                  >
-                    Join Meeting
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <InternalMeetingList meetings={activeMeetings} />
       )}
 
       {clientMeetings.length > 0 && (
