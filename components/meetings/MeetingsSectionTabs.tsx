@@ -7,7 +7,7 @@ export function MeetingsSectionTabs({ active }: { active: "meetings" | "clients"
   ] as const;
 
   return (
-    <nav aria-label="Meetings and Clients" className="flex gap-1 rounded-[var(--radius-control)] border border-border bg-surface p-1">
+    <nav aria-label="Meetings and Clients" className="flex gap-1 rounded-[var(--radius-control)] border border-border bg-surface p-1 w-fit">
       {tabs.map((tab) => {
         const isActive = tab.key === active;
         return (
