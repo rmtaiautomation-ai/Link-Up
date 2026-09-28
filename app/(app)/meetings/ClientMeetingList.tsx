@@ -69,46 +69,32 @@ export function ClientMeetingList({
   return (
     <div className="mb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-        <h2 className="text-2xl font-semibold tracking-tight text-text">Client Meetings</h2>
-        
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1 rounded-[var(--radius-control)] border border-border bg-surface p-1">
-            <button
-              onClick={() => setActiveTab("today")}
-              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
-                activeTab === "today" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
-              }`}
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-2xl font-semibold tracking-tight text-text">Client Meetings</h2>
+          <div className="text-muted/60" aria-hidden="true">•</div>
+          <div className="flex items-center gap-2">
+            <span className="text-base font-medium text-muted">Showing:</span>
+            <select
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value as "today" | "upcoming" | "all")}
+              className="bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-base font-semibold text-text focus:outline-none focus:ring-2 focus:ring-focus cursor-pointer transition-colors"
             >
-              Today
-            </button>
-            <button
-              onClick={() => setActiveTab("upcoming")}
-              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
-                activeTab === "upcoming" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
-              }`}
-            >
-              Upcoming
-            </button>
-            <button
-              onClick={() => setActiveTab("all")}
-              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
-                activeTab === "all" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
-              }`}
-            >
-              All
-            </button>
+              <option value="today">Today</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="all">All</option>
+            </select>
           </div>
-          
-          {activeTab === "all" && (
-            <button
-              onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:text-text transition-colors"
-              title="Toggle Sort Order"
-            >
-              {sortOrder === "asc" ? "↓ Earliest" : "↑ Latest"}
-            </button>
-          )}
         </div>
+        
+        {activeTab === "all" && (
+          <button
+            onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:text-text transition-colors"
+            title="Toggle Sort Order"
+          >
+            {sortOrder === "asc" ? "↓ Earliest" : "↑ Latest"}
+          </button>
+        )}
       </div>
 
       {filteredMeetings.length > 0 ? (
