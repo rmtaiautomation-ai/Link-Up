@@ -44,16 +44,16 @@ export default async function MeetingsPage() {
 
       <MeetingsSectionTabs active="meetings" />
 
-      {activeMeetings.length > 0 && (
-        <InternalMeetingList meetings={activeMeetings} />
-      )}
-
       {clientMeetings.length > 0 && (
         <ClientMeetingList
           clientMeetings={clientMeetings}
           isAdmin={isAdmin}
           teams={orgTeams}
         />
+      )}
+
+      {activeMeetings.length > 0 && (
+        <InternalMeetingList meetings={activeMeetings} />
       )}
 
       {activeMeetings.length === 0 && clientMeetings.length === 0 && (

@@ -30,26 +30,26 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           return (
             <div
               key={m.id}
-              className={`p-5 rounded-xl border transition-all duration-300 flex flex-col justify-between ${
+              className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] ${
                 isUpcoming24h 
-                  ? "border-slate-600 bg-slate-900/60 animate-soft-glow" 
-                  : "border-slate-800 bg-slate-900/50 hover:bg-slate-800/80"
+                  ? "border-focus bg-surface-raised animate-soft-glow" 
+                  : "border-border bg-surface-raised hover:border-border-strong"
               }`}
             >
             <div>
               <div className="flex items-start justify-between">
-                <h3 className="font-medium text-slate-200">{m.title}</h3>
+                <h3 className="font-medium text-text text-xl tracking-tight">{m.title}</h3>
                 {isUpcoming24h && (
-                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 tracking-wider">
+                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 tracking-wider">
                     SOON
                   </span>
                 )}
               </div>
-              <p className="text-sm text-slate-400 mt-1 capitalize">
+              <p className="text-base text-muted mt-1 capitalize">
                 {m.meetingType.replace("_", " ")}
               </p>
               {m.hostName && (
-                <p className="text-sm text-slate-500 mt-2">
+                <p className="text-base text-muted mt-2">
                   Started by {m.hostName}
                 </p>
               )}
@@ -57,7 +57,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
             <div className="mt-6 flex justify-end">
               <Link
                 href={`/meetings/${m.id}` as Route}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors"
+                className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
               >
                 Join Meeting
               </Link>

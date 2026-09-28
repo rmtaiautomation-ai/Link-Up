@@ -67,9 +67,9 @@ export function DashboardCard({
   const headingId = `dashboard-card-${slugify(title)}`;
   const palette = accent ? ACCENTS[accent] : null;
 
-  // A 3px solid border as requested, shared by all six cards.
+  // A 6px solid border as requested, shared by all six cards.
   const boxClassName = `mt-4 flex flex-1 flex-col gap-5 overflow-hidden rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] sm:h-[22rem] ${
-    palette ? "border-[3px] border-border" : "border-[3px] border-border"
+    palette ? "border-[6px] border-border" : "border-[6px] border-border"
   } ${href ? "transition-transform hover:-translate-y-0.5" : ""}`;
 
   return (

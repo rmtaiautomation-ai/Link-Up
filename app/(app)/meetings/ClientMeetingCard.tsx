@@ -39,32 +39,32 @@ export function ClientMeetingCard({
 
   return (
     <div
-      className={`p-5 rounded-xl border transition-all duration-300 ${
+      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] ${
         isWaiting 
-          ? "border-white bg-slate-900/80 shadow-[0_0_15px_rgba(255,255,255,0.4)] animate-pulse" 
+          ? "border-warning bg-surface-raised shadow-[0_0_15px_var(--color-warning)] animate-pulse" 
           : inProgress
-            ? "border-emerald-500/50 bg-emerald-950/20"
+            ? "border-success bg-success-bg"
             : isUpcoming24h
-              ? "border-slate-600 bg-slate-900/60 animate-soft-glow"
-              : "border-slate-800 bg-slate-900/50"
+              ? "border-focus bg-surface-raised animate-soft-glow"
+              : "border-border bg-surface-raised hover:border-border-strong"
       } flex flex-col justify-between`}
     >
       <div>
-        <h3 className="font-medium text-slate-200 text-lg tracking-tight">
+        <h3 className="font-bold text-text text-2xl tracking-tight uppercase">
           {meeting.clientName}
         </h3>
         {meeting.clientCompany && (
-          <div className="flex items-center gap-1.5 mt-1 text-sm font-medium text-slate-300">
-            <span aria-hidden="true" className="text-slate-500">🏢</span>
+          <div className="flex items-center gap-1.5 mt-1 text-base font-medium text-muted">
+            <span aria-hidden="true" className="text-muted">🏢</span>
             <span>{meeting.clientCompany}</span>
           </div>
         )}
-        <p className="text-sm text-slate-400 mt-1">{meeting.title}</p>
-        <div className="flex items-center justify-between mt-4">
+        <p className="text-base text-muted mt-2">{meeting.title}</p>
+        <div className="flex items-center justify-between mt-5">
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 text-sm text-slate-300 bg-slate-800/50 px-2.5 py-1 rounded-md border border-slate-700/50">
-              <span aria-hidden="true" className="text-blue-400">📅</span>
-              <span>
+            <div className="flex items-center gap-2 text-base text-text bg-surface px-3 py-1.5 rounded-[var(--radius-control)] border border-border">
+              <span aria-hidden="true" className="text-accent">📅</span>
+              <span className="font-medium">
                 {meeting.startsAt
                   ? new Date(meeting.startsAt).toLocaleString(undefined, {
                       weekday: "short",
@@ -79,18 +79,18 @@ export function ClientMeetingCard({
               </span>
             </div>
             {isUpcoming24h && (
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 tracking-wider">
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 tracking-wider">
                 SOON
               </span>
             )}
           </div>
           <span
-            className={`px-2 py-0.5 rounded text-xs font-medium ${
+            className={`px-3 py-1 rounded-[var(--radius-control)] text-sm font-medium ${
               isWaiting
-                ? "bg-white/20 text-white animate-pulse"
+                ? "bg-warning text-warning-bg animate-pulse"
                 : inProgress
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-slate-800 text-slate-400"
+                  ? "bg-success text-success-bg"
+                  : "bg-surface text-muted border border-border"
             }`}
           >
             {meeting.status}
@@ -98,18 +98,18 @@ export function ClientMeetingCard({
         </div>
         
         {/* Team Assignment & Conflicts */}
-        <div className="mt-4 pt-4 border-t border-slate-800/60">
+        <div className="mt-5 pt-5 border-t border-border">
           {meeting.hasConflict && (
-            <div className="mb-3 px-3 py-2 rounded border border-red-500/30 bg-red-500/10 text-red-400 text-xs flex items-center">
+            <div className="mb-4 px-4 py-3 rounded-[var(--radius-control)] border border-danger bg-danger-bg text-danger text-sm font-medium flex items-center">
               ⚠️ The assigned team is currently busy with another meeting.
             </div>
           )}
           
           {isAdmin ? (
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Assigned Team:</span>
+              <span className="text-base text-muted font-medium">Assigned Team:</span>
               <select
-                className="bg-slate-800 text-xs text-slate-300 border border-slate-700 rounded px-2 py-1 outline-none focus:border-blue-500 disabled:opacity-50"
+                className="bg-surface text-base text-text border border-border rounded-[var(--radius-control)] px-3 py-1.5 outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 min-h-11"
                 value={meeting.teamId || ""}
                 onChange={handleAssign}
                 disabled={assigning || inProgress}
@@ -124,27 +124,27 @@ export function ClientMeetingCard({
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500">Assigned to:</span>
-              <span className={`text-xs font-medium ${!meeting.teamName ? "text-amber-500" : "text-slate-300"}`}>
+              <span className="text-base text-muted font-medium">Assigned to:</span>
+              <span className={`text-base font-bold ${!meeting.teamName ? "text-warning" : "text-text"}`}>
                 {meeting.teamName || "⚠️ No team assigned"}
               </span>
             </div>
           )}
         </div>
         
-        <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between">
+        <div className="mt-5 pt-4 border-t border-border flex items-center justify-between">
           <button
             onClick={() => {
               const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
               navigator.clipboard.writeText(url);
               alert("Guest link copied to clipboard!");
             }}
-            className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors"
+            className="text-base text-accent hover:text-accent-hover font-medium flex items-center gap-2 transition-colors min-h-11 px-2 -ml-2 rounded hover:bg-surface"
           >
             📋 Copy Guest Link
           </button>
           
-          <span className="text-xs text-slate-500">
+          <span className="text-sm font-medium text-muted">
             Booked: {new Date(meeting.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
           </span>
         </div>
@@ -154,7 +154,7 @@ export function ClientMeetingCard({
         {isWaiting && (
           <button
             onClick={handleAdmit}
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-lg transition-colors"
+            className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-warning hover:bg-warning/90 text-warning-bg text-base font-medium transition-colors"
           >
             Admit Client
           </button>
@@ -163,7 +163,7 @@ export function ClientMeetingCard({
           href={`/meetings/${meeting.id}` as Route}
           target="_blank" // Jitsi separate tab requirement
           rel="noopener noreferrer"
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors"
+          className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
         >
           Join Meeting
         </Link>
