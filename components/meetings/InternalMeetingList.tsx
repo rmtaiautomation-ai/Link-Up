@@ -62,6 +62,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                 Join Meeting
               </Link>
             </div>
+          </div>
           );
         })}
       </div>

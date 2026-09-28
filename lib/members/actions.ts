@@ -101,3 +101,14 @@ export async function removeMember(memberId: string): Promise<ActionResult> {
   revalidatePath("/members");
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Module 9 Permissions Stubs
+// ---------------------------------------------------------------------------
+export async function getMemberPermissions(memberId: string): Promise<Record<string, boolean>> {
+  return {};
+}
+
+export async function updateMemberPermissions(memberId: string, permissions: Record<string, boolean>): Promise<{ ok: boolean; error?: string }> {
+  return { ok: true };
+}
