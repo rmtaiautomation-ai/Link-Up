@@ -12,15 +12,15 @@ export function TeamMeetingNotice({ teamId }: { teamId: string }) {
     const supabase = createClient();
     
     async function load() {
-      // Only show meetings created in the last 12 hours to avoid stuck notifications
+      // Only show meetings created in the last 1 hour to avoid stuck notifications
       // if a meeting was never explicitly ended by the host.
-      const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+      const oneHourAgo = new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString();
       const { data } = await supabase
         .from("meetings")
         .select("id")
         .eq("team_id", teamId)
         .eq("status", "active")
-        .gte("created_at", twelveHoursAgo)
+        .gte("created_at", oneHourAgo)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
