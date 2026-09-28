@@ -67,7 +67,7 @@
 :root:not([data-theme="light"]) {
   @media (prefers-color-scheme: dark) {
     color-scheme: dark;
-    --color-bg: #052c2e;
+    --color-bg: #000000;
     --color-surface: #000000;
     --color-surface-raised: #000000;
     --color-border: #ffffff;
@@ -111,7 +111,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #052c2e;
+  --color-bg: #000000;
   --color-surface: #000000;
   --color-surface-raised: #000000;
   --color-border: #ffffff;
