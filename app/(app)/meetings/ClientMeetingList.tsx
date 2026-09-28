@@ -130,7 +130,7 @@ export function ClientMeetingList({
           />
         </>
       ) : (
-        <div className="p-10 text-center rounded-xl border border-slate-800 bg-slate-900/30 text-slate-400">
+        <div className="flex flex-col items-center justify-center min-h-[22rem] rounded-[var(--radius-panel)] border-[3px] border-dashed border-border bg-surface text-muted text-lg font-medium">
           No {activeTab} client meetings.
         </div>
       )}
