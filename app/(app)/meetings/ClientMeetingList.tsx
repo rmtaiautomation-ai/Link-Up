@@ -39,7 +39,7 @@ export function ClientMeetingList({
   if (activeTab === "today") {
     filteredMeetings = filteredMeetings.filter((m) => {
       const time = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
-      const isStale = now.getTime() - time > 24 * 60 * 60 * 1000;
+      const isStale = now.getTime() - time > 2 * 60 * 60 * 1000;
       
       // Active/waiting meetings are always considered "today" so you don't miss them (unless they are stale/stuck)
       if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return true;
@@ -49,7 +49,7 @@ export function ClientMeetingList({
   } else if (activeTab === "upcoming") {
     filteredMeetings = filteredMeetings.filter((m) => {
       const time = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
-      const isStale = now.getTime() - time > 24 * 60 * 60 * 1000;
+      const isStale = now.getTime() - time > 2 * 60 * 60 * 1000;
 
       if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return false;
       return time >= startOfTomorrow;

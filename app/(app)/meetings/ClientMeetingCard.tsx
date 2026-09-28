@@ -18,7 +18,7 @@ export function ClientMeetingCard({
 }) {
   const now = new Date().getTime();
   const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
-  const isStale = now - meetingTime > 24 * 60 * 60 * 1000; // Older than 24 hours
+  const isStale = now - meetingTime > 2 * 60 * 60 * 1000; // Older than 2 hours
 
   const isEnded = meeting.status === "ended";
   const isMissed = meeting.status === "missed" || meeting.status === "declined" || meeting.status === "cancelled";
