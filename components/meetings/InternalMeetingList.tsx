@@ -28,10 +28,11 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           
           const isEnded = m.status === "ended";
           const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-          const isPast = !isEnded && !isMissed && m.status !== "active" && m.status !== "waiting" && m.status !== "in_progress" && (now - meetingTime > 24 * 60 * 60 * 1000);
+          const isPast = !isEnded && !isMissed && (now - meetingTime > 24 * 60 * 60 * 1000);
           const isInactive = isEnded || isMissed || isPast;
 
-          const isUpcoming24h = !isInactive && m.status !== "active" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
+          const isActive = m.status === "active" && !isInactive;
+          const isUpcoming24h = !isInactive && !isActive && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
           return (
             <div
