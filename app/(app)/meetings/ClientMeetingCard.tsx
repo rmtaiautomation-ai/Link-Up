@@ -31,6 +31,10 @@ export function ClientMeetingCard({
     setAssigning(false);
   };
 
+  const now = new Date().getTime();
+  const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
+  const isUpcoming24h = !isWaiting && !inProgress && meeting.status !== "ended" && meeting.status !== "missed" && meeting.status !== "declined" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
+
   return (
     <div
       className={`p-5 rounded-xl border transition-all duration-300 ${
@@ -38,7 +42,9 @@ export function ClientMeetingCard({
           ? "border-white bg-slate-900/80 shadow-[0_0_15px_rgba(255,255,255,0.4)] animate-pulse" 
           : inProgress
             ? "border-emerald-500/50 bg-emerald-950/20"
-            : "border-slate-800 bg-slate-900/50"
+            : isUpcoming24h
+              ? "border-slate-600 bg-slate-900/60 animate-soft-glow"
+              : "border-slate-800 bg-slate-900/50"
       } flex flex-col justify-between`}
     >
       <div>
@@ -53,21 +59,28 @@ export function ClientMeetingCard({
         )}
         <p className="text-sm text-slate-400 mt-1">{meeting.title}</p>
         <div className="flex items-center justify-between mt-4">
-          <div className="flex items-center gap-1.5 text-sm text-slate-300 bg-slate-800/50 px-2.5 py-1 rounded-md border border-slate-700/50">
-            <span aria-hidden="true" className="text-blue-400">📅</span>
-            <span>
-              {meeting.startsAt
-                ? new Date(meeting.startsAt).toLocaleString(undefined, {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })
-                : meeting.startedAt
-                  ? formatRelativeTime(meeting.startedAt)
-                  : "Scheduled"}
-            </span>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 text-sm text-slate-300 bg-slate-800/50 px-2.5 py-1 rounded-md border border-slate-700/50">
+              <span aria-hidden="true" className="text-blue-400">📅</span>
+              <span>
+                {meeting.startsAt
+                  ? new Date(meeting.startsAt).toLocaleString(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })
+                  : meeting.startedAt
+                    ? formatRelativeTime(meeting.startedAt)
+                    : "Scheduled"}
+              </span>
+            </div>
+            {isUpcoming24h && (
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 tracking-wider">
+                SOON
+              </span>
+            )}
           </div>
           <span
             className={`px-2 py-0.5 rounded text-xs font-medium ${

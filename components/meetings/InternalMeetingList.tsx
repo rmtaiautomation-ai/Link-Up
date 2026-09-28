@@ -22,13 +22,29 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
       <h2 className="text-xl font-medium text-slate-200 mb-4">Internal Meetings</h2>
       
       <div className="grid gap-4 sm:grid-cols-2">
-        {visibleMeetings.map((m) => (
-          <div
-            key={m.id}
-            className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 hover:bg-slate-800/80 transition-colors flex flex-col justify-between"
-          >
+        {visibleMeetings.map((m) => {
+          const now = new Date().getTime();
+          const meetingTime = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
+          const isUpcoming24h = m.status !== "ended" && m.status !== "missed" && m.status !== "declined" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
+
+          return (
+            <div
+              key={m.id}
+              className={`p-5 rounded-xl border transition-all duration-300 flex flex-col justify-between ${
+                isUpcoming24h 
+                  ? "border-slate-600 bg-slate-900/60 animate-soft-glow" 
+                  : "border-slate-800 bg-slate-900/50 hover:bg-slate-800/80"
+              }`}
+            >
             <div>
-              <h3 className="font-medium text-slate-200">{m.title}</h3>
+              <div className="flex items-start justify-between">
+                <h3 className="font-medium text-slate-200">{m.title}</h3>
+                {isUpcoming24h && (
+                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 tracking-wider">
+                    SOON
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-slate-400 mt-1 capitalize">
                 {m.meetingType.replace("_", " ")}
               </p>
@@ -46,8 +62,8 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                 Join Meeting
               </Link>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <Pagination
