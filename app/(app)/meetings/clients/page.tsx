@@ -15,7 +15,7 @@ export default async function ClientsPage() {
   const activeClients = await getClients({ archived: false });
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
+    <div className="w-full max-w-[1600px] mx-auto py-8 px-4">
       <div className="flex flex-col gap-6 mb-8">
         <div className="flex items-center gap-3 text-slate-100">
           <MeetingIcon className="w-8 h-8 text-blue-500" />
