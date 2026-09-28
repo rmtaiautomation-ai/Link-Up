@@ -16,8 +16,12 @@ export function ClientMeetingCard({
   isAdmin?: boolean;
   teams?: { id: string; name: string }[];
 }) {
-  const isWaiting = meeting.status === "waiting";
-  const inProgress = meeting.status === "in_progress";
+  const now = new Date().getTime();
+  const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
+  const isStale = now - meetingTime > 24 * 60 * 60 * 1000; // Older than 24 hours
+
+  const isWaiting = meeting.status === "waiting" && !isStale;
+  const inProgress = meeting.status === "in_progress" && !isStale;
   const [assigning, setAssigning] = useState(false);
 
   const handleAdmit = async () => {
@@ -31,8 +35,6 @@ export function ClientMeetingCard({
     setAssigning(false);
   };
 
-  const now = new Date().getTime();
-  const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
   const isUpcoming24h = !isWaiting && !inProgress && meeting.status !== "ended" && meeting.status !== "missed" && meeting.status !== "declined" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
   return (
