@@ -106,7 +106,7 @@ export function ChatRails({
                         isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
                       }`}
                     >
-                      <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={64} />
+                      <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={74} />
                       <RailRowText
                         primary={person.name}
                         preview={person.lastMessagePreview}

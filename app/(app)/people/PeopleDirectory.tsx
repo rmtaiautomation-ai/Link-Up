@@ -48,7 +48,7 @@ export function PeopleDirectory({
           {term ? "No one matches that search." : "No people to show."}
         </p>
       ) : (
-        <ul className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface shadow-[var(--shadow-card)]">
+        <ul className="overflow-hidden rounded-[var(--radius-panel)] border-[3px] border-border bg-surface shadow-[var(--shadow-card)]">
           {shown.map((person) => (
             <PersonRow
               key={person.memberId}

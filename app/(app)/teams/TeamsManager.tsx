@@ -48,7 +48,7 @@ export function TeamsManager({
     <div className="flex flex-col gap-6">
       {canCreate && (
         <form
-          className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+          className="flex flex-col gap-3 rounded-[var(--radius-panel)] border-[3px] border-border bg-surface p-5 shadow-[var(--shadow-card)]"
           onSubmit={(e) => {
             e.preventDefault();
             setCreateError(null);
@@ -101,7 +101,7 @@ export function TeamsManager({
             <li key={team.id}>
               <Link
                 href={`/teams/${team.id}`}
-                className="flex min-h-11 flex-col gap-1 rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-border-strong"
+                className="flex min-h-11 flex-col gap-1 rounded-[var(--radius-panel)] border-[3px] border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-border-strong"
               >
                 <span className="text-lg font-medium break-words">{team.name}</span>
                 <span className="text-base text-muted">
@@ -130,7 +130,7 @@ export function TeamsManager({
           </button>
 
           {showArchived && (
-            <ul className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface shadow-[var(--shadow-card)]">
+            <ul className="overflow-hidden rounded-[var(--radius-panel)] border-[3px] border-border bg-surface shadow-[var(--shadow-card)]">
               {archivedTeams.map((team) => (
                 <li
                   key={team.id}
