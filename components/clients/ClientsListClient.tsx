@@ -60,16 +60,16 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
           <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
             <button
               onClick={() => setView("pipeline")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                view === "pipeline" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"
+              className={`px-4 py-2 text-base font-semibold rounded-md transition-colors ${
+                view === "pipeline" ? "bg-slate-700 text-white shadow-sm" : "text-slate-300 hover:text-white"
               }`}
             >
               📊 Pipeline
             </button>
             <button
               onClick={() => setView("list")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                view === "list" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"
+              className={`px-4 py-2 text-base font-semibold rounded-md transition-colors ${
+                view === "list" ? "bg-slate-700 text-white shadow-sm" : "text-slate-300 hover:text-white"
               }`}
             >
               📋 List
@@ -81,7 +81,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
             placeholder="Search clients..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full sm:w-64 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full sm:w-64 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-base text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
           <select
             value={stageFilter}
             onChange={(e) => setStageFilter(e.target.value as any)}
-            className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-base font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Stages</option>
             <option value="new_booking">New Booking</option>
@@ -104,16 +104,16 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
           <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
             <button
               onClick={() => handleStatusChange("active")}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                statusFilter === "active" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"
+              className={`px-4 py-2 text-base font-semibold rounded-md transition-colors ${
+                statusFilter === "active" ? "bg-slate-700 text-white shadow-sm" : "text-slate-300 hover:text-white"
               }`}
             >
               Active
             </button>
             <button
               onClick={() => handleStatusChange("archived")}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                statusFilter === "archived" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"
+              className={`px-4 py-2 text-base font-semibold rounded-md transition-colors ${
+                statusFilter === "archived" ? "bg-slate-700 text-white shadow-sm" : "text-slate-300 hover:text-white"
               }`}
             >
               Archived

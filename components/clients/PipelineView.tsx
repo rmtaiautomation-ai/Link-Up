@@ -35,7 +35,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
   }, {} as Record<PipelineStage, Client[]>);
 
   return (
-    <div className="flex overflow-x-auto pb-8 gap-3 snap-x scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900/50">
+    <div className="flex overflow-x-auto pb-8 gap-3 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50">
       {STAGES.map((stage, index) => {
         const columnClients = clientsByStage[stage];
         const isFirst = index === 0;

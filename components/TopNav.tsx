@@ -81,7 +81,8 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
     };
   }, [pathname, viewer.userId]);
 
-  if (pathname?.startsWith("/meetings/")) return null;
+  // Hide topnav in actual meeting rooms (e.g. /meetings/12345) but NOT on /meetings/clients pages
+  if (pathname?.startsWith("/meetings/") && !pathname.startsWith("/meetings/clients")) return null;
 
   return (
     <header
