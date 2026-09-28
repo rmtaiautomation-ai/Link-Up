@@ -21,9 +21,8 @@ export default async function ClientsPage() {
           <MeetingIcon className="w-8 h-8 text-blue-500" />
           <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
         </div>
+        <MeetingsSectionTabs active="clients" />
       </div>
-
-      <MeetingsSectionTabs active="clients" />
 
       <ClientsListClient initialClients={activeClients} />
     </div>

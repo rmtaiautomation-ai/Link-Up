@@ -4,7 +4,7 @@ import { getAccessState } from "@/lib/auth/access";
 import { getActiveMeetings, getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { createClient } from "@/lib/supabase/server";
 import { MeetingIcon } from "@/components/icons";
-import { StartMeetingButton } from "./StartMeetingButton";
+
 import { ClientMeetingList } from "./ClientMeetingList";
 import { InternalMeetingList } from "@/components/meetings/InternalMeetingList";
 import { MeetingsSectionTabs } from "@/components/meetings/MeetingsSectionTabs";
@@ -39,10 +39,8 @@ export default async function MeetingsPage() {
           <MeetingIcon className="w-8 h-8 text-blue-500" />
           <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
         </div>
-        <StartMeetingButton />
+        <MeetingsSectionTabs active="meetings" />
       </div>
-
-      <MeetingsSectionTabs active="meetings" />
 
       {clientMeetings.length > 0 && (
         <ClientMeetingList

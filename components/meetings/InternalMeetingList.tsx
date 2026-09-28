@@ -30,7 +30,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           return (
             <div
               key={m.id}
-              className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] ${
+              className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] sm:min-h-[22rem] ${
                 isUpcoming24h 
                   ? "border-focus bg-surface-raised animate-soft-glow" 
                   : "border-border bg-surface-raised hover:border-border-strong"

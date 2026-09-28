@@ -39,7 +39,7 @@ export function ClientMeetingCard({
 
   return (
     <div
-      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] ${
+      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] ${
         isWaiting 
           ? "border-warning bg-surface-raised shadow-[0_0_15px_var(--color-warning)] animate-pulse" 
           : inProgress
