@@ -20,8 +20,14 @@ export function ClientMeetingCard({
   const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
   const isStale = now - meetingTime > 24 * 60 * 60 * 1000; // Older than 24 hours
 
-  const isWaiting = meeting.status === "waiting" && !isStale;
-  const inProgress = meeting.status === "in_progress" && !isStale;
+  const isEnded = meeting.status === "ended";
+  const isMissed = meeting.status === "missed" || meeting.status === "declined" || meeting.status === "cancelled";
+  const isPast = !isEnded && !isMissed && meeting.status !== "active" && meeting.status !== "in_progress" && meeting.status !== "waiting" && isStale;
+  
+  const isInactive = isEnded || isMissed || isPast;
+
+  const isWaiting = meeting.status === "waiting" && !isInactive;
+  const inProgress = meeting.status === "in_progress" && !isInactive;
   const [assigning, setAssigning] = useState(false);
 
   const handleAdmit = async () => {
@@ -35,19 +41,21 @@ export function ClientMeetingCard({
     setAssigning(false);
   };
 
-  const isUpcoming24h = !isWaiting && !inProgress && meeting.status !== "ended" && meeting.status !== "missed" && meeting.status !== "declined" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
+  const isUpcoming24h = !isInactive && !isWaiting && !inProgress && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
   return (
     <div
-      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] ${
-        isWaiting 
-          ? "border-warning bg-surface-raised shadow-[0_0_15px_var(--color-warning)] animate-pulse" 
-          : inProgress
-            ? "border-success bg-success-bg"
-            : isUpcoming24h
-              ? "border-focus bg-surface-raised animate-soft-glow"
-              : "border-border bg-surface-raised hover:border-border-strong"
-      } flex flex-col justify-between`}
+      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] flex flex-col justify-between ${
+        isInactive
+          ? "border-border bg-surface opacity-80 hover:opacity-100"
+          : isWaiting 
+            ? "border-warning bg-surface-raised shadow-[0_0_15px_var(--color-warning)] animate-pulse" 
+            : inProgress
+              ? "border-success bg-success-bg"
+              : isUpcoming24h
+                ? "border-focus bg-surface-raised animate-soft-glow"
+                : "border-border bg-surface-raised hover:border-border-strong"
+      }`}
     >
       <div>
         <h3 className="font-bold text-text text-2xl tracking-tight uppercase">
@@ -78,19 +86,25 @@ export function ClientMeetingCard({
                     : "Scheduled"}
               </span>
             </div>
-            {isUpcoming24h && (
+            {isInactive ? (
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-surface text-muted border border-border tracking-wider uppercase">
+                {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
+              </span>
+            ) : isUpcoming24h && (
               <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 tracking-wider">
                 SOON
               </span>
             )}
           </div>
           <span
-            className={`px-3 py-1 rounded-[var(--radius-control)] text-sm font-medium ${
-              isWaiting
-                ? "bg-warning text-warning-bg animate-pulse"
-                : inProgress
-                  ? "bg-success text-success-bg"
-                  : "bg-surface text-muted border border-border"
+            className={`px-3 py-1 rounded-[var(--radius-control)] text-sm font-medium uppercase tracking-wider ${
+              isInactive
+                ? "bg-surface text-muted border border-border"
+                : isWaiting
+                  ? "bg-warning text-warning-bg animate-pulse"
+                  : inProgress
+                    ? "bg-success text-success-bg"
+                    : "bg-surface text-text border border-border"
             }`}
           >
             {meeting.status}
@@ -133,16 +147,20 @@ export function ClientMeetingCard({
         </div>
         
         <div className="mt-5 pt-4 border-t border-border flex items-center justify-between">
-          <button
-            onClick={() => {
-              const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
-              navigator.clipboard.writeText(url);
-              alert("Guest link copied to clipboard!");
-            }}
-            className="text-base text-accent hover:text-accent-hover font-medium flex items-center gap-2 transition-colors min-h-11 px-2 -ml-2 rounded hover:bg-surface"
-          >
-            📋 Copy Guest Link
-          </button>
+          {!isInactive ? (
+            <button
+              onClick={() => {
+                const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
+                navigator.clipboard.writeText(url);
+                alert("Guest link copied to clipboard!");
+              }}
+              className="text-base text-accent hover:text-accent-hover font-medium flex items-center gap-2 transition-colors min-h-11 px-2 -ml-2 rounded hover:bg-surface"
+            >
+              📋 Copy Guest Link
+            </button>
+          ) : (
+            <span className="text-base text-muted font-medium px-2 -ml-2">Link expired</span>
+          )}
           
           <span className="text-sm font-medium text-muted">
             Booked: {new Date(meeting.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
@@ -151,22 +169,30 @@ export function ClientMeetingCard({
       </div>
       
       <div className="mt-6 flex justify-end gap-3">
-        {isWaiting && (
-          <button
-            onClick={handleAdmit}
-            className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-warning hover:bg-warning/90 text-warning-bg text-base font-medium transition-colors"
-          >
-            Admit Client
-          </button>
+        {isInactive ? (
+          <div className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface text-muted border border-border text-base font-medium">
+            Meeting {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
+          </div>
+        ) : (
+          <>
+            {isWaiting && (
+              <button
+                onClick={handleAdmit}
+                className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-warning hover:bg-warning/90 text-warning-bg text-base font-medium transition-colors"
+              >
+                Admit Client
+              </button>
+            )}
+            <Link
+              href={`/meetings/${meeting.id}` as Route}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
+            >
+              Join Meeting
+            </Link>
+          </>
         )}
-        <Link
-          href={`/meetings/${meeting.id}` as Route}
-          target="_blank" // Jitsi separate tab requirement
-          rel="noopener noreferrer"
-          className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
-        >
-          Join Meeting
-        </Link>
       </div>
     </div>
   );

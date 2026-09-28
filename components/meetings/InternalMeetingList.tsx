@@ -25,23 +25,43 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
         {visibleMeetings.map((m) => {
           const now = new Date().getTime();
           const meetingTime = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
-          const isUpcoming24h = m.status !== "ended" && m.status !== "missed" && m.status !== "declined" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
+          
+          const isEnded = m.status === "ended";
+          const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
+          const isPast = !isEnded && !isMissed && m.status !== "active" && m.status !== "waiting" && m.status !== "in_progress" && (now - meetingTime > 24 * 60 * 60 * 1000);
+          const isInactive = isEnded || isMissed || isPast;
+
+          const isUpcoming24h = !isInactive && m.status !== "active" && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
           return (
             <div
               key={m.id}
               className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 flex flex-col justify-between shadow-[var(--shadow-card)] ${
-                isUpcoming24h 
-                  ? "border-focus bg-surface-raised animate-soft-glow" 
-                  : "border-border bg-surface-raised hover:border-border-strong"
+                isInactive
+                  ? "border-border bg-surface opacity-80 hover:opacity-100"
+                  : isUpcoming24h 
+                    ? "border-focus bg-surface-raised animate-soft-glow" 
+                    : m.status === "active"
+                      ? "border-success bg-success-bg"
+                      : "border-border bg-surface-raised hover:border-border-strong"
               }`}
             >
             <div>
               <div className="flex items-start justify-between">
                 <h3 className="font-medium text-text text-xl tracking-tight">{m.title}</h3>
-                {isUpcoming24h && (
+                {isUpcoming24h && !isInactive && (
                   <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 tracking-wider">
                     SOON
+                  </span>
+                )}
+                {isInactive && (
+                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-surface text-muted border border-border tracking-wider uppercase">
+                    {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
+                  </span>
+                )}
+                {m.status === "active" && !isInactive && (
+                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-success/20 text-success border border-success/30 tracking-wider">
+                    ACTIVE
                   </span>
                 )}
               </div>
@@ -75,12 +95,18 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
               )}
             </div>
             <div className="mt-6 flex justify-end">
-              <Link
-                href={`/meetings/${m.id}` as Route}
-                className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
-              >
-                Join Meeting
-              </Link>
+              {isInactive ? (
+                <div className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface text-muted border border-border text-base font-medium">
+                  Meeting {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
+                </div>
+              ) : (
+                <Link
+                  href={`/meetings/${m.id}` as Route}
+                  className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
+                >
+                  Join Meeting
+                </Link>
+              )}
             </div>
           </div>
           );
