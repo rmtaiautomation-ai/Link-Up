@@ -89,7 +89,7 @@ export function ClientMeetingList({
         {activeTab === "all" && (
           <button
             onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:text-text transition-colors"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
             title="Toggle Sort Order"
           >
             {sortOrder === "asc" ? "↓ Earliest" : "↑ Latest"}

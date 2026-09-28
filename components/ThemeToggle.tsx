@@ -87,7 +87,7 @@ export function ThemeToggle({ full = false }: { full?: boolean }) {
       aria-pressed={isDark}
       aria-label={label}
       title={isDark ? "Dark mode" : "Light mode"}
-      className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface-raised hover:text-text transition-colors"
+      className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
     >
       <Glyph />
     </button>

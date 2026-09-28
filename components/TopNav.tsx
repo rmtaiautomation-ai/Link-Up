@@ -107,7 +107,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
                 unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
               }
               onClick={() => setDropdownOpen((prev) => !prev)}
-              className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
+              className="relative flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
             >
               <BellIcon />
               {unreadCount > 0 && (
@@ -139,7 +139,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
           <Link
             href="/settings"
             aria-label="Settings"
-            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-surface hover:text-text transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
           >
             <SettingsIcon />
           </Link>
@@ -147,7 +147,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
           <form action={signOut}>
             <button
               type="submit"
-              className="flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-border px-4 font-medium text-muted hover:bg-surface hover:text-text transition-colors"
+              className="flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-border px-4 font-medium text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
             >
               Log out
             </button>

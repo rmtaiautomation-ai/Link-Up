@@ -16,10 +16,10 @@ export function MeetingsSectionTabs({ active }: { active: "meetings" | "clients"
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
             className={
-              "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium " +
+              "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-all duration-200 " +
               (isActive
                 ? "bg-surface-raised text-text shadow-[var(--shadow-card)]"
-                : "text-muted hover:text-text")
+                : "text-muted hover:bg-text hover:text-surface")
             }
           >
             {tab.label}
