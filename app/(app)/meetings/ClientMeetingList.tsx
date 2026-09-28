@@ -21,7 +21,7 @@ export function ClientMeetingList({
   isAdmin?: boolean;
   teams?: { id: string; name: string }[];
 }) {
-  const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("today");
+  const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("all");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(0);
 
