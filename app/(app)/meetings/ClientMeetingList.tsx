@@ -68,31 +68,31 @@ export function ClientMeetingList({
 
   return (
     <div className="mb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-4">
-        <h2 className="text-xl font-medium text-slate-200">Client Meetings</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
+        <h2 className="text-2xl font-semibold tracking-tight text-text">Client Meetings</h2>
         
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-slate-900/80 p-1 rounded-lg border border-slate-800">
+          <div className="flex gap-1 rounded-[var(--radius-control)] border border-border bg-surface p-1">
             <button
               onClick={() => setActiveTab("today")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                activeTab === "today" ? "bg-slate-700 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
+                activeTab === "today" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
               }`}
             >
               Today
             </button>
             <button
               onClick={() => setActiveTab("upcoming")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                activeTab === "upcoming" ? "bg-slate-700 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
+                activeTab === "upcoming" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
               }`}
             >
               Upcoming
             </button>
             <button
               onClick={() => setActiveTab("all")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                activeTab === "all" ? "bg-slate-700 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-colors ${
+                activeTab === "all" ? "bg-surface-raised text-text shadow-[var(--shadow-card)]" : "text-muted hover:text-text"
               }`}
             >
               All
@@ -102,7 +102,7 @@ export function ClientMeetingList({
           {activeTab === "all" && (
             <button
               onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
-              className="px-3 py-1.5 text-sm font-medium bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white rounded-lg transition-colors flex items-center gap-2"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:text-text transition-colors"
               title="Toggle Sort Order"
             >
               {sortOrder === "asc" ? "↓ Earliest" : "↑ Latest"}

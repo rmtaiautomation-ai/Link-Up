@@ -33,7 +33,7 @@ export default async function MeetingsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4">
+    <div className="max-w-6xl mx-auto py-8 px-4">
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3 text-slate-100">
           <MeetingIcon className="w-8 h-8 text-blue-500" />

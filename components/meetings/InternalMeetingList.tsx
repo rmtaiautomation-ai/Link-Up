@@ -19,7 +19,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
 
   return (
     <div className="mb-12">
-      <h2 className="text-xl font-medium text-slate-200 mb-4">Internal Meetings</h2>
+      <h2 className="text-2xl font-semibold tracking-tight text-text mb-8">Internal Meetings</h2>
       
       <div className="grid gap-4 sm:grid-cols-2">
         {visibleMeetings.map((m) => {
