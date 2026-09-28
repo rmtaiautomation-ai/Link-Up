@@ -29,12 +29,14 @@ export function PermissionModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     if (isOpen) {
       setLoadingInitial(true);
       setError(null);
       getMemberPermissions(memberId)
         .then((existing: Record<string, boolean>) => {
-          // Initialize with false for any unassigned
+          if (!active) return;
           const initial = { ...existing };
           for (const perm of TEAM_LEADER_PERMISSIONS) {
             if (initial[perm.key] === undefined) {
@@ -43,9 +45,17 @@ export function PermissionModal({
           }
           setPermissions(initial);
         })
-        .catch((err: Error) => setError("Failed to load permissions."))
-        .finally(() => setLoadingInitial(false));
+        .catch((err: Error) => {
+          if (active) setError("Failed to load permissions.");
+        })
+        .finally(() => {
+          if (active) setLoadingInitial(false);
+        });
     }
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, memberId]);
 
   if (!isOpen) return null;
