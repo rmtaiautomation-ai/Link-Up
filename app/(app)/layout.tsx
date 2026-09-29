@@ -21,6 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (access.kind === "pending-invitation") redirect("/pending");
   if (access.kind === "account-disabled") redirect("/account-disabled");
   if (access.kind === "mfa-required") redirect("/mfa-setup");
+  if (access.kind === "mfa-challenge") redirect("/mfa-challenge");
 
   const pendingCalls = await getPendingCalls();
 

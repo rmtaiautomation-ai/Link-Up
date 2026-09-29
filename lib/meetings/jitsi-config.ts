@@ -5,15 +5,18 @@
  * https://jitsi.github.io/handbook/docs/dev-guide/dev-guide-iframe/
  */
 
-export const JITSI_DOMAIN = "8x8.vc";
+export const JITSI_DOMAIN = process.env.NEXT_PUBLIC_JITSI_DOMAIN || "meet.jit.si";
 
 export function getJitsiRoomName(roomId: string): string {
   const appId = process.env.NEXT_PUBLIC_JAAS_APP_ID;
-  if (!appId) {
-    console.warn("NEXT_PUBLIC_JAAS_APP_ID is not set. Falling back to plain room ID, which may not work with JaaS.");
-    return roomId;
+  
+  // If we are using JaaS (8x8.vc) and have an App ID, we must prefix it.
+  // Otherwise, for meet.jit.si or missing App ID, just use the plain room ID.
+  if (JITSI_DOMAIN === "8x8.vc" && appId) {
+    return `${appId}/${roomId}`;
   }
-  return `${appId}/${roomId}`;
+  
+  return roomId;
 }
 
 export function getJitsiConfig(displayName: string, email: string) {

@@ -45,6 +45,7 @@ export type AccessState =
   | { kind: "pending-invitation"; viewer: Viewer }
   | { kind: "account-disabled"; viewer: Viewer }
   | { kind: "mfa-required"; viewer: Viewer }
+  | { kind: "mfa-challenge"; viewer: Viewer }
   | { kind: "allowed"; viewer: Viewer; membership: Membership };
 
 /**
@@ -90,8 +91,21 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
     return { kind: await classifyMissingMembership(), viewer } as AccessState;
   }
 
-  if ((membershipRow.role === "administrator" || membershipRow.role === "primary_admin") && !membershipRow.mfa_enrolled_at) {
+  // Check AAL for MFA enforcement
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const currentLevel = aal?.currentLevel || 'aal1';
+  const nextLevel = aal?.nextLevel || 'aal1';
+
+  const isMfaRole = membershipRow.role === "administrator" || membershipRow.role === "primary_admin";
+
+  // If the user's role requires MFA but they have not completed the setup yet
+  if (isMfaRole && (!membershipRow.mfa_enrolled_at || nextLevel !== 'aal2')) {
     return { kind: "mfa-required", viewer };
+  }
+
+  // If they are enrolled but haven't provided the 2FA code in this session
+  if (nextLevel === 'aal2' && currentLevel === 'aal1') {
+    return { kind: "mfa-challenge", viewer };
   }
 
   const { data: permissions } = await supabase.rpc("current_permissions", {
