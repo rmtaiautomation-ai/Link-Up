@@ -101,7 +101,7 @@ export function ClientMeetingList({
 
       {filteredMeetings.length > 0 ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-10 sm:grid-cols-2">
             {filteredMeetings.slice(currentPage * 4, currentPage * 4 + 4).map((m) => (
               <ClientMeetingCard
                 key={m.id}

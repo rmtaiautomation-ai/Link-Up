@@ -21,7 +21,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
     <div className="mb-12">
       <h2 className="text-2xl font-semibold tracking-tight text-text mb-8">Internal Meetings</h2>
       
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-10 sm:grid-cols-2">
         {visibleMeetings.map((m) => {
           const now = new Date().getTime();
           const meetingTime = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();

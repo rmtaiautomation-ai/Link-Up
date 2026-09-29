@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { Route } from "next";
 import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
 import { fetchClientsAction } from "@/lib/clients/fetchActions";
@@ -126,51 +127,70 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
       {view === "pipeline" ? (
         <PipelineView clients={filteredClients} />
       ) : (
-        <div className="bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
+        <div className="flex flex-col gap-6">
           {isLoading ? (
-            <div className="p-8 text-center text-slate-400">Loading clients...</div>
+            <div className="flex flex-col items-center justify-center min-h-[16rem] rounded-[var(--radius-panel)] border-[6px] border-dashed border-border bg-surface text-muted text-lg font-medium">
+              Loading clients...
+            </div>
           ) : filteredClients.length === 0 ? (
-            <div className="p-8 text-center text-slate-400">
+            <div className="flex flex-col items-center justify-center min-h-[16rem] rounded-[var(--radius-panel)] border-[6px] border-dashed border-border bg-surface text-muted text-lg font-medium">
               No {statusFilter} clients found.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80">
-                    <th className="p-4 text-sm font-medium text-slate-400">Client</th>
-                    <th className="p-4 text-sm font-medium text-slate-400">Company</th>
-                    <th className="p-4 text-sm font-medium text-slate-400">Stage</th>
-                    <th className="p-4 text-sm font-medium text-slate-400">Team</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {filteredClients.map((client) => (
-                    <tr
-                      key={client.id}
-                      onClick={() => router.push(`/meetings/clients/${client.id}`)}
-                      className="hover:bg-slate-800/50 transition-colors cursor-pointer"
-                    >
-                      <td className="p-4">
-                        <div className="font-medium text-slate-200">{client.name}</div>
-                        <div className="text-sm text-slate-500">{client.email}</div>
-                      </td>
-                      <td className="p-4 text-slate-300">
-                        {client.companyName || <span className="text-slate-600">—</span>}
-                      </td>
-                      <td className="p-4">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                          {formatPipelineStage(client.pipelineStage)}
-                        </span>
-                      </td>
-                      <td className="p-4 text-slate-300">
-                        {client.responsibleTeamName || <span className="text-slate-600">—</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            filteredClients.map((client) => (
+              <Link
+                key={client.id}
+                href={`/meetings/clients/${client.id}` as Route}
+                className="p-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised shadow-[var(--shadow-card)] hover:border-focus transition-all duration-200 block group"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  {/* Left: Avatar & Name/Email */}
+                  <div className="flex items-center gap-4 min-w-[260px]">
+                    <div className="w-12 h-12 rounded-xl bg-blue-600/20 border-2 border-blue-500/40 flex items-center justify-center text-blue-400 font-bold text-xl shrink-0 group-hover:scale-105 transition-transform">
+                      {client.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="font-bold text-text text-xl tracking-tight group-hover:text-focus transition-colors">
+                        {client.name}
+                      </div>
+                      <div className="text-sm text-muted">{client.email}</div>
+                    </div>
+                  </div>
+
+                  {/* Middle / Right: Details */}
+                  <div className="flex items-center gap-6 sm:gap-10 flex-wrap">
+                    <div>
+                      <div className="text-xs uppercase tracking-wider font-semibold text-muted mb-1">Company</div>
+                      <div className="text-base text-text font-medium flex items-center gap-1.5">
+                        <span aria-hidden="true">🏢</span>
+                        <span>{client.companyName || "No Company Info"}</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-xs uppercase tracking-wider font-semibold text-muted mb-1">Stage</div>
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-600/20 text-blue-400 border border-blue-500/30">
+                        {formatPipelineStage(client.pipelineStage)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="text-xs uppercase tracking-wider font-semibold text-muted mb-1">Team</div>
+                      <span className="inline-flex items-center px-3 py-1 rounded-[var(--radius-control)] text-xs font-semibold text-muted bg-surface border border-border">
+                        {client.responsibleTeamName || "Unassigned"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="text-xs uppercase tracking-wider font-semibold text-muted mb-1">Date</div>
+                      <span className="text-sm text-muted font-medium">
+                        {new Date(client.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))
           )}
         </div>
       )}
