@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useRef, useEffect, useCallback } from "react";
 import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
 import { useRouter } from "next/navigation";
@@ -28,6 +29,38 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
 
 export function PipelineView({ clients }: { clients: Client[] }) {
   const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const checkScroll = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    checkScroll();
+    el.addEventListener("scroll", checkScroll, { passive: true });
+    window.addEventListener("resize", checkScroll);
+    return () => {
+      el.removeEventListener("scroll", checkScroll);
+      window.removeEventListener("resize", checkScroll);
+    };
+  }, [checkScroll, clients]);
+
+  const handleScroll = (direction: "left" | "right") => {
+    const el = containerRef.current;
+    if (!el) return;
+    const scrollAmount = 332; // Column width (320px) + gap (12px)
+    el.scrollBy({
+      left: direction === "left" ? -scrollAmount : scrollAmount,
+      behavior: "smooth",
+    });
+  };
 
   const clientsByStage = STAGES.reduce((acc, stage) => {
     acc[stage] = clients.filter((c) => c.pipelineStage === stage);
@@ -35,7 +68,64 @@ export function PipelineView({ clients }: { clients: Client[] }) {
   }, {} as Record<PipelineStage, Client[]>);
 
   return (
-    <div className="flex overflow-x-auto pb-8 gap-3 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50">
+    <div className="relative w-full">
+      {/* Left Arrow Button */}
+      <button
+        type="button"
+        onClick={() => handleScroll("left")}
+        disabled={!canScrollLeft}
+        aria-label="Scroll pipeline left"
+        title="Scroll left"
+        className={`absolute -left-2 sm:-left-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-slate-950/95 border-[3px] border-white text-white shadow-2xl backdrop-blur-md transition-all ${
+          canScrollLeft
+            ? "opacity-100 hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
+            : "opacity-45 hover:opacity-60 cursor-not-allowed"
+        }`}
+      >
+        <svg
+          className="w-5 h-5 sm:w-6 sm:h-6 text-white"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+
+      {/* Right Arrow Button */}
+      <button
+        type="button"
+        onClick={() => handleScroll("right")}
+        disabled={!canScrollRight}
+        aria-label="Scroll pipeline right"
+        title="Scroll right"
+        className={`absolute -right-2 sm:-right-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-slate-950/95 border-[3px] border-white text-white shadow-2xl backdrop-blur-md transition-all ${
+          canScrollRight
+            ? "opacity-100 hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
+            : "opacity-45 hover:opacity-60 cursor-not-allowed"
+        }`}
+      >
+        <svg
+          className="w-5 h-5 sm:w-6 sm:h-6 text-white"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
+
+      {/* Scrollable Columns Container */}
+      <div 
+        ref={containerRef}
+        className="flex overflow-x-auto pb-8 gap-3 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50 scroll-smooth"
+      >
       {STAGES.map((stage, index) => {
         const columnClients = clientsByStage[stage];
         const isFirst = index === 0;
@@ -91,6 +181,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
