@@ -9,6 +9,7 @@ type MeetingRoomProps = {
   roomId: string;
   displayName: string;
   email: string;
+  jwt?: string | null;
   onLeave: () => void;
   controls?: {
     isHost: boolean;
@@ -32,6 +33,7 @@ export function MeetingRoom({
   roomId,
   displayName,
   email,
+  jwt,
   onLeave,
   controls,
 }: MeetingRoomProps) {
@@ -82,6 +84,9 @@ export function MeetingRoom({
     onLeave();
   };
 
+  const isJaas = Boolean(jwt || JITSI_DOMAIN === "8x8.vc");
+  const meetingDomain = isJaas ? "8x8.vc" : JITSI_DOMAIN;
+
   return (
     <div className="flex flex-col h-full w-full relative bg-slate-950">
       {/* Debug Overlay */}
@@ -92,8 +97,9 @@ export function MeetingRoom({
       {/* Jitsi IFrame */}
       <div className="flex-1 w-full bg-slate-950 overflow-hidden">
         <JitsiMeeting
-          domain={JITSI_DOMAIN}
-          roomName={getJitsiRoomName(roomId)}
+          domain={meetingDomain}
+          jwt={jwt || undefined}
+          roomName={getJitsiRoomName(roomId, isJaas)}
           configOverwrite={jitsiConfig.configOverwrite}
           interfaceConfigOverwrite={jitsiConfig.interfaceConfigOverwrite}
           userInfo={jitsiConfig.userInfo}

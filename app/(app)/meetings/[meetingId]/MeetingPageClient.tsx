@@ -12,6 +12,7 @@ type MeetingPageClientProps = {
   email: string;
   meetingType: string;
   isHost: boolean;
+  jwt?: string | null;
 };
 
 export function MeetingPageClient({
@@ -21,6 +22,7 @@ export function MeetingPageClient({
   email,
   meetingType,
   isHost,
+  jwt,
 }: MeetingPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -41,6 +43,7 @@ export function MeetingPageClient({
         roomId={roomId}
         displayName={displayName}
         email={email}
+        jwt={jwt}
         onLeave={handleLeave}
         controls={{
           isHost,

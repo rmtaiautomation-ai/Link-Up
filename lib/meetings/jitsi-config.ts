@@ -7,13 +7,12 @@
 
 export const JITSI_DOMAIN = process.env.NEXT_PUBLIC_JITSI_DOMAIN || "meet.jit.si";
 
-export function getJitsiRoomName(roomId: string): string {
+export function getJitsiRoomName(roomId: string, isJaas = true): string {
   const appId = process.env.NEXT_PUBLIC_JAAS_APP_ID;
   
-  // If we are using JaaS (8x8.vc) and have an App ID, we must prefix it.
-  // Otherwise, for meet.jit.si or missing App ID, just use the plain room ID.
-  if (JITSI_DOMAIN === "8x8.vc" && appId) {
-    return `${appId}/${roomId}`;
+  // If using 8x8 JaaS, the room name must be prefixed with the tenant App ID
+  if (isJaas && appId) {
+    return roomId.startsWith(`${appId}/`) ? roomId : `${appId}/${roomId}`;
   }
   
   return roomId;

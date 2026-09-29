@@ -29,6 +29,9 @@ test-results/
 # Misc
 .DS_Store
 *.pem
+*.pk
+*.pub
+keys/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

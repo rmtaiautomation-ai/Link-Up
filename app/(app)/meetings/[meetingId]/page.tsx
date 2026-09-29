@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { getMeetingInfo } from "@/lib/meetings/queries";
+import { generateJaasJwt } from "@/lib/meetings/jaas-jwt";
 import { MeetingPageClient } from "./MeetingPageClient";
 import type { Metadata } from "next";
 
@@ -23,6 +24,17 @@ export default async function MeetingPage(props: {
   // Determine display name
   const displayName = access.viewer.fullName || access.viewer.email;
 
+  // Generate JaaS JWT if configured
+  const jaasJwt = generateJaasJwt({
+    roomId: meeting.roomId,
+    user: {
+      id: access.viewer.userId,
+      name: displayName,
+      email: access.viewer.email,
+      isModerator: true,
+    },
+  });
+
   return (
     <MeetingPageClient
       meetingId={meeting.id}
@@ -31,6 +43,7 @@ export default async function MeetingPage(props: {
       email={access.viewer.email}
       meetingType={meeting.meetingType}
       isHost={meeting.hostId === access.viewer.userId}
+      jwt={jaasJwt}
     />
   );
 }
