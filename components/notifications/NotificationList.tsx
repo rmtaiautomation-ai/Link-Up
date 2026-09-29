@@ -8,6 +8,7 @@ import {
   type NotificationItem,
   type NotificationPreferences,
   formatRelativeTime,
+  formatNotificationBody,
   getNotificationTargetHref,
 } from "@/lib/notifications/types";
 import {
@@ -341,7 +342,7 @@ export function NotificationList({
                         isUnread ? "text-text" : "text-muted"
                       }`}
                     >
-                      {item.body}
+                      {formatNotificationBody(item.body)}
                     </p>
                   )}
                 </div>

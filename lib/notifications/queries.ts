@@ -46,7 +46,7 @@ export async function getMyNotifications(
     `)
     .eq("user_id", access.viewer.userId)
     .order("created_at", { ascending: false })
-    .range(offset, offset + limit - 1);
+    .limit(limit);
 
   if (error || !data) {
     console.error("[notifications] getMyNotifications query error:", error);

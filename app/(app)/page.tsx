@@ -4,7 +4,7 @@ import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeeting
 import { getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
 import { getMyNotifications } from "@/lib/notifications/queries";
-import { formatRelativeTime } from "@/lib/notifications/types";
+import { formatRelativeTime, formatNotificationBody } from "@/lib/notifications/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import {
   BellIcon,
@@ -146,9 +146,9 @@ export default async function HomePage() {
     secondary: `${f.label} · ${formatDueDate(f.dueOn)}`,
   }));
 
-  const notificationRows = notifications.map((n) => ({
+  const notificationRows = notifications.slice(0, 4).map((n) => ({
     primary: n.title,
-    secondary: [n.body, formatRelativeTime(n.createdAt)].filter(Boolean).join(" · "),
+    secondary: [formatNotificationBody(n.body), formatRelativeTime(n.createdAt)].filter(Boolean).join(" · "),
   }));
 
   return (

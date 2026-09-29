@@ -104,3 +104,38 @@ export function formatRelativeTime(isoString: string): string {
 
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+/** Formats a notification body, converting raw call_log JSON payloads into friendly human readable text */
+export function formatNotificationBody(body: string | null): string {
+  if (!body) return "";
+
+  const trimmed = body.trim();
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed.event === "ended") {
+        const secs = typeof parsed.durationSeconds === "number" ? parsed.durationSeconds : 0;
+        if (secs > 0) {
+          const m = Math.floor(secs / 60);
+          const s = secs % 60;
+          const durationStr = m > 0 ? (s > 0 ? `${m}m ${s}s` : `${m}m`) : `${s}s`;
+          return `Call ended (${durationStr})`;
+        }
+        return "Call ended";
+      }
+      if (parsed.event === "started") {
+        return "Call started";
+      }
+      if (parsed.event === "missed") {
+        return "Missed call";
+      }
+      if (parsed.event === "declined") {
+        return "Call declined";
+      }
+    } catch {
+      // If parsing fails, fall through to trimmed body
+    }
+  }
+
+  return trimmed;
+}
