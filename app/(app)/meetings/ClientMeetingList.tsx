@@ -25,10 +25,6 @@ export function ClientMeetingList({
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(0);
 
-  // Reset page when tab or sort changes
-  useEffect(() => {
-    setCurrentPage(0);
-  }, [activeTab, sortOrder]);
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -76,7 +72,10 @@ export function ClientMeetingList({
             <span className="text-base font-medium text-muted">Showing:</span>
             <select
               value={activeTab}
-              onChange={(e) => setActiveTab(e.target.value as "today" | "upcoming" | "all")}
+              onChange={(e) => {
+                setActiveTab(e.target.value as "today" | "upcoming" | "all");
+                setCurrentPage(0);
+              }}
               className="bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-base font-semibold text-text focus:outline-none focus:ring-2 focus:ring-focus cursor-pointer transition-colors"
             >
               <option value="today">Today</option>
@@ -88,7 +87,10 @@ export function ClientMeetingList({
         
         {activeTab === "all" && (
           <button
-            onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
+            onClick={() => {
+              setSortOrder(prev => prev === "asc" ? "desc" : "asc");
+              setCurrentPage(0);
+            }}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-base font-medium text-muted hover:bg-text hover:text-surface hover:border-text transition-all duration-200"
             title="Toggle Sort Order"
           >

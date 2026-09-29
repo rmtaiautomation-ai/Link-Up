@@ -44,6 +44,7 @@ export type AccessState =
   | { kind: "no-membership"; viewer: Viewer }
   | { kind: "pending-invitation"; viewer: Viewer }
   | { kind: "account-disabled"; viewer: Viewer }
+  | { kind: "mfa-required"; viewer: Viewer }
   | { kind: "allowed"; viewer: Viewer; membership: Membership };
 
 /**
@@ -80,13 +81,17 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
   // sees nothing, which is the point — the lockout is enforced by the database.
   const { data: membershipRow } = await supabase
     .from("org_members")
-    .select("id, org_id, role, organizations(name)")
+    .select("id, org_id, role, mfa_enrolled_at, organizations(name)")
     .eq("user_id", user.id)
     .is("removed_at", null)
     .maybeSingle();
 
   if (!membershipRow) {
     return { kind: await classifyMissingMembership(), viewer } as AccessState;
+  }
+
+  if ((membershipRow.role === "administrator" || membershipRow.role === "primary_admin") && !membershipRow.mfa_enrolled_at) {
+    return { kind: "mfa-required", viewer };
   }
 
   const { data: permissions } = await supabase.rpc("current_permissions", {

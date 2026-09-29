@@ -32,7 +32,9 @@ export function PermissionModal({
     let active = true;
 
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoadingInitial(true);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(null);
       getMemberPermissions(memberId)
         .then((existing: Record<string, boolean>) => {
