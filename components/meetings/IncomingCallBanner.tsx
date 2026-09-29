@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
-import { getAudioContext, setupAudioUnlock } from "@/lib/audio";
+import { setupAudioUnlock } from "@/lib/audio";
 
 export function IncomingCallBanner({
   viewerId,
@@ -16,59 +16,51 @@ export function IncomingCallBanner({
 }) {
   const [calls, setCalls] = useState<CallSignal[]>(initialCalls);
   const [isPending, startTransition] = useTransition();
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopRinging = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
     }
-    // We no longer close the shared audio context, we just stop playing the tone
-  }, []);
-
-  useEffect(() => {
-    setupAudioUnlock();
   }, []);
 
   const startRinging = useCallback(() => {
     stopRinging();
-    
     try {
-      const ctx = getAudioContext();
-      if (!ctx || ctx.state !== "running") return;
-
-      const playTone = () => {
-        if (ctx.state === "closed") return;
-        
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(600, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
-        
-        gain.gain.setValueAtTime(0, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
-        
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime);
-        osc.stop(ctx.currentTime + 0.4);
-      };
-
-      const ringCycle = () => {
-        playTone();
-        setTimeout(playTone, 200);
-      };
-
-      ringCycle();
-      intervalRef.current = setInterval(ringCycle, 2000);
-      
+      if (!audioRef.current) {
+        audioRef.current = new Audio("/sounds/marimba-ringtone.wav");
+        audioRef.current.loop = true;
+        audioRef.current.volume = 0.8;
+      }
+      audioRef.current.currentTime = 0;
+      const playPromise = audioRef.current.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((err) => {
+          console.warn("Incoming call marimba audio waiting for user gesture:", err);
+        });
+      }
     } catch (err) {
-      console.error("Audio API error:", err);
+      console.error("Audio error:", err);
     }
   }, [stopRinging]);
+
+  useEffect(() => {
+    setupAudioUnlock();
+    const handleUnlockInteraction = () => {
+      if (calls.length > 0 && audioRef.current && audioRef.current.paused) {
+        audioRef.current.play().catch(() => {});
+      }
+    };
+    window.addEventListener("click", handleUnlockInteraction);
+    window.addEventListener("keydown", handleUnlockInteraction);
+    window.addEventListener("touchstart", handleUnlockInteraction);
+    return () => {
+      window.removeEventListener("click", handleUnlockInteraction);
+      window.removeEventListener("keydown", handleUnlockInteraction);
+      window.removeEventListener("touchstart", handleUnlockInteraction);
+    };
+  }, [calls]);
 
   useEffect(() => {
     if (calls.length > 0) {
