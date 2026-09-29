@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 
-import { JitsiMeeting } from "@jitsi/react-sdk";
-import { getJitsiConfig, JITSI_DOMAIN, getJitsiRoomName } from "@/lib/meetings/jitsi-config";
+import { JitsiMeeting, JaaSMeeting } from "@jitsi/react-sdk";
+import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
 
 type MeetingRoomProps = {
   roomId: string;
@@ -69,7 +69,6 @@ export function MeetingRoom({
   const handleEndMeeting = async () => {
     if (!controls) return;
     setIsEnding(true);
-    // Disconnect everyone via Jitsi API if possible, then call backend
     if (apiRef.current) {
       apiRef.current.executeCommand("hangup");
     }
@@ -84,52 +83,66 @@ export function MeetingRoom({
     onLeave();
   };
 
-  const isJaas = Boolean(jwt || JITSI_DOMAIN === "8x8.vc");
-  const meetingDomain = isJaas ? "8x8.vc" : JITSI_DOMAIN;
+  // Determine if this is a JaaS (8x8) meeting
+  const jaasAppId = process.env.NEXT_PUBLIC_JAAS_APP_ID;
+  const isJaas = Boolean(jwt && jaasAppId);
+
+  // Shared props for both JitsiMeeting and JaaSMeeting
+  const sharedProps = {
+    configOverwrite: jitsiConfig.configOverwrite,
+    interfaceConfigOverwrite: jitsiConfig.interfaceConfigOverwrite,
+    userInfo: jitsiConfig.userInfo,
+    jwt: jwt || undefined,
+    onApiReady: (externalApi: JitsiExternalApi) => {
+      apiRef.current = externalApi;
+      externalApi.addListener("readyToClose", handleReadyToClose);
+      externalApi.addListener("videoConferenceJoined", handleVideoConferenceJoined);
+      externalApi.addListener("videoConferenceLeft", handleVideoConferenceLeft);
+    },
+    getIFrameRef: (iframeRef: HTMLDivElement) => {
+      iframeRef.style.height = "100%";
+      iframeRef.style.width = "100%";
+      iframeRef.style.border = "none";
+    },
+    spinner: () => (
+      <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
+        <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
+          <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 shadow-xl">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
+          </div>
+        </div>
+        <h2 className="text-2xl font-semibold mb-2">Initializing...</h2>
+        <p className="text-slate-400 flex items-center gap-2">
+          Connecting to meeting
+        </p>
+      </div>
+    ),
+  };
 
   return (
     <div className="flex flex-col h-full w-full relative bg-slate-950">
       {/* Debug Overlay */}
       <div className="absolute top-4 left-4 z-50 bg-black/75 text-white text-xs px-3 py-1.5 rounded-lg border border-white/20 font-mono select-all">
-        Room: {roomId}
+        Room: {roomId} | Mode: {isJaas ? "JaaS (8x8)" : "Jitsi"}
       </div>
 
-      {/* Jitsi IFrame */}
+      {/* Meeting IFrame */}
       <div className="flex-1 w-full bg-slate-950 overflow-hidden">
-        <JitsiMeeting
-          domain={meetingDomain}
-          jwt={jwt || undefined}
-          roomName={getJitsiRoomName(roomId, isJaas)}
-          configOverwrite={jitsiConfig.configOverwrite}
-          interfaceConfigOverwrite={jitsiConfig.interfaceConfigOverwrite}
-          userInfo={jitsiConfig.userInfo}
-          onApiReady={(externalApi) => {
-            apiRef.current = externalApi;
-
-            // Add event listeners
-            externalApi.addListener("readyToClose", handleReadyToClose);
-            externalApi.addListener("videoConferenceJoined", handleVideoConferenceJoined);
-            externalApi.addListener("videoConferenceLeft", handleVideoConferenceLeft);
-          }}
-          getIFrameRef={(iframeRef) => {
-            iframeRef.style.height = "100%";
-            iframeRef.style.width = "100%";
-            iframeRef.style.border = "none";
-          }}
-          spinner={() => (
-            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md">
-              <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
-                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 shadow-xl">
-                  <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent" />
-                </div>
-              </div>
-              <h2 className="text-2xl font-semibold mb-2">Initializing...</h2>
-              <p className="text-slate-400 flex items-center gap-2">
-                Connecting to meeting
-              </p>
-            </div>
-          )}
-        />
+        {isJaas ? (
+          /* JaaSMeeting handles domain (8x8.vc) and room name prefixing automatically */
+          <JaaSMeeting
+            appId={jaasAppId!}
+            roomName={roomId}
+            {...sharedProps}
+          />
+        ) : (
+          /* Fallback to regular JitsiMeeting for non-JaaS deployments */
+          <JitsiMeeting
+            domain={JITSI_DOMAIN}
+            roomName={roomId}
+            {...sharedProps}
+          />
+        )}
       </div>
 
       {/* Custom Sticky Footer */}
