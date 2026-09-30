@@ -22,7 +22,7 @@ export function ClientMeetingList({
   teams?: { id: string; name: string }[];
 }) {
   const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("all");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(0);
 
 
@@ -73,7 +73,13 @@ export function ClientMeetingList({
             <select
               value={activeTab}
               onChange={(e) => {
-                setActiveTab(e.target.value as "today" | "upcoming" | "all");
+                const nextTab = e.target.value as "today" | "upcoming" | "all";
+                setActiveTab(nextTab);
+                if (nextTab === "all") {
+                  setSortOrder("desc");
+                } else {
+                  setSortOrder("asc");
+                }
                 setCurrentPage(0);
               }}
               className="bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-base font-semibold text-text focus:outline-none focus:ring-2 focus:ring-focus cursor-pointer transition-colors"
