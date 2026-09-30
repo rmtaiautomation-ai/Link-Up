@@ -8,13 +8,20 @@ function JoinMeetingForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const emailParam = searchParams.get("email");
+  const uidParam = searchParams.get("uid") || searchParams.get("bookingUid") || searchParams.get("booking_uid");
 
   const [email, setEmail] = useState(emailParam || "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [autoJoining, setAutoJoining] = useState(!!emailParam);
+  const [autoJoining, setAutoJoining] = useState(Boolean(emailParam || uidParam));
 
   useEffect(() => {
+    // If a direct booking UID is present from Cal.com, forward immediately
+    if (uidParam) {
+      router.replace(`/guest/meeting/${encodeURIComponent(uidParam.trim())}`);
+      return;
+    }
+
     if (emailParam) {
       const runAutoJoin = async () => {
         setIsSubmitting(true);
@@ -22,7 +29,7 @@ function JoinMeetingForm() {
         try {
           const res = await lookupMeetingByEmail(emailParam.trim());
           if (res.ok && res.bookingUid) {
-            router.push(`/guest/meeting/${res.bookingUid}`);
+            router.replace(`/guest/meeting/${res.bookingUid}`);
             return;
           } else {
             setError(res.error || "Could not find an upcoming meeting for this email");
@@ -38,7 +45,7 @@ function JoinMeetingForm() {
 
       runAutoJoin();
     }
-  }, [emailParam, router]);
+  }, [uidParam, emailParam, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +68,7 @@ function JoinMeetingForm() {
     }
   };
 
-  if (autoJoining && isSubmitting) {
+  if (autoJoining && (isSubmitting || uidParam)) {
     return (
       <div className="text-center p-10 rounded-3xl border border-slate-800/80 bg-slate-900/90 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10">
         <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4" />

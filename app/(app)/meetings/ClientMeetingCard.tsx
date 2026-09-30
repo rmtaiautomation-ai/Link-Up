@@ -29,10 +29,27 @@ export function ClientMeetingCard({
   const isWaiting = meeting.status === "waiting" && !isInactive;
   const inProgress = meeting.status === "in_progress" && !isInactive;
   const [assigning, setAssigning] = useState(false);
+  const [admitting, setAdmitting] = useState(false);
 
   const handleAdmit = async () => {
-    // Admit updates the status to in_progress
-    await updateMeetingStatus(meeting.id, "in_progress");
+    setAdmitting(true);
+    try {
+      await updateMeetingStatus(meeting.id, "in_progress");
+    } finally {
+      setAdmitting(false);
+    }
+  };
+
+  const handleAdmitAndJoin = async () => {
+    setAdmitting(true);
+    try {
+      if (isWaiting) {
+        await updateMeetingStatus(meeting.id, "in_progress");
+      }
+      window.open(`/meetings/${meeting.id}`, "_blank", "noopener,noreferrer");
+    } finally {
+      setAdmitting(false);
+    }
   };
 
   const handleAssign = async (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -175,22 +192,34 @@ export function ClientMeetingCard({
           </div>
         ) : (
           <>
-            {isWaiting && (
-              <button
-                onClick={handleAdmit}
-                className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-warning hover:bg-warning/90 text-warning-bg text-base font-medium transition-colors"
+            {isWaiting ? (
+              <>
+                <button
+                  onClick={handleAdmit}
+                  disabled={admitting}
+                  className="px-4 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface hover:bg-surface-raised text-text text-base font-medium transition-colors disabled:opacity-50"
+                  title="Admit client without joining the call"
+                >
+                  {admitting ? "Admitting..." : "Admit Client"}
+                </button>
+                <button
+                  onClick={handleAdmitAndJoin}
+                  disabled={admitting}
+                  className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-semibold transition-colors shadow-sm disabled:opacity-50"
+                >
+                  Admit &amp; Join Meeting
+                </button>
+              </>
+            ) : (
+              <Link
+                href={`/meetings/${meeting.id}` as Route}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
               >
-                Admit Client
-              </button>
+                Join Meeting
+              </Link>
             )}
-            <Link
-              href={`/meetings/${meeting.id}` as Route}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-medium transition-colors"
-            >
-              Join Meeting
-            </Link>
           </>
         )}
       </div>
