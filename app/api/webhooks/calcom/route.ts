@@ -72,6 +72,42 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, message: "Duplicate booking ignored" });
       }
 
+function extractResponseValue(resp: unknown): string | null {
+  if (!resp) return null;
+  if (typeof resp === "string") return resp.trim() || null;
+  if (typeof resp === "object") {
+    const obj = resp as Record<string, unknown>;
+    if (typeof obj.value === "string") return obj.value.trim() || null;
+    if (typeof obj.response === "string") return obj.response.trim() || null;
+  }
+  return null;
+}
+
+function extractCompany(responses: unknown): string | null {
+  if (!responses || typeof responses !== "object") return null;
+
+  const respDict = responses as Record<string, unknown>;
+  const directKeys = ["company", "company_name", "companyName", "Company", "Company Name", "company-name", "company_name_or_organization"];
+  for (const k of directKeys) {
+    if (k in respDict) {
+      const val = extractResponseValue(respDict[k]);
+      if (val) return val;
+    }
+  }
+
+  for (const [key, item] of Object.entries(respDict)) {
+    const label = (typeof item === "object" && item && "label" in item ? String((item as Record<string, unknown>).label) : key).toLowerCase();
+    if (label.includes("company")) {
+      const val = extractResponseValue(item);
+      if (val) return val;
+    }
+  }
+
+  return null;
+}
+
+      const extractedCompany = extractCompany(payload.responses);
+
       // 1. Find or create client
       let clientId: string;
       const { data: existingClient } = await supabase
@@ -87,7 +123,7 @@ export async function POST(request: Request) {
           .from("clients")
           .update({
             name: attendee.name || undefined,
-            company_name: payload.responses?.company || undefined,
+            company_name: extractedCompany || undefined,
             last_activity_at: new Date().toISOString(),
           })
           .eq("id", existingClient.id);
@@ -98,7 +134,7 @@ export async function POST(request: Request) {
             org_id: orgId,
             name: attendee.name || "Unknown",
             email: attendee.email,
-            company_name: payload.responses?.company || null,
+            company_name: extractedCompany || null,
           })
           .select("id")
           .single();
@@ -189,7 +225,7 @@ export async function POST(request: Request) {
         user_id: userId,
         kind: "client_booking",
         title: "New client booking",
-        body: `${attendee.name} — ${payload.responses?.company || "No Company"} — ${payload.type} — ${new Date(payload.startTime).toLocaleTimeString()}`,
+        body: `${attendee.name} — ${extractedCompany || "No Company"} — ${payload.type} — ${new Date(payload.startTime).toLocaleTimeString()}`,
         related_type: "meeting",
         related_id: meeting.id,
       }));

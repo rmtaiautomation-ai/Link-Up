@@ -73,8 +73,7 @@ export function ClientMeetingCard({
   }
 
   const attendeeName = attendeeFromTitle || meeting.clientName || "Client";
-  const hasCompany = Boolean(meeting.clientCompany && meeting.clientCompany.trim());
-  const headline = hasCompany ? meeting.clientCompany!.trim() : attendeeName;
+  const companyName = meeting.clientCompany && meeting.clientCompany.trim() ? meeting.clientCompany.trim() : null;
 
   return (
     <div
@@ -91,15 +90,13 @@ export function ClientMeetingCard({
       }`}
     >
       <div>
-        <h3 className="font-bold text-text text-2xl tracking-tight uppercase">
-          {headline}
+        <h3 className={`font-bold text-2xl tracking-tight uppercase ${companyName ? "text-text" : "text-muted/70"}`}>
+          {companyName || "-- No Company --"}
         </h3>
-        {hasCompany && (
-          <div className="flex items-center gap-2 mt-1 text-base font-semibold text-text/90">
-            <span aria-hidden="true" className="text-muted">👤</span>
-            <span>{attendeeName}</span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 mt-1 text-base font-semibold text-text">
+          <span aria-hidden="true" className="text-muted">👤</span>
+          <span>{attendeeName}</span>
+        </div>
         <p className="text-base text-muted mt-2 font-medium">{cleanEventName}</p>
         <div className="flex items-center justify-between mt-5">
           <div className="flex items-center gap-2">
