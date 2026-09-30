@@ -22,12 +22,15 @@ function JoinMeetingForm() {
       return;
     }
 
-    if (emailParam) {
+    const storedEmail = typeof window !== "undefined" ? localStorage.getItem("rh_guest_email") : null;
+    const targetEmail = emailParam || storedEmail;
+
+    if (targetEmail) {
       const runAutoJoin = async () => {
         setIsSubmitting(true);
         setError(null);
         try {
-          const res = await lookupMeetingByEmail(emailParam.trim());
+          const res = await lookupMeetingByEmail(targetEmail.trim());
           if (res.ok && res.bookingUid) {
             router.replace(`/guest/meeting/${res.bookingUid}`);
             return;
@@ -55,6 +58,9 @@ function JoinMeetingForm() {
     setError(null);
 
     try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rh_guest_email", email.trim());
+      }
       const res = await lookupMeetingByEmail(email.trim());
       if (res.ok && res.bookingUid) {
         router.push(`/guest/meeting/${res.bookingUid}`);
