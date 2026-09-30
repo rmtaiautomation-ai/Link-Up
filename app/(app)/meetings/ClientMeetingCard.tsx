@@ -60,6 +60,22 @@ export function ClientMeetingCard({
 
   const isUpcoming24h = !isInactive && !isWaiting && !inProgress && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
+  // Clean up Cal.com's repetitive title and extract attendee name
+  let cleanEventName = meeting.title;
+  let attendeeFromTitle: string | null = null;
+  if (meeting.title && meeting.title.includes(" between ")) {
+    const parts = meeting.title.split(" between ");
+    cleanEventName = parts[0]?.trim() || meeting.title;
+    if (parts[1] && parts[1].includes(" and ")) {
+      const parties = parts[1].split(" and ");
+      attendeeFromTitle = parties[1]?.trim() || null;
+    }
+  }
+
+  const attendeeName = attendeeFromTitle || meeting.clientName || "Client";
+  const hasCompany = Boolean(meeting.clientCompany && meeting.clientCompany.trim());
+  const headline = hasCompany ? meeting.clientCompany!.trim() : attendeeName;
+
   return (
     <div
       className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] flex flex-col justify-between ${
@@ -76,15 +92,15 @@ export function ClientMeetingCard({
     >
       <div>
         <h3 className="font-bold text-text text-2xl tracking-tight uppercase">
-          {meeting.clientName}
+          {headline}
         </h3>
-        {meeting.clientCompany && (
-          <div className="flex items-center gap-1.5 mt-1 text-base font-medium text-muted">
-            <span aria-hidden="true" className="text-muted">🏢</span>
-            <span>{meeting.clientCompany}</span>
+        {hasCompany && (
+          <div className="flex items-center gap-2 mt-1 text-base font-semibold text-text/90">
+            <span aria-hidden="true" className="text-muted">👤</span>
+            <span>{attendeeName}</span>
           </div>
         )}
-        <p className="text-base text-muted mt-2">{meeting.title}</p>
+        <p className="text-base text-muted mt-2 font-medium">{cleanEventName}</p>
         <div className="flex items-center justify-between mt-5">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 text-base text-text bg-surface px-3 py-1.5 rounded-[var(--radius-control)] border border-border">
