@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ClientNote } from "@/lib/clients/types";
 import { addClientNote } from "@/lib/clients/actions";
+import { EditIcon } from "@/components/icons";
 
 export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: ClientNote[] }) {
   const [text, setText] = useState("");
@@ -17,47 +18,62 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
   };
 
   return (
-    <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-800">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-slate-200">Internal Notes</h2>
+    <section aria-label="Internal Notes" className="flex flex-col">
+      <div className="flex items-center gap-3 mb-3">
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card-chats/15 text-card-chats"
+        >
+          <EditIcon />
+        </span>
+        <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+          Internal Notes
+        </h2>
       </div>
-      
-      {/* Note Input */}
-      <div className="mb-4">
-        <textarea 
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={isPending}
-          placeholder="Add an internal note..." 
-          className="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50" 
-          rows={3} 
-        />
-        <div className="flex justify-end mt-2">
-          <button 
-            onClick={handlePost}
-            disabled={isPending || !text.trim()}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            {isPending ? "Posting..." : "Post Note"}
-          </button>
+
+      <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
+        {/* Note Input */}
+        <div className="mb-6">
+          <textarea 
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={isPending}
+            placeholder="Add an internal note about this client..." 
+            className="w-full bg-surface border-2 border-border rounded-lg p-3.5 text-base text-text font-medium placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50" 
+            rows={3} 
+          />
+          <div className="flex justify-end mt-2.5">
+            <button 
+              onClick={handlePost}
+              disabled={isPending || !text.trim()}
+              className="bg-accent hover:bg-accent-hover text-accent-fg px-5 py-2 rounded-lg text-sm font-bold uppercase tracking-wider transition-colors disabled:opacity-50"
+            >
+              {isPending ? "Posting..." : "Post Note"}
+            </button>
+          </div>
+        </div>
+        
+        <div className="space-y-3">
+          {notes.length === 0 ? (
+            <p className="text-base text-muted font-medium">No notes yet.</p>
+          ) : (
+            notes.map(note => (
+              <div key={note.id} className="p-4 rounded-lg bg-surface border-2 border-border">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-sm font-bold text-text">{note.authorName || "Team Member"}</span>
+                  <span className="text-xs text-muted font-medium">{new Date(note.createdAt).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit"
+                  })}</span>
+                </div>
+                <p className="text-sm text-text font-medium whitespace-pre-wrap leading-relaxed">{note.text}</p>
+              </div>
+            ))
+          )}
         </div>
       </div>
-      
-      <div className="space-y-4">
-        {notes.length === 0 ? (
-          <p className="text-slate-500 text-sm">No notes yet.</p>
-        ) : (
-          notes.map(note => (
-            <div key={note.id} className="pb-4 border-b border-slate-800/60 last:border-0 last:pb-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-slate-300">{note.authorName || "Unknown"}</span>
-                <span className="text-xs text-slate-500">{new Date(note.createdAt).toLocaleString()}</span>
-              </div>
-              <p className="text-sm text-slate-400 whitespace-pre-wrap">{note.text}</p>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+    </section>
   );
 }

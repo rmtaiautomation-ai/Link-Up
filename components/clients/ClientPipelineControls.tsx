@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Client, PipelineStage, ClientOutcome } from "@/lib/clients/types";
 import { updateClientStatus } from "@/lib/clients/actions";
+import { QuoteIcon } from "@/components/icons";
 
 const STAGES: { value: PipelineStage; label: string }[] = [
   { value: "new_booking", label: "New Booking" },
@@ -44,36 +45,53 @@ export function ClientPipelineControls({ client }: { client: Client }) {
   };
 
   return (
-    <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-800">
-      <h2 className="text-lg font-semibold text-slate-200 mb-4">Status & Pipeline</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Pipeline Stage</label>
-          <select 
-            disabled={isPending}
-            value={client.pipelineStage} 
-            onChange={handleStageChange}
-            className="w-full bg-slate-800 px-4 py-2.5 rounded-lg border border-slate-700 text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-          >
-            {STAGES.map(s => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Client Outcome</label>
-          <select 
-            disabled={isPending}
-            value={client.outcome || ""} 
-            onChange={handleOutcomeChange}
-            className="w-full bg-slate-800 px-4 py-2.5 rounded-lg border border-slate-700 text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-          >
-            {OUTCOMES.map(o => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
+    <section aria-label="Status and Pipeline" className="flex flex-col">
+      <div className="flex items-center gap-3 mb-3">
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card-quotes/15 text-card-quotes"
+        >
+          <QuoteIcon />
+        </span>
+        <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+          Status & Pipeline
+        </h2>
+      </div>
+
+      <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+              Pipeline Stage
+            </label>
+            <select 
+              disabled={isPending}
+              value={client.pipelineStage} 
+              onChange={handleStageChange}
+              className="w-full bg-surface border-2 border-border px-4 py-3 rounded-[var(--radius-control)] text-text font-bold text-base focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {STAGES.map(s => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+              Client Outcome
+            </label>
+            <select 
+              disabled={isPending}
+              value={client.outcome || ""} 
+              onChange={handleOutcomeChange}
+              className="w-full bg-surface border-2 border-border px-4 py-3 rounded-[var(--radius-control)] text-text font-bold text-base focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {OUTCOMES.map(o => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

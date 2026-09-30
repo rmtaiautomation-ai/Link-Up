@@ -30,7 +30,11 @@ export function ClientHeaderActions({ clientId, isArchived }: { clientId: string
     <button 
       onClick={handleAction}
       disabled={isPending}
-      className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-lg text-sm transition-colors border border-slate-700 disabled:opacity-50"
+      className={`inline-flex items-center gap-2 rounded-[var(--radius-control)] border-2 px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all disabled:opacity-50 ${
+        isArchived
+          ? "border-success bg-surface text-success hover:bg-success hover:text-white"
+          : "border-border bg-surface text-muted hover:border-danger hover:text-danger hover:bg-surface-raised"
+      }`}
     >
       {isPending ? "Processing..." : isArchived ? "Restore Client" : "Archive Client"}
     </button>
