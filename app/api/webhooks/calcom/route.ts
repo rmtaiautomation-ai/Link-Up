@@ -83,6 +83,14 @@ export async function POST(request: Request) {
 
       if (existingClient) {
         clientId = existingClient.id;
+        await supabase
+          .from("clients")
+          .update({
+            name: attendee.name || undefined,
+            company_name: payload.responses?.company || undefined,
+            last_activity_at: new Date().toISOString(),
+          })
+          .eq("id", existingClient.id);
       } else {
         const { data: newClient, error: clientError } = await supabase
           .from("clients")

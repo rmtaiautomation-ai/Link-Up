@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { Meeting } from "@/lib/meetings/types";
 import { ClientMeetingCard } from "./ClientMeetingCard";
 import { Pagination } from "@/components/Pagination";
@@ -21,10 +23,33 @@ export function ClientMeetingList({
   isAdmin?: boolean;
   teams?: { id: string; name: string }[];
 }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("all");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(0);
 
+  // Subscribe to Realtime changes on meetings so new bookings appear immediately without reload
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel("client_meetings_realtime_list")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "meetings",
+        },
+        () => {
+          router.refresh();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -53,12 +78,19 @@ export function ClientMeetingList({
   }
 
   filteredMeetings.sort((a, b) => {
-    // Force waiting meetings to the very top always
-    if (a.status === "waiting" && b.status !== "waiting") return -1;
-    if (b.status === "waiting" && a.status !== "waiting") return 1;
-
     const timeA = a.startsAt ? new Date(a.startsAt).getTime() : new Date(a.createdAt).getTime();
     const timeB = b.startsAt ? new Date(b.startsAt).getTime() : new Date(b.createdAt).getTime();
+
+    const isStaleA = now.getTime() - timeA > 2 * 60 * 60 * 1000;
+    const isStaleB = now.getTime() - timeB > 2 * 60 * 60 * 1000;
+
+    const isLiveWaitingA = (a.status === "waiting" || a.status === "in_progress") && !isStaleA;
+    const isLiveWaitingB = (b.status === "waiting" || b.status === "in_progress") && !isStaleB;
+
+    // Only force live/active waiting meetings to the very top (never stale/expired meetings)
+    if (isLiveWaitingA && !isLiveWaitingB) return -1;
+    if (isLiveWaitingB && !isLiveWaitingA) return 1;
+
     return sortOrder === "asc" ? timeA - timeB : timeB - timeA;
   });
 
