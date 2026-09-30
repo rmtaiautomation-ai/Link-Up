@@ -58,23 +58,53 @@ export async function getClients({ archived = false }: { archived?: boolean } = 
 
 export async function getClientById(clientId: string) {
   const access = await getAccessState();
-  if (access.kind !== "allowed") return { client: null };
+  if (access.kind !== "allowed") {
+    return { client: null, followUps: [], notes: [], activities: [], meetings: [] };
+  }
 
   const supabase = await createClient();
 
-  // Get Client
-  const { data: clientData, error: clientError } = await supabase
-    .from("clients")
-    .select(`
-      id, org_id, name, email, company_name, phone, pipeline_stage, outcome, responsible_team_id, last_activity_at, is_archived, created_at,
-      teams ( name )
-    `)
-    .eq("id", clientId)
-    .eq("org_id", access.membership.orgId)
-    .single();
+  // Run all queries concurrently in parallel to avoid round-trip waterflow
+  const [
+    { data: clientData, error: clientError },
+    { data: followUpsData },
+    { data: notesData },
+    { data: activitiesData },
+    { data: meetingsData },
+  ] = await Promise.all([
+    supabase
+      .from("clients")
+      .select(`
+        id, org_id, name, email, company_name, phone, pipeline_stage, outcome, responsible_team_id, last_activity_at, is_archived, created_at,
+        teams ( name )
+      `)
+      .eq("id", clientId)
+      .eq("org_id", access.membership.orgId)
+      .single(),
+    supabase
+      .from("client_follow_ups")
+      .select("*, auth_users!assigned_to_id(full_name, email)")
+      .eq("client_id", clientId)
+      .order("due_date", { ascending: true }),
+    supabase
+      .from("client_notes")
+      .select("*, auth_users!author_id(full_name, email)")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("client_activities")
+      .select("*, auth_users!author_id(full_name, email)")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("meetings")
+      .select("id, title, status, meeting_type, started_at, starts_at, duration_seconds, created_at")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+  ]);
 
   if (clientError || !clientData) {
-    return { client: null };
+    return { client: null, followUps: [], notes: [], activities: [], meetings: [] };
   }
 
   const client = {
@@ -93,13 +123,6 @@ export async function getClientById(clientId: string) {
     responsibleTeamName: Array.isArray(clientData.teams) ? (clientData.teams[0] as any)?.name : (clientData.teams as any)?.name ?? null,
   } as import("./types").Client;
 
-  // Follow-ups
-  const { data: followUpsData } = await supabase
-    .from("client_follow_ups")
-    .select("*, auth_users!assigned_to_id(full_name, email)")
-    .eq("client_id", clientId)
-    .order("due_date", { ascending: true });
-
   const followUps = (followUpsData || []).map((r: any) => ({
     id: r.id,
     clientId: r.client_id,
@@ -113,13 +136,6 @@ export async function getClientById(clientId: string) {
     assignedToName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
   })) as import("./types").ClientFollowUp[];
 
-  // Notes
-  const { data: notesData } = await supabase
-    .from("client_notes")
-    .select("*, auth_users!author_id(full_name, email)")
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false });
-
   const notes = (notesData || []).map((r: any) => ({
     id: r.id,
     clientId: r.client_id,
@@ -128,13 +144,6 @@ export async function getClientById(clientId: string) {
     createdAt: r.created_at,
     authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
   })) as import("./types").ClientNote[];
-
-  // Activities
-  const { data: activitiesData } = await supabase
-    .from("client_activities")
-    .select("*, auth_users!author_id(full_name, email)")
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false });
 
   const activities = (activitiesData || []).map((r: any) => ({
     id: r.id,
@@ -146,19 +155,14 @@ export async function getClientById(clientId: string) {
     authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
   })) as import("./types").ClientActivity[];
 
-  // Meetings (from meetings table)
-  const { data: meetingsData } = await supabase
-    .from("meetings")
-    .select("id, title, status, meeting_type, started_at, starts_at, duration_seconds, created_at")
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false });
+  const meetings = meetingsData || [];
 
   return {
     client,
     followUps,
     notes,
     activities,
-    meetings: meetingsData || [],
+    meetings,
   };
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
 import { useRouter } from "next/navigation";
@@ -159,13 +160,14 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                 const secondaryTitle = hasCompany ? client.name : "No Company Info";
 
                 return (
-                  <div 
+                  <Link 
                     key={client.id}
-                    onClick={() => router.push(`/meetings/clients/${client.id}` as Route)}
-                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-1.5"
+                    href={`/meetings/clients/${client.id}` as Route}
+                    prefetch={true}
+                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-1.5 block group"
                   >
                     {/* Primary Line: Company Name (or Full Name if no company) */}
-                    <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2">
+                    <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-focus transition-colors">
                       <span aria-hidden="true" className="text-base shrink-0">
                         {hasCompany ? "🏢" : "👤"}
                       </span>
@@ -179,7 +181,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                       </span>
                       <span className="truncate">{secondaryTitle}</span>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
