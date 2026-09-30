@@ -152,30 +152,36 @@ export function PipelineView({ clients }: { clients: Client[] }) {
             </div>
 
             {/* Column Body / Cards Container */}
-            <div className="flex-1 bg-slate-900/40 rounded-xl border border-slate-800 p-3 min-h-[600px] flex flex-col gap-3">
-              {columnClients.map(client => (
-                <div 
-                  key={client.id}
-                  onClick={() => router.push(`/meetings/clients/${client.id}` as Route)}
-                  className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-colors flex flex-col gap-2"
-                >
-                  <div className="font-bold text-text text-lg tracking-tight truncate">{client.name}</div>
-                  
-                  <div className="flex items-center gap-1.5 text-sm font-medium text-muted truncate">
-                    <span aria-hidden="true">🏢</span>
-                    <span>{client.companyName || "No Company Info"}</span>
+            <div className="flex-1 bg-slate-900/40 rounded-xl border border-slate-800 p-3.5 min-h-[600px] flex flex-col gap-6">
+              {columnClients.map(client => {
+                const hasCompany = Boolean(client.companyName && client.companyName.trim());
+                const primaryTitle = hasCompany ? client.companyName : client.name;
+                const secondaryTitle = hasCompany ? client.name : "No Company Info";
+
+                return (
+                  <div 
+                    key={client.id}
+                    onClick={() => router.push(`/meetings/clients/${client.id}` as Route)}
+                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-1.5"
+                  >
+                    {/* Primary Line: Company Name (or Full Name if no company) */}
+                    <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2">
+                      <span aria-hidden="true" className="text-base shrink-0">
+                        {hasCompany ? "🏢" : "👤"}
+                      </span>
+                      <span className="truncate">{primaryTitle}</span>
+                    </div>
+                    
+                    {/* Secondary Line: Contact Full Name (or No Company Info) */}
+                    <div className="flex items-center gap-2 text-sm font-semibold text-muted truncate pl-0.5">
+                      <span aria-hidden="true" className="text-xs shrink-0 text-muted">
+                        {hasCompany ? "👤" : "🏢"}
+                      </span>
+                      <span className="truncate">{secondaryTitle}</span>
+                    </div>
                   </div>
-                  
-                  <div className="mt-2 pt-3 border-t border-border flex items-center justify-between">
-                    <span className="text-[11px] text-muted font-bold uppercase tracking-wider bg-surface px-2 py-1 rounded-[var(--radius-control)] border border-border truncate max-w-[140px]">
-                      {client.responsibleTeamName || "Unassigned"}
-                    </span>
-                    <span className="text-xs text-muted font-medium bg-slate-900/50 px-2 py-1 rounded">
-                      {new Date(client.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
           </div>
