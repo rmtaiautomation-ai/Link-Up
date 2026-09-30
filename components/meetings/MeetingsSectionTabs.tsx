@@ -14,6 +14,7 @@ export function MeetingsSectionTabs({ active }: { active: "meetings" | "clients"
           <Link
             key={tab.key}
             href={tab.href}
+            prefetch={true}
             aria-current={isActive ? "page" : undefined}
             className={
               "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] px-4 text-base font-medium transition-all duration-200 " +

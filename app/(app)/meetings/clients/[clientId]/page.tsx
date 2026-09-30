@@ -34,6 +34,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/meetings/clients"
+          prefetch={true}
           className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-2 text-sm font-bold uppercase tracking-wider text-text transition-all hover:bg-surface-raised hover:border-focus"
         >
           <span>&larr;</span>
