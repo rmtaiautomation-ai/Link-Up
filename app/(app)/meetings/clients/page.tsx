@@ -5,7 +5,7 @@ import { MeetingsSectionTabs } from "@/components/meetings/MeetingsSectionTabs";
 import { MeetingIcon } from "@/components/icons";
 import { ClientsListClient } from "@/components/clients/ClientsListClient";
 
-export const metadata: Metadata = { title: "Clients" };
+export const metadata: Metadata = { title: "Client CRM" };
 
 export default async function ClientsPage() {
   const access = await getAccessState();
@@ -19,7 +19,7 @@ export default async function ClientsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-8">
         <div className="flex items-center gap-3 text-slate-100">
           <MeetingIcon className="w-8 h-8 text-blue-500" />
-          <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Client CRM</h1>
         </div>
         <MeetingsSectionTabs active="clients" />
       </div>
