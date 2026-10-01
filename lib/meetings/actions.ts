@@ -348,7 +348,7 @@ export async function answerCall(
   // Fetch the signal — RLS ensures only the caller or callee can see it.
   const { data: signal, error: signalError } = await supabase
     .from("call_signals")
-    .select("id, meeting_id, callee_id, status")
+    .select("id, meeting_id, callee_id, status, created_at, meetings!inner(status, ended_at)")
     .eq("id", parsedId.data)
     .single();
 
@@ -356,12 +356,17 @@ export async function answerCall(
     return { ok: false, error: "Call not found." };
   }
 
-  const sig = signal as {
+  const sig = signal as unknown as {
     id: string;
     meeting_id: string;
     callee_id: string;
     status: string;
+    created_at: string;
+    meetings: any;
   };
+
+  const meetingStatus = Array.isArray(sig.meetings) ? sig.meetings[0]?.status : sig.meetings?.status;
+  const meetingEndedAt = Array.isArray(sig.meetings) ? sig.meetings[0]?.ended_at : sig.meetings?.ended_at;
 
   if (sig.callee_id !== viewer.userId) {
     return { ok: false, error: "You are not the intended recipient of this call." };
@@ -369,6 +374,24 @@ export async function answerCall(
 
   if (sig.status !== "ringing") {
     return { ok: false, error: "This call is no longer active." };
+  }
+
+  // Prevent answering calls for meetings that have already ended or expired
+  if (meetingStatus === "ended" || meetingEndedAt || meetingStatus === "cancelled" || meetingStatus === "declined" || meetingStatus === "missed") {
+    await supabase
+      .from("call_signals")
+      .update({ status: "missed", responded_at: new Date().toISOString() })
+      .eq("id", parsedId.data);
+    return { ok: false, error: "This meeting has already ended." };
+  }
+
+  const ageMs = Date.now() - new Date(sig.created_at).getTime();
+  if (ageMs > 45_000) {
+    await supabase
+      .from("call_signals")
+      .update({ status: "missed", responded_at: new Date().toISOString() })
+      .eq("id", parsedId.data);
+    return { ok: false, error: "This call has expired." };
   }
 
   // Mark signal answered
@@ -384,11 +407,12 @@ export async function answerCall(
     };
   }
 
-  // Update the meeting status to 'active'
+  // Update the meeting status to 'active' only if currently ringing
   await supabase
     .from("meetings")
     .update({ status: "active", started_at: new Date().toISOString() })
-    .eq("id", sig.meeting_id);
+    .eq("id", sig.meeting_id)
+    .eq("status", "ringing");
 
   // Add the callee as a participant (upsert is idempotent — ignores if already present)
   await supabase
@@ -605,8 +629,8 @@ export async function missCall(
 
   const meetingType = Array.isArray(sig.meetings) ? sig.meetings[0]?.meeting_type : sig.meetings?.meeting_type;
 
-  if (sig.caller_id !== viewer.userId) {
-    return { ok: false, error: "You did not initiate this call." };
+  if (sig.caller_id !== viewer.userId && sig.callee_id !== viewer.userId) {
+    return { ok: false, error: "You are not a participant in this call." };
   }
 
   if (sig.status !== "ringing") {
@@ -622,7 +646,8 @@ export async function missCall(
     await supabase
       .from("meetings")
       .update({ status: "missed", ended_at: new Date().toISOString() })
-      .eq("id", sig.meeting_id);
+      .eq("id", sig.meeting_id)
+      .eq("status", "ringing");
 
     // Add call_log to direct chat
     const { data: convId } = await supabase.rpc("open_direct_conversation", {
@@ -632,10 +657,25 @@ export async function missCall(
     if (convId) {
       await supabase.from("messages").insert({
         conversation_id: convId as string,
-        sender_id: viewer.userId,
+        sender_id: sig.caller_id,
         body: JSON.stringify({ event: "missed" }),
         kind: "call_log",
       });
+    }
+  }
+
+  // Fetch caller details for notification title
+  let callerName = "Someone";
+  if (viewer.userId === sig.caller_id) {
+    callerName = viewer.fullName ?? viewer.email ?? "Someone";
+  } else {
+    const { data: callerProfile } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", sig.caller_id)
+      .single();
+    if (callerProfile?.full_name) {
+      callerName = callerProfile.full_name;
     }
   }
 
@@ -644,9 +684,9 @@ export async function missCall(
     org_id: access.membership.orgId,
     user_id: sig.callee_id,
     kind: "missed_call",
-    title: `Missed call from ${viewer.fullName ?? viewer.email ?? "Someone"}`,
+    title: `Missed call from ${callerName}`,
     body: "You missed a call.",
-    actor_id: viewer.userId,
+    actor_id: sig.caller_id,
     related_type: "meeting",
     related_id: sig.meeting_id,
   });
@@ -692,7 +732,15 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   };
 
   if (m.status === "ended") {
-    // Idempotent — already ended.
+    // Idempotent — already ended, but ensure signals are cleaned up
+    await supabase
+      .from("call_signals")
+      .update({
+        status: "missed",
+        responded_at: new Date().toISOString(),
+      })
+      .eq("meeting_id", parsedId.data)
+      .eq("status", "ringing");
     return { ok: true };
   }
 
@@ -717,6 +765,16 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
       error: describeActionError(updateError, "Could not end meeting."),
     };
   }
+
+  // Clean up any remaining ringing call signals for this meeting
+  await supabase
+    .from("call_signals")
+    .update({
+      status: "missed",
+      responded_at: endedAt.toISOString(),
+    })
+    .eq("meeting_id", parsedId.data)
+    .eq("status", "ringing");
 
   // Record call_log in the chat
   if (m.meeting_type === "call") {

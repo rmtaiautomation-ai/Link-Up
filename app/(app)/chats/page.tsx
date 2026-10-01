@@ -68,6 +68,10 @@ export default async function ChatsPage({
       viewerName={viewer.fullName ?? viewer.email}
       canDeleteAny={membership.permissions.includes("messages.delete_any")}
       canReadAloud={membership.permissions.includes("accessibility.read_aloud")}
+      canSaveToDrive={
+        membership.role === "primary_admin" ||
+        membership.permissions.includes("chat.save_to_drive")
+      }
       initialConversation={initialConversation}
     />
   );

@@ -10,6 +10,7 @@ const TEAM_LEADER_PERMISSIONS = [
   { key: "teams.archive", label: "Archive Teams" },
   { key: "teams.manage_clients", label: "Manage Team Clients" },
   { key: "teams.manage_follow_ups", label: "Manage Follow-Ups" },
+  { key: "chat.save_to_drive", label: "Save Chat to Google Drive" },
 ];
 
 export function PermissionModal({
@@ -34,7 +35,6 @@ export function PermissionModal({
     if (isOpen) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoadingInitial(true);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(null);
       getMemberPermissions(memberId)
         .then((existing: Record<string, boolean>) => {
@@ -47,7 +47,7 @@ export function PermissionModal({
           }
           setPermissions(initial);
         })
-        .catch((err: Error) => {
+        .catch((_err: unknown) => {
           if (active) setError("Failed to load permissions.");
         })
         .finally(() => {
@@ -83,7 +83,7 @@ export function PermissionModal({
       <div className="w-full max-w-md rounded-[var(--radius-panel)] border border-border bg-surface p-6 shadow-xl relative max-h-[90vh] overflow-y-auto">
         <h2 className="text-xl font-semibold tracking-tight mb-2">Permissions</h2>
         <p className="text-sm text-muted mb-6">
-          Assign specific capabilities to Team Leader {memberName}.
+          Assign specific capabilities to {memberName}.
         </p>
 
         {loadingInitial ? (

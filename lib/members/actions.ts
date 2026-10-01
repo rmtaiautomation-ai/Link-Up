@@ -115,12 +115,70 @@ export async function removeMember(memberId: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Module 9 Permissions Stubs
+// Member Permissions (Module 9 & Module 10)
 // ---------------------------------------------------------------------------
 export async function getMemberPermissions(memberId: string): Promise<Record<string, boolean>> {
-  return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("member_permissions")
+    .select("permission_key, granted")
+    .eq("org_member_id", memberId);
+
+  if (error || !data) return {};
+  const perms: Record<string, boolean> = {};
+  for (const row of data) {
+    perms[row.permission_key] = row.granted;
+  }
+  return perms;
 }
 
-export async function updateMemberPermissions(memberId: string, permissions: Record<string, boolean>): Promise<{ ok: boolean; error?: string }> {
+export async function updateMemberPermissions(
+  memberId: string,
+  permissions: Record<string, boolean>,
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "Not authenticated" };
+
+  const { data: member, error: memberErr } = await supabase
+    .from("org_members")
+    .select("id, org_id")
+    .eq("id", memberId)
+    .single();
+
+  if (memberErr || !member) {
+    return { ok: false, error: "Member not found" };
+  }
+
+  const rows = Object.entries(permissions).map(([permission_key, granted]) => ({
+    org_member_id: memberId,
+    permission_key,
+    granted,
+    granted_by: user.id,
+    granted_at: new Date().toISOString(),
+  }));
+
+  if (rows.length > 0) {
+    const { error: upsertErr } = await supabase
+      .from("member_permissions")
+      .upsert(rows, { onConflict: "org_member_id,permission_key" });
+
+    if (upsertErr) {
+      return { ok: false, error: describeActionError(upsertErr, "Failed to update permissions.") };
+    }
+  }
+
+  await supabase.rpc("log_audit", {
+    p_org_id: member.org_id,
+    p_action: "member.permissions_updated",
+    p_target_type: "org_member",
+    p_target_id: memberId,
+    p_metadata: { permissions },
+  });
+
+  revalidatePath("/members");
   return { ok: true };
 }

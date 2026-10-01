@@ -1,21 +1,69 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import type { Meeting } from "@/lib/meetings/types";
 import { Pagination } from "@/components/Pagination";
+import { createClient } from "@/lib/supabase/client";
 
 export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
+  const [meetingList, setMeetingList] = useState<Meeting[]>(meetings);
   const [currentPage, setCurrentPage] = useState(0);
 
+  useEffect(() => {
+    setMeetingList(meetings);
+  }, [meetings]);
+
+  // Live polling so active meetings update automatically without manual refresh
+  useEffect(() => {
+    const supabase = createClient();
+
+    const fetchActive = async () => {
+      const { data } = await supabase
+        .from("meetings")
+        .select(`
+          id, org_id, title, room_id, meeting_type, host_id, team_id,
+          status, started_at, ended_at, duration_seconds, created_at,
+          host:profiles!host_id ( full_name, avatar_url )
+        `)
+        .in("meeting_type", ["team_meeting", "call", "instant"])
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (data) {
+        setMeetingList((prev) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const map = new Map(data.map((row: any) => [row.id, row]));
+          return prev.map((m) => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const row: any = map.get(m.id);
+            if (row) {
+              return {
+                ...m,
+                status: row.status as Meeting["status"],
+                startedAt: row.started_at,
+                endedAt: row.ended_at,
+                durationSeconds: row.duration_seconds,
+              };
+            }
+            return m;
+          });
+        });
+      }
+    };
+
+    const interval = setInterval(fetchActive, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
   const ITEMS_PER_PAGE = 4;
-  const totalPages = Math.ceil(meetings.length / ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(meetingList.length / ITEMS_PER_PAGE);
 
   const startIndex = currentPage * ITEMS_PER_PAGE;
-  const visibleMeetings = meetings.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const visibleMeetings = meetingList.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
-  if (meetings.length === 0) return null;
+  if (meetingList.length === 0) return null;
 
   return (
     <div className="mb-12">
@@ -42,8 +90,8 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                   ? "border-border bg-surface opacity-80 hover:opacity-100"
                   : isUpcoming24h 
                     ? "border-focus bg-surface-raised animate-soft-glow" 
-                    : m.status === "active"
-                      ? "border-success bg-success-bg"
+                    : isActive
+                      ? "border-emerald-500/50 bg-emerald-950/20"
                       : "border-border bg-surface-raised hover:border-border-strong"
               }`}
             >
@@ -60,9 +108,13 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                     {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
                   </span>
                 )}
-                {m.status === "active" && !isInactive && (
-                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-success/20 text-success border border-success/30 tracking-wider">
-                    ACTIVE
+                {isActive && (
+                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 tracking-wider">
+                    <span className="flex h-2 w-2 relative">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    IN PROGRESS
                   </span>
                 )}
               </div>
@@ -100,6 +152,17 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                 <div className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface text-muted border border-border text-base font-medium">
                   Meeting {isEnded ? "Ended" : isMissed ? "Missed" : "Past"}
                 </div>
+              ) : isActive ? (
+                <Link
+                  href={`/meetings/${m.id}` as Route}
+                  className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold shadow-lg shadow-emerald-900/30 transition-all active:scale-95"
+                >
+                  <span className="flex h-2 w-2 relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                  </span>
+                  Rejoin Meeting
+                </Link>
               ) : (
                 <Link
                   href={`/meetings/${m.id}` as Route}

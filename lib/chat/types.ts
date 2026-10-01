@@ -91,6 +91,15 @@ export type VoiceMessageInfo = {
   transcriptStatus: TranscriptStatus;
 };
 
+export type SavedDriveDocInfo = {
+  id: string;
+  driveFileId: string;
+  driveFileName: string;
+  driveFolderName: string;
+  driveUrl: string;
+  savedAt: string;
+};
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
@@ -106,6 +115,7 @@ export type ChatMessage = {
   reactions: ReactionSummary[];
   attachments: MessageAttachment[];
   voice: VoiceMessageInfo | null;
+  savedDriveDoc?: SavedDriveDocInfo | null;
 };
 
 export type ConversationInfo = {

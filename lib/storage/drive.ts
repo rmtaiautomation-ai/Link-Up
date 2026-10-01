@@ -55,6 +55,11 @@ export function isDriveConfigured(): boolean {
   return getCredentials() !== null;
 }
 
+/** Returns configured root Google Drive folder ID, if any. */
+export function getDriveRootFolderId(): string | null {
+  return getCredentials()?.folderId ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // JWT creation — pure Web Crypto, no external dependency
 // ---------------------------------------------------------------------------
@@ -146,6 +151,11 @@ async function token(): Promise<string> {
   // Expire 5 minutes early to avoid edge-case failures
   _cachedToken = { token: t, expiresAt: Date.now() + 55 * 60_000 };
   return t;
+}
+
+/** Returns a valid Google Drive API access token. */
+export async function getDriveAccessToken(): Promise<string> {
+  return token();
 }
 
 // ---------------------------------------------------------------------------

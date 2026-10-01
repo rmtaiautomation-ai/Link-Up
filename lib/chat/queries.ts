@@ -9,6 +9,7 @@ import type {
   ReactionSummary,
   TranscriptStatus,
   VoiceMessageInfo,
+  SavedDriveDocInfo,
 } from "./types";
 
 /**
@@ -244,23 +245,33 @@ export async function getConversationMessages(
 
   const messageIds = rows.map((row) => row.id);
 
-  const [{ data: reactionRows }, { data: attachmentRows }, { data: voiceRows }, { data: deliveryRows }] =
-    await Promise.all([
-      supabase
-        .from("message_reactions")
-        .select("message_id, user_id, emoji")
-        .in("message_id", messageIds)
-        .is("removed_at", null),
-      supabase
-        .from("message_attachments")
-        .select("id, message_id, file_name, mime_type, byte_size, storage_path")
-        .in("message_id", messageIds),
-      supabase
-        .from("voice_messages")
-        .select("message_id, storage_path, duration_seconds, transcript, transcript_status")
-        .in("message_id", messageIds),
-      supabase.from("message_deliveries").select("message_id, user_id").in("message_id", messageIds),
-    ]);
+  const [
+    { data: reactionRows },
+    { data: attachmentRows },
+    { data: voiceRows },
+    { data: deliveryRows },
+    { data: savedDriveRows },
+  ] = await Promise.all([
+    supabase
+      .from("message_reactions")
+      .select("message_id, user_id, emoji")
+      .in("message_id", messageIds)
+      .is("removed_at", null),
+    supabase
+      .from("message_attachments")
+      .select("id, message_id, file_name, mime_type, byte_size, storage_path")
+      .in("message_id", messageIds),
+    supabase
+      .from("voice_messages")
+      .select("message_id, storage_path, duration_seconds, transcript, transcript_status")
+      .in("message_id", messageIds),
+    supabase.from("message_deliveries").select("message_id, user_id").in("message_id", messageIds),
+    supabase
+      .from("chat_saved_drive_docs")
+      .select("id, message_id, drive_file_id, drive_file_name, drive_folder_name, drive_url, created_at")
+      .in("message_id", messageIds)
+      .order("created_at", { ascending: false }),
+  ]);
 
   const reactionsByMessage = new Map<string, ReactionSummary[]>();
   for (const row of reactionRows ?? []) {
@@ -309,6 +320,20 @@ export async function getConversationMessages(
     deliveriesByMessage.set(row.message_id, set);
   }
 
+  const savedDriveByMessage = new Map<string, SavedDriveDocInfo>();
+  for (const row of savedDriveRows ?? []) {
+    if (!savedDriveByMessage.has(row.message_id)) {
+      savedDriveByMessage.set(row.message_id, {
+        id: row.id,
+        driveFileId: row.drive_file_id,
+        driveFileName: row.drive_file_name,
+        driveFolderName: row.drive_folder_name,
+        driveUrl: row.drive_url,
+        savedAt: row.created_at,
+      });
+    }
+  }
+
   return rows.map((row) => {
     const sender = row.sender as unknown as ProfileRow;
     const deliveredTo = deliveriesByMessage.get(row.id);
@@ -329,6 +354,7 @@ export async function getConversationMessages(
       reactions: (reactionsByMessage.get(row.id) ?? []).sort((a, b) => a.emoji.localeCompare(b.emoji)),
       attachments: attachmentsByMessage.get(row.id) ?? [],
       voice: voiceByMessage.get(row.id) ?? null,
+      savedDriveDoc: savedDriveByMessage.get(row.id) ?? null,
     };
   });
 }

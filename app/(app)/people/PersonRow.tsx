@@ -6,6 +6,7 @@ import { RoleBadge } from "@/components/RoleBadge";
 import { Button } from "@/components/ui/Button";
 import { changeMemberRole, removeMember, setMemberStatus } from "@/lib/members/actions";
 import { ROLE_LABELS, type OrgRole, type MemberStatus } from "@/lib/auth/roles";
+import { PermissionModal } from "./PermissionModal";
 
 /** Never offered as a target: control moves only through transfer_primary_admin(). */
 const ASSIGNABLE_ROLES: OrgRole[] = ["administrator", "team_leader", "team_member"];
@@ -42,6 +43,7 @@ export function PersonRow({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState(person.role);
+  const [showPermissions, setShowPermissions] = useState(false);
 
   // The Primary Admin row and the viewer's own row never show action controls: the
   // database refuses most of them anyway (protect_primary_admin, no self-removal path),
@@ -118,6 +120,14 @@ export function PersonRow({
                   Save
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending}
+                onClick={() => setShowPermissions(true)}
+              >
+                Permissions
+              </Button>
             </div>
           ) : (
             <RoleBadge role={person.role} />
@@ -155,6 +165,15 @@ export function PersonRow({
         <p role="alert" className="text-base text-danger">
           {error}
         </p>
+      )}
+
+      {showPermissions && (
+        <PermissionModal
+          isOpen={showPermissions}
+          onClose={() => setShowPermissions(false)}
+          memberId={person.memberId}
+          memberName={person.name ?? person.email}
+        />
       )}
     </li>
   );

@@ -3,9 +3,11 @@
 import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 // unused import removed
 import { createClient } from "@/lib/supabase/client";
-import { answerCall, declineCall } from "@/lib/meetings/actions";
+import { answerCall, declineCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
 import { setupAudioUnlock } from "@/lib/audio";
+
+const RING_TIMEOUT_MS = 35_000;
 
 export function IncomingCallBanner({
   viewerId,
@@ -14,7 +16,11 @@ export function IncomingCallBanner({
   viewerId: string;
   initialCalls: CallSignal[];
 }) {
-  const [calls, setCalls] = useState<CallSignal[]>(initialCalls);
+  const [calls, setCalls] = useState<CallSignal[]>(() =>
+    initialCalls.filter(
+      (c) => Date.now() - new Date(c.createdAt).getTime() < RING_TIMEOUT_MS
+    )
+  );
   const [isPending, startTransition] = useTransition();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -44,6 +50,32 @@ export function IncomingCallBanner({
       console.error("Audio error:", err);
     }
   }, [stopRinging]);
+
+  // Auto-dismiss and mark missed when ring timeout (35s) expires
+  useEffect(() => {
+    if (calls.length === 0) return;
+
+    const timers = calls.map((call) => {
+      const elapsed = Date.now() - new Date(call.createdAt).getTime();
+      const remaining = Math.max(0, RING_TIMEOUT_MS - elapsed);
+
+      const handleExpire = () => {
+        setCalls((prev) => prev.filter((c) => c.id !== call.id));
+        missCall(call.id);
+      };
+
+      if (remaining <= 0) {
+        handleExpire();
+        return null;
+      }
+
+      return setTimeout(handleExpire, remaining);
+    });
+
+    return () => {
+      timers.forEach((t) => t && clearTimeout(t));
+    };
+  }, [calls]);
 
   useEffect(() => {
     setupAudioUnlock();
@@ -88,6 +120,27 @@ export function IncomingCallBanner({
           const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
           if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
           if (row.status !== "ringing") return;
+
+          // Don't ring if already past ring timeout
+          const elapsed = Date.now() - new Date(row.created_at).getTime();
+          if (elapsed >= RING_TIMEOUT_MS) return;
+
+          // Verify meeting is still active and not ended
+          const { data: meetingData } = await supabase
+            .from("meetings")
+            .select("status, ended_at")
+            .eq("id", row.meeting_id)
+            .single();
+
+          if (
+            meetingData?.status === "ended" ||
+            Boolean(meetingData?.ended_at) ||
+            meetingData?.status === "cancelled" ||
+            meetingData?.status === "declined" ||
+            meetingData?.status === "missed"
+          ) {
+            return;
+          }
           
           const { data } = await supabase
             .from("profiles")
@@ -136,22 +189,37 @@ export function IncomingCallBanner({
     // 2. Polling Fallback (Resilient against WebSocket drops / strict RLS realtime blocks)
     // Runs every 3 seconds to ensure we never miss a call.
     const pollInterval = setInterval(async () => {
+      const cutoff = new Date(Date.now() - RING_TIMEOUT_MS).toISOString();
       const { data, error } = await supabase
         .from("call_signals")
         .select(`
           id, meeting_id, caller_id, callee_id, status, created_at, responded_at,
-          caller:profiles!caller_id(full_name, avatar_url)
+          caller:profiles!caller_id(full_name, avatar_url),
+          meeting:meetings!meeting_id(status, ended_at)
         `)
         .eq("callee_id", viewerId)
-        .eq("status", "ringing");
+        .eq("status", "ringing")
+        .gte("created_at", cutoff);
 
       if (!error && data) {
+        // Filter out calls whose meeting has ended
+        const activeSignals = data.filter((row: any) => {
+          const m = Array.isArray(row.meeting) ? row.meeting[0] : row.meeting;
+          return (
+            m?.status !== "ended" &&
+            !m?.ended_at &&
+            m?.status !== "cancelled" &&
+            m?.status !== "declined" &&
+            m?.status !== "missed"
+          );
+        });
+
         setCalls((prev) => {
           let updated = [...prev];
           let changed = false;
           
           // Add missing ringing calls
-          for (const row of data) {
+          for (const row of activeSignals) {
             if (!updated.some((c) => c.id === row.id)) {
               const caller = Array.isArray(row.caller) ? row.caller[0] : row.caller;
               updated.push({
@@ -170,8 +238,8 @@ export function IncomingCallBanner({
             }
           }
           
-          // Remove outdated calls that are no longer ringing in the DB
-          const currentRingingIds = data.map((r) => r.id);
+          // Remove outdated calls that are no longer ringing/active in the DB
+          const currentRingingIds = activeSignals.map((r: any) => r.id);
           const filtered = updated.filter((c) => currentRingingIds.includes(c.id));
           if (filtered.length !== updated.length) {
             updated = filtered;
@@ -223,6 +291,7 @@ export function IncomingCallBanner({
         }
       } else {
         if (newWindow) newWindow.close();
+        setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
       }
     });
   };

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   sendMessage,
@@ -32,6 +31,7 @@ import { VoiceRecorder } from "./VoiceRecorder";
 import { OfflineBanner } from "./OfflineBanner";
 import { TeamMeetingNotice } from "@/components/meetings/TeamMeetingNotice";
 import { playSendSound, playReceiveSound } from "@/lib/chat/sounds";
+import { SaveToDriveModal } from "./SaveToDriveModal";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -63,7 +63,7 @@ export function ConversationView({
   targetId,
   initialMessages,
   canDeleteAny,
-  canReadAloud: _canReadAloud,
+  canSaveToDrive = false,
 }: {
   conversationId: string;
   title: string;
@@ -74,11 +74,14 @@ export function ConversationView({
   initialMessages: ChatMessage[];
   canDeleteAny: boolean;
   canReadAloud: boolean;
+  canSaveToDrive?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saveToDriveTargetMessage, setSaveToDriveTargetMessage] = useState<ChatMessage | null>(null);
   const [callNotice, setCallNotice] = useState<string | null>(null);
+  const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
   const [isCalling, setIsCalling] = useState(false);
   const [isPending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
@@ -421,6 +424,11 @@ export function ConversationView({
               disabled={isCalling}
               onClick={async () => {
                 if (isCalling) return;
+                if (activeMeetingId) {
+                  const returnTo = window.location.pathname + window.location.search;
+                  window.open(`/meetings/${activeMeetingId}?returnTo=${encodeURIComponent(returnTo)}`, '_blank');
+                  return;
+                }
                 setIsCalling(true);
                 
                 const newWindow = window.open('about:blank', '_blank');
@@ -457,11 +465,21 @@ export function ConversationView({
                   setTimeout(() => setCallNotice(null), 4000);
                 }
               }}
-              aria-label={`Start call with ${title}`}
-              title={`Start call with ${title}`}
-              className="flex h-16 w-16 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label={activeMeetingId ? `Rejoin call with ${title}` : `Start call with ${title}`}
+              title={activeMeetingId ? `Call in progress — Click to rejoin` : `Start call with ${title}`}
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                activeMeetingId
+                  ? "bg-emerald-500/20 text-emerald-400 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
+                  : "text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95"
+              }`}
             >
               <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />
+              {activeMeetingId && (
+                <span className="absolute top-2 right-2 flex h-3.5 w-3.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                </span>
+              )}
             </button>
           )}
           {kind === "team" && targetId && (
@@ -470,6 +488,11 @@ export function ConversationView({
               disabled={isCalling}
               onClick={async () => {
                 if (isCalling) return;
+                if (activeMeetingId) {
+                  const returnTo = window.location.pathname + window.location.search;
+                  window.open(`/meetings/${activeMeetingId}?returnTo=${encodeURIComponent(returnTo)}`, '_blank');
+                  return;
+                }
                 setIsCalling(true);
                 
                 const newWindow = window.open('about:blank', '_blank');
@@ -506,11 +529,21 @@ export function ConversationView({
                   setTimeout(() => setCallNotice(null), 4000);
                 }
               }}
-              aria-label={`Start team meeting with ${title}`}
-              title={`Start team meeting with ${title}`}
-              className="flex h-16 w-16 items-center justify-center rounded-full text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label={activeMeetingId ? `Rejoin team meeting with ${title}` : `Start team meeting with ${title}`}
+              title={activeMeetingId ? `Team meeting in progress — Click to rejoin` : `Start team meeting with ${title}`}
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                activeMeetingId
+                  ? "bg-emerald-500/20 text-emerald-400 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
+                  : "text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95"
+              }`}
             >
               <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />
+              {activeMeetingId && (
+                <span className="absolute top-2 right-2 flex h-3.5 w-3.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -532,8 +565,12 @@ export function ConversationView({
         </div>
       )}
 
-      {kind === "team" && targetId && (
-        <TeamMeetingNotice teamId={targetId} />
+      {targetId && (
+        <TeamMeetingNotice
+          teamId={kind === "team" ? targetId : undefined}
+          otherUserId={kind === "direct" ? targetId : undefined}
+          onActiveMeetingChange={setActiveMeetingId}
+        />
       )}
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-6 scroll-smooth">
@@ -560,9 +597,12 @@ export function ConversationView({
                 key={message.id}
                 message={message}
                 canDeleteAny={canDeleteAny}
+                canSaveToDrive={canSaveToDrive}
                 onDeleted={handleDeleted}
                 attachmentUrls={attachmentUrls}
                 onReactionOptimistic={handleOptimisticReaction}
+                activeMeetingId={activeMeetingId}
+                onSaveToDrive={() => setSaveToDriveTargetMessage(message)}
               />
             ))}
             {pending.map((item) => (
@@ -645,6 +685,21 @@ export function ConversationView({
           )}
         </div>
       </form>
+
+      <SaveToDriveModal
+        isOpen={!!saveToDriveTargetMessage}
+        onClose={() => setSaveToDriveTargetMessage(null)}
+        message={saveToDriveTargetMessage}
+        onSavedSuccess={(savedDoc) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === saveToDriveTargetMessage?.id
+                ? { ...m, savedDriveDoc: savedDoc }
+                : m,
+            ),
+          );
+        }}
+      />
     </section>
   );
 }
@@ -672,15 +727,21 @@ const QUICK_REACTIONS = [
 function MessageBubble({
   message,
   canDeleteAny,
+  canSaveToDrive = false,
   onDeleted,
   attachmentUrls,
   onReactionOptimistic,
+  activeMeetingId,
+  onSaveToDrive,
 }: {
   message: ChatMessage;
   canDeleteAny: boolean;
+  canSaveToDrive?: boolean;
   onDeleted: (messageId: string) => void;
   attachmentUrls: Record<string, string>;
   onReactionOptimistic: (messageId: string, emoji: string) => void;
+  activeMeetingId?: string | null;
+  onSaveToDrive?: () => void;
 }) {
   const [showDotsMenu, setShowDotsMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -794,6 +855,20 @@ function MessageBubble({
             <span className="text-chat-surface-fg/70 whitespace-nowrap">{timeStr}</span>
             <span className="font-semibold text-chat-surface-fg whitespace-nowrap">{label}</span>
           </div>
+          {isStarted && activeMeetingId && (
+            <a
+              href={`/meetings/${activeMeetingId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-all active:scale-95 cursor-pointer"
+            >
+              <span className="flex h-1.5 w-1.5 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+              </span>
+              Rejoin
+            </a>
+          )}
         </div>
       </div>
     );
@@ -847,9 +922,15 @@ function MessageBubble({
                 align="left"
                 isOwnTextMessage={isOwn && isTextMessage}
                 canDelete={canDelete}
+                canSaveToDrive={canSaveToDrive}
+                isTextMessage={isTextMessage}
                 onCopy={handleCopy}
                 onEdit={() => { setEditing(true); setShowDotsMenu(false); }}
                 onDelete={handleDelete}
+                onSaveToDrive={() => {
+                  setShowDotsMenu(false);
+                  onSaveToDrive?.();
+                }}
               />
             )}
           </div>
@@ -899,7 +980,26 @@ function MessageBubble({
                   ))}
                 </div>
               ) : (
-                <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+                <>
+                  <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+                  {message.savedDriveDoc && (
+                    <div className="mt-2 pt-2 border-t border-white/20 flex items-center gap-1.5 text-xs text-white/90">
+                      <span aria-hidden="true">📁</span>
+                      <span className="font-medium">Saved to Google Drive</span>
+                      <span>·</span>
+                      <a
+                        href={message.savedDriveDoc.driveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        title={`Open ${message.savedDriveDoc.driveFileName} in Google Docs`}
+                      >
+                        Open Document
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
@@ -959,29 +1059,38 @@ function DotsMenu({
   align,
   isOwnTextMessage,
   canDelete,
+  canSaveToDrive = false,
+  isTextMessage = false,
   onCopy,
   onEdit,
   onDelete,
+  onSaveToDrive,
 }: {
   align: "left" | "right";
   isOwnTextMessage: boolean;
   canDelete: boolean;
+  canSaveToDrive?: boolean;
+  isTextMessage?: boolean;
   onCopy: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onSaveToDrive?: () => void;
 }) {
   return (
     <div
       role="menu"
       aria-label="Message options"
       className={`
-        absolute top-full mt-1 z-30 min-w-[140px] overflow-hidden
+        absolute top-full mt-1 z-30 min-w-[170px] overflow-hidden
         rounded-xl border border-chat-border bg-[#1e1e2e] py-1 shadow-xl
         ${align === "right" ? "right-0" : "left-0"}
       `}
     >
       <MenuItem label="Copy" onClick={onCopy} />
       {isOwnTextMessage && <MenuItem label="Edit" onClick={onEdit} />}
+      {canSaveToDrive && isTextMessage && onSaveToDrive && (
+        <MenuItem label="Save to Google Drive" onClick={onSaveToDrive} />
+      )}
       {canDelete && <MenuItem label="Delete" onClick={onDelete} danger />}
     </div>
   );

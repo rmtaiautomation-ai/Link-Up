@@ -123,7 +123,8 @@ export async function getPendingCalls(): Promise<CallSignal[]> {
       created_at,
       responded_at,
       caller:profiles!caller_id ( full_name, avatar_url ),
-      callee:profiles!callee_id ( full_name )
+      callee:profiles!callee_id ( full_name ),
+      meeting:meetings!meeting_id ( status, ended_at )
     `,
     )
     .eq("callee_id", access.viewer.userId)
@@ -132,19 +133,49 @@ export async function getPendingCalls(): Promise<CallSignal[]> {
 
   if (error || !data) return [];
 
-  return (
-    data as unknown as Array<{
-      id: string;
-      meeting_id: string;
-      caller_id: string;
-      callee_id: string;
-      status: string;
-      created_at: string;
-      responded_at: string | null;
-      caller: { full_name: string | null; avatar_url: string | null } | null;
-      callee: { full_name: string | null } | null;
-    }>
-  ).map((row) => ({
+  const RING_TIMEOUT_MS = 45_000;
+  const now = Date.now();
+
+  const validRows: Array<{
+    id: string;
+    meeting_id: string;
+    caller_id: string;
+    callee_id: string;
+    status: string;
+    created_at: string;
+    responded_at: string | null;
+    caller: { full_name: string | null; avatar_url: string | null } | null;
+    callee: { full_name: string | null } | null;
+  }> = [];
+
+  const staleIds: string[] = [];
+
+  for (const row of data as any[]) {
+    const meeting = Array.isArray(row.meeting) ? row.meeting[0] : row.meeting;
+    const isMeetingEnded =
+      meeting?.status === "ended" ||
+      Boolean(meeting?.ended_at) ||
+      meeting?.status === "cancelled" ||
+      meeting?.status === "declined" ||
+      meeting?.status === "missed";
+    const isExpired = now - new Date(row.created_at).getTime() > RING_TIMEOUT_MS;
+
+    if (isMeetingEnded || isExpired) {
+      staleIds.push(row.id);
+    } else {
+      validRows.push(row);
+    }
+  }
+
+  // Self-heal: mark any stale ringing signals as missed so they don't linger or block new calls
+  if (staleIds.length > 0) {
+    await supabase
+      .from("call_signals")
+      .update({ status: "missed", responded_at: new Date().toISOString() })
+      .in("id", staleIds);
+  }
+
+  return validRows.map((row) => ({
     id: row.id,
     meetingId: row.meeting_id,
     callerId: row.caller_id,

@@ -31,6 +31,7 @@ export function ChatShell({
   viewerName,
   canDeleteAny,
   canReadAloud,
+  canSaveToDrive = false,
   initialConversation,
 }: {
   people: ChatPerson[];
@@ -39,15 +40,22 @@ export function ChatShell({
   viewerName: string;
   canDeleteAny: boolean;
   canReadAloud: boolean;
+  canSaveToDrive?: boolean;
   initialConversation: ConversationState;
 }) {
-  const [localPeople, setLocalPeople] = useState(people);
-  const [localTeams, setLocalTeams] = useState(teams);
-  
-  useEffect(() => {
+  const [localPeople, setLocalPeople] = useState<ChatPerson[]>(people);
+  const [localTeams, setLocalTeams] = useState<ChatTeam[]>(teams);
+  const [prevPeople, setPrevPeople] = useState(people);
+  const [prevTeams, setPrevTeams] = useState(teams);
+
+  if (people !== prevPeople) {
+    setPrevPeople(people);
     setLocalPeople(people);
+  }
+  if (teams !== prevTeams) {
+    setPrevTeams(teams);
     setLocalTeams(teams);
-  }, [people, teams]);
+  }
 
   // Cache of all conversations that have been loaded in this session
   const [openedConversations, setOpenedConversations] = useState<Map<string, ConversationState>>(() => {
@@ -153,7 +161,7 @@ export function ChatShell({
               });
             }
           }
-        } catch (e) { /* ignore */ }
+        } catch { /* ignore */ }
       }
       
       for (const t of activeTeams) {
@@ -179,7 +187,7 @@ export function ChatShell({
               });
             }
           }
-        } catch (e) { /* ignore */ }
+        } catch { /* ignore */ }
       }
     };
 
@@ -328,6 +336,7 @@ export function ChatShell({
                     initialMessages={conv.messages}
                     canDeleteAny={canDeleteAny}
                     canReadAloud={canReadAloud}
+                    canSaveToDrive={canSaveToDrive}
                   />
                 </div>
               );

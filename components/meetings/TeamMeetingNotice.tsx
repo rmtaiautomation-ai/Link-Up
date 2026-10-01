@@ -1,47 +1,72 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { PhoneIcon } from "@/components/icons";
 
-export function TeamMeetingNotice({ teamId }: { teamId: string }) {
-  const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
+export function TeamMeetingNotice({
+  teamId,
+  otherUserId,
+  onActiveMeetingChange,
+}: {
+  teamId?: string;
+  otherUserId?: string;
+  onActiveMeetingChange?: (meetingId: string | null) => void;
+}) {
+  const [activeMeeting, setActiveMeeting] = useState<{ id: string; hostName?: string | null } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!teamId && !otherUserId) {
+      setActiveMeeting(null);
+      onActiveMeetingChange?.(null);
+      return;
+    }
+
+    const supabase = createClient();
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+    let query = supabase
+      .from("meetings")
+      .select("id, status, host:profiles!host_id(full_name)")
+      .in("status", ["active", "ringing"])
+      .is("ended_at", null)
+      .gte("created_at", oneHourAgo);
+
+    if (teamId) {
+      query = query.eq("team_id", teamId);
+    } else if (otherUserId) {
+      query = query.eq("meeting_type", "call");
+    }
+
+    const { data } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+
+    if (data) {
+      const host = Array.isArray(data.host) ? data.host[0] : data.host;
+      const hostName = (host as { full_name?: string })?.full_name ?? null;
+      const meetingInfo = { id: data.id as string, hostName };
+      setActiveMeeting(meetingInfo);
+      onActiveMeetingChange?.(data.id as string);
+    } else {
+      setActiveMeeting(null);
+      onActiveMeetingChange?.(null);
+    }
+  }, [teamId, otherUserId, onActiveMeetingChange]);
 
   useEffect(() => {
-    const supabase = createClient();
-    
-    async function load() {
-      // Only show meetings created in the last 1 hour to avoid stuck notifications
-      // if a meeting was never explicitly ended by the host.
-      const oneHourAgo = new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString();
-      const { data } = await supabase
-        .from("meetings")
-        .select("id")
-        .eq("team_id", teamId)
-        .eq("status", "active")
-        .gte("created_at", oneHourAgo)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      
-      if (data) {
-        setActiveMeetingId(data.id as string);
-      } else {
-        setActiveMeetingId(null);
-      }
-    }
     load();
+    const pollInterval = setInterval(load, 3000);
 
+    const supabase = createClient();
     const channel = supabase
-      .channel(`team_meetings:${teamId}`)
+      .channel(`meetings_notice_${teamId || otherUserId || "global"}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "meetings",
-          filter: `team_id=eq.${teamId}`,
+          ...(teamId ? { filter: `team_id=eq.${teamId}` } : {}),
         },
         () => {
           load();
@@ -50,28 +75,44 @@ export function TeamMeetingNotice({ teamId }: { teamId: string }) {
       .subscribe();
 
     return () => {
+      clearInterval(pollInterval);
       supabase.removeChannel(channel);
     };
-  }, [teamId]);
+  }, [teamId, otherUserId, load]);
 
-  if (!activeMeetingId) return null;
+  if (!activeMeeting) return null;
 
   return (
-    <div className="mx-6 mt-4 flex items-center justify-between rounded-lg bg-blue-600/10 px-4 py-3 border border-blue-600/20">
-      <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white animate-pulse">
-          <PhoneIcon width={16} height={16} />
-        </span>
-        <div>
-          <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Team meeting in progress</p>
-          <p className="text-xs text-chat-surface-muted">Join the meeting to participate</p>
+    <div className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-4 backdrop-blur-md shadow-xl shadow-emerald-950/20 animate-in fade-in slide-in-from-top-2">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">
+          <PhoneIcon width={20} height={20} className="animate-pulse" />
+          <span className="absolute -top-1 -right-1 flex h-3 w-3">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+          </span>
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-bold text-emerald-400 tracking-wide">Meeting in Progress</p>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase tracking-wider">
+              Live
+            </span>
+          </div>
+          <p className="text-xs text-chat-surface-muted truncate mt-0.5">
+            {activeMeeting.hostName ? `Started by ${activeMeeting.hostName} • ` : ""}Click below to rejoin the call.
+          </p>
         </div>
       </div>
       <Link
-        href={`/meetings/${activeMeetingId}`}
-        className="rounded-full bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-500 transition-colors"
+        href={`/meetings/${activeMeeting.id}`}
+        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm px-5 py-2.5 shadow-lg shadow-emerald-900/40 transition-all active:scale-95 shrink-0"
       >
-        Join
+        <span className="flex h-2 w-2 relative">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+        </span>
+        Rejoin Meeting
       </Link>
     </div>
   );
