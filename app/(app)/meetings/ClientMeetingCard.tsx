@@ -30,6 +30,7 @@ export function ClientMeetingCard({
   const inProgress = meeting.status === "in_progress" && !isInactive;
   const [assigning, setAssigning] = useState(false);
   const [admitting, setAdmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const handleAdmit = async () => {
     setAdmitting(true);
@@ -182,11 +183,17 @@ export function ClientMeetingCard({
               onClick={() => {
                 const url = `${window.location.origin}/guest/meeting/${meeting.bookingUid}`;
                 navigator.clipboard.writeText(url);
-                alert("Guest link copied to clipboard!");
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2500);
               }}
-              className="text-base text-accent hover:text-accent-hover font-medium flex items-center gap-2 transition-colors min-h-11 px-2 -ml-2 rounded hover:bg-surface"
+              className={`text-base font-medium flex items-center gap-2 transition-all min-h-11 px-3 -ml-2 rounded ${
+                copied
+                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                  : "text-accent hover:text-accent-hover hover:bg-surface"
+              }`}
+              title="Copy direct waiting room link to send to client"
             >
-              📋 Copy Guest Link
+              {copied ? "✓ Copied Direct Link!" : "📋 Copy Guest Link"}
             </button>
           ) : (
             <span className="text-base text-muted font-medium px-2 -ml-2">Link expired</span>

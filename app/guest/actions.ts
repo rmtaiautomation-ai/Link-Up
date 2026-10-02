@@ -77,29 +77,85 @@ export async function guestArriveAtMeeting(bookingUid: string) {
 }
 
 export async function lookupMeetingByEmail(email: string) {
+  if (!email || typeof email !== "string" || !email.trim()) {
+    return { ok: false, error: "Please enter a valid email address" };
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
   const supabase = createAdminClient();
-  const { data: client } = await supabase
+
+  // 1. Find client by case-insensitive email
+  const { data: clients, error: clientErr } = await supabase
     .from("clients")
     .select("id")
-    .eq("email", email)
-    .single();
+    .ilike("email", cleanEmail);
 
-  if (!client) {
-    return { ok: false, error: "No client found with this email" };
+  if (clientErr || !clients || clients.length === 0) {
+    return {
+      ok: false,
+      error: "No booking found with this email. Please verify the email used during booking, or check your confirmation email for the direct link.",
+    };
   }
 
-  // Find most recent/upcoming meeting
-  const { data: meetings } = await supabase
+  const clientIds = clients.map((c) => c.id);
+
+  // 2. Query non-terminal meetings for this client
+  const { data: meetings, error: meetingsErr } = await supabase
     .from("meetings")
-    .select("booking_uid")
-    .eq("client_id", client.id)
-    .in("status", ["scheduled", "waiting", "in_progress", "active"])
-    .order("starts_at", { ascending: false })
-    .limit(1);
+    .select("id, booking_uid, status, starts_at, ends_at")
+    .in("client_id", clientIds)
+    .in("status", ["scheduled", "waiting", "in_progress", "active"]);
 
-  if (!meetings || meetings.length === 0) {
-    return { ok: false, error: "No upcoming meetings found for this email" };
+  if (meetingsErr || !meetings || meetings.length === 0) {
+    return {
+      ok: false,
+      error: "No active or upcoming meetings found for this email. Check your calendar invite for the direct meeting link.",
+    };
   }
 
-  return { ok: true, bookingUid: meetings[0]!.booking_uid };
+  // 3. Smart meeting selection hierarchy:
+  // - Priority 1: Meeting already waiting or in progress right now
+  const liveMeeting = meetings.find((m) => m.status === "in_progress" || m.status === "waiting");
+  if (liveMeeting && liveMeeting.booking_uid) {
+    return { ok: true, bookingUid: liveMeeting.booking_uid };
+  }
+
+  // - Priority 2: Meeting scheduled in the active window (from 30 mins before start to 2 hours after)
+  const now = Date.now();
+  const activeWindowMeetings = meetings.filter((m) => {
+    if (!m.starts_at) return false;
+    const start = new Date(m.starts_at).getTime();
+    const end = m.ends_at ? new Date(m.ends_at).getTime() : start + 60 * 60 * 1000;
+    return now >= start - 30 * 60 * 1000 && now <= end + 2 * 60 * 60 * 1000;
+  });
+
+  if (activeWindowMeetings.length > 0) {
+    activeWindowMeetings.sort((a, b) => {
+      const distA = Math.abs(new Date(a.starts_at).getTime() - now);
+      const distB = Math.abs(new Date(b.starts_at).getTime() - now);
+      return distA - distB;
+    });
+    const firstActive = activeWindowMeetings[0];
+    if (firstActive?.booking_uid) {
+      return { ok: true, bookingUid: firstActive.booking_uid };
+    }
+  }
+
+  // - Priority 3: Upcoming meetings in the future, starting soonest (starts_at ASC)
+  const upcomingMeetings = meetings
+    .filter((m) => m.starts_at && new Date(m.starts_at).getTime() >= now)
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+
+  const firstUpcoming = upcomingMeetings[0];
+  if (firstUpcoming?.booking_uid) {
+    return { ok: true, bookingUid: firstUpcoming.booking_uid };
+  }
+
+  // - Fallback: Any meeting with a valid booking_uid
+  const anyValid = meetings.find((m) => Boolean(m.booking_uid));
+  if (anyValid && anyValid.booking_uid) {
+    return { ok: true, bookingUid: anyValid.booking_uid };
+  }
+
+  return { ok: false, error: "No active meeting found for this email" };
 }

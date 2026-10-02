@@ -110,11 +110,12 @@ function extractCompany(responses: unknown): string | null {
 
       // 1. Find or create client
       let clientId: string;
+      const attendeeEmail = (attendee.email || "").trim().toLowerCase();
       const { data: existingClient } = await supabase
         .from("clients")
         .select("id")
         .eq("org_id", orgId)
-        .eq("email", attendee.email)
+        .ilike("email", attendeeEmail)
         .single();
 
       if (existingClient) {
@@ -124,6 +125,7 @@ function extractCompany(responses: unknown): string | null {
           .update({
             name: attendee.name || undefined,
             company_name: extractedCompany || undefined,
+            email: attendeeEmail || undefined,
             last_activity_at: new Date().toISOString(),
           })
           .eq("id", existingClient.id);
@@ -133,7 +135,7 @@ function extractCompany(responses: unknown): string | null {
           .insert({
             org_id: orgId,
             name: attendee.name || "Unknown",
-            email: attendee.email,
+            email: attendeeEmail,
             company_name: extractedCompany || null,
           })
           .select("id")

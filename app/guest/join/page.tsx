@@ -11,6 +11,8 @@ function JoinMeetingForm() {
   const uidParam = searchParams.get("uid") || searchParams.get("bookingUid") || searchParams.get("booking_uid");
 
   const [email, setEmail] = useState(emailParam || "");
+  const [bookingCode, setBookingCode] = useState("");
+  const [showUidInput, setShowUidInput] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [autoJoining, setAutoJoining] = useState(Boolean(emailParam || uidParam));
@@ -23,14 +25,14 @@ function JoinMeetingForm() {
     }
 
     const storedEmail = typeof window !== "undefined" ? localStorage.getItem("rh_guest_email") : null;
-    const targetEmail = emailParam || storedEmail;
+    const targetEmail = (emailParam || storedEmail || "").trim().toLowerCase();
 
     if (targetEmail) {
       const runAutoJoin = async () => {
         setIsSubmitting(true);
         setError(null);
         try {
-          const res = await lookupMeetingByEmail(targetEmail.trim());
+          const res = await lookupMeetingByEmail(targetEmail);
           if (res.ok && res.bookingUid) {
             router.replace(`/guest/meeting/${res.bookingUid}`);
             return;
@@ -54,23 +56,48 @@ function JoinMeetingForm() {
     e.preventDefault();
     if (!email) return;
 
+    const cleanEmail = email.trim().toLowerCase();
     setIsSubmitting(true);
     setError(null);
 
     try {
       if (typeof window !== "undefined") {
-        localStorage.setItem("rh_guest_email", email.trim());
+        localStorage.setItem("rh_guest_email", cleanEmail);
       }
-      const res = await lookupMeetingByEmail(email.trim());
+      const res = await lookupMeetingByEmail(cleanEmail);
       if (res.ok && res.bookingUid) {
         router.push(`/guest/meeting/${res.bookingUid}`);
       } else {
         setError(res.error || "Could not find a meeting");
       }
     } catch {
-      setError("An unexpected error occurred");
+      setError("An unexpected error occurred. Please try again.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleUidSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingCode.trim()) return;
+
+    // Support either a raw UID or a pasted full URL (e.g. .../guest/meeting/xyz)
+    let cleaned = bookingCode.trim();
+    if (cleaned.includes("/guest/meeting/")) {
+      const parts = cleaned.split("/guest/meeting/");
+      const afterMeeting = parts[1];
+      if (afterMeeting) {
+        cleaned = afterMeeting.split("?")[0]?.split("#")[0] ?? "";
+      }
+    } else if (cleaned.includes("uid=")) {
+      const match = cleaned.match(/uid=([^&]+)/);
+      if (match && match[1]) {
+        cleaned = match[1];
+      }
+    }
+
+    if (cleaned) {
+      router.push(`/guest/meeting/${encodeURIComponent(cleaned)}`);
     }
   };
 
@@ -87,34 +114,90 @@ function JoinMeetingForm() {
   return (
     <div className="text-center p-10 rounded-3xl border border-slate-800/80 bg-slate-900/90 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10">
       <h1 className="text-3xl font-bold text-slate-100 mb-2 tracking-tight">Robots Helper</h1>
-      <p className="text-slate-400 mb-8">Enter your email to join your meeting</p>
+      <p className="text-slate-400 mb-8">
+        {showUidInput ? "Enter your booking code or direct link" : "Enter your email to join your meeting"}
+      </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
-            required
-            className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-          />
-        </div>
-        
-        {error && (
-          <div className="text-red-400 text-sm bg-red-400/10 p-3 rounded-lg border border-red-400/20">
-            {error}
+      {!showUidInput ? (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@company.com"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck="false"
+              required
+              className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+            />
           </div>
-        )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting || !email}
-          className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? "Finding meeting..." : "Join Meeting"}
-        </button>
-      </form>
+          {error && (
+            <div className="text-red-400 text-sm bg-red-400/10 p-3 rounded-lg border border-red-400/20 text-left">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={isSubmitting || !email.trim()}
+            className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-600/20"
+          >
+            {isSubmitting ? "Finding meeting..." : "Join Meeting"}
+          </button>
+
+          <div className="pt-4 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setShowUidInput(true);
+                setError(null);
+              }}
+              className="text-xs text-slate-400 hover:text-slate-200 underline transition-colors"
+            >
+              Have a booking code or direct link? Enter it here
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={handleUidSubmit} className="space-y-4">
+          <div>
+            <input
+              type="text"
+              value={bookingCode}
+              onChange={(e) => setBookingCode(e.target.value)}
+              placeholder="e.g. bkg_xyz123 or paste full link"
+              autoCapitalize="none"
+              spellCheck="false"
+              required
+              className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={!bookingCode.trim()}
+            className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-600/20"
+          >
+            Go to Meeting
+          </button>
+
+          <div className="pt-4 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setShowUidInput(false);
+                setError(null);
+              }}
+              className="text-xs text-slate-400 hover:text-slate-200 underline transition-colors"
+            >
+              ← Back to join by email
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
