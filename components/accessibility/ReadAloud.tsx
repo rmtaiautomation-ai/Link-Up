@@ -127,9 +127,12 @@ export function ReadAloudButton({
 
     setIsLoading(true);
     try {
-      let text = typeof textToRead === "function" ? textToRead() : textToRead;
-      if (text instanceof Promise) {
-        text = await text;
+      let text: string | null | undefined;
+      const raw = typeof textToRead === "function" ? textToRead() : textToRead;
+      if (raw instanceof Promise) {
+        text = await raw;
+      } else {
+        text = raw;
       }
       if (text) {
         speak(id, text);
