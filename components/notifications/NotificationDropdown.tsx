@@ -6,6 +6,7 @@ import { NotificationItem, formatRelativeTime, getNotificationTargetHref } from 
 import { createClient } from "@/lib/supabase/client";
 import { markNotificationRead, markAllNotificationsRead } from "@/lib/notifications/actions";
 import { BellIcon, ChatIcon, MeetingIcon, CheckCircleIcon, PhoneIcon, MoreIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 function getKindIcon(kind: NotificationItem["kind"]) {
   switch (kind) {
@@ -194,7 +195,7 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
       // @ts-expect-error dynamic href
       href={item.targetHref}
       onClick={onClick}
-      className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors relative"
+      className="group flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors relative"
     >
       <div className="relative w-14 h-14 shrink-0">
         <div className="w-14 h-14 rounded-full overflow-hidden bg-[#3a3b3c] flex items-center justify-center text-xl font-bold">
@@ -218,6 +219,10 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
         <span className={`text-[13px] ${isUnread ? 'text-[#2d88ff] font-semibold' : 'text-[#b0b3b8]'}`}>
           {formatRelativeTime(item.createdAt)}
         </span>
+      </div>
+
+      <div className="absolute right-10 top-1/2 -translate-y-1/2 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${item.body || item.title}`} size={36} />
       </div>
 
       {isUnread && (

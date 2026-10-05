@@ -24,6 +24,7 @@ import {
   CheckCircleIcon,
   PhoneIcon,
 } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 type Props = {
   initialNotifications: NotificationItem[];
@@ -300,7 +301,7 @@ export function NotificationList({
                 href={item.targetHref}
                 onClick={() => handleItemClick(item)}
                 id={`notification-item-${item.id}`}
-                className={`group flex items-start gap-4 rounded-[var(--radius-card)] border p-4 transition-all duration-150 hover:shadow-xs focus:outline-hidden focus:ring-2 focus:ring-primary ${
+                className={`group relative flex items-start gap-4 rounded-[var(--radius-card)] border p-4 transition-all duration-150 hover:shadow-xs focus:outline-hidden focus:ring-2 focus:ring-primary ${
                   isUnread
                     ? "border-primary/40 border-l-4 border-l-primary bg-surface-raised"
                     : "border-border border-l-4 border-l-transparent bg-surface hover:bg-surface-raised"
@@ -345,6 +346,10 @@ export function NotificationList({
                       {formatNotificationBody(item.body)}
                     </p>
                   )}
+                </div>
+
+                <div className="absolute right-10 top-1/2 -translate-y-1/2 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <ReadAloudButton textToRead={`${item.title}. ${item.body ? formatNotificationBody(item.body) : ""}`} />
                 </div>
 
                 {/* Unread dot indicator (spec §5) */}

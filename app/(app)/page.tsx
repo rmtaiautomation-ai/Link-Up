@@ -156,7 +156,13 @@ export default async function HomePage() {
       <h1 className="text-3xl font-bold uppercase tracking-wide text-text mt-4">Dashboard</h1>
       
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-        <DashboardCard title="Meetings" icon={<MeetingIcon />} accent="meetings" href="/meetings">
+        <DashboardCard 
+          title="Meetings" 
+          icon={<MeetingIcon />} 
+          accent="meetings" 
+          href="/meetings"
+          readAloudText={meetingRows.length === 0 ? "No upcoming meetings." : `Meetings. ${meetingRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           {meetingRows.length === 0 ? (
             <p className="text-base text-muted">No upcoming meetings.</p>
           ) : (
@@ -164,7 +170,13 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Notification" icon={<BellIcon />} accent="notification" href="/notifications">
+        <DashboardCard 
+          title="Notification" 
+          icon={<BellIcon />} 
+          accent="notification" 
+          href="/notifications"
+          readAloudText={notificationRows.length === 0 ? "No notifications yet." : `Notifications. ${notificationRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           {notificationRows.length === 0 ? (
             <p className="text-base text-muted">No notifications yet.</p>
           ) : (
@@ -172,7 +184,13 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Teams" icon={<UsersIcon />} accent="teams" href="/teams">
+        <DashboardCard 
+          title="Teams" 
+          icon={<UsersIcon />} 
+          accent="teams" 
+          href="/teams"
+          readAloudText={teamRows.length === 0 ? "No teams yet." : `Teams. ${teamRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           {teamRows.length === 0 ? (
             <p className="text-base text-muted">No teams yet.</p>
           ) : (
@@ -180,7 +198,12 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Follow-ups" icon={<CheckCircleIcon />} accent="followups">
+        <DashboardCard 
+          title="Follow-ups" 
+          icon={<CheckCircleIcon />} 
+          accent="followups"
+          readAloudText={followUpRows.length === 0 ? "No active follow-ups." : `Follow-ups. ${followUpRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           {followUpRows.length === 0 ? (
             <p className="text-base text-muted">No active follow-ups.</p>
           ) : (
@@ -188,11 +211,22 @@ export default async function HomePage() {
           )}
         </DashboardCard>
 
-        <DashboardCard title="Quotes" icon={<QuoteIcon />} accent="quotes">
+        <DashboardCard 
+          title="Quotes" 
+          icon={<QuoteIcon />} 
+          accent="quotes"
+          readAloudText={`Quotes. ${SAMPLE_QUOTES.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           <CardList rows={SAMPLE_QUOTES} />
         </DashboardCard>
 
-        <DashboardCard title="Chats" icon={<ChatIcon />} accent="chats" href="/chats">
+        <DashboardCard 
+          title="Chats" 
+          icon={<ChatIcon />} 
+          accent="chats" 
+          href="/chats"
+          readAloudText={chatRows.length === 0 ? "No conversations yet." : `Chats. ${chatRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
           {chatRows.length === 0 ? (
             <p className="text-base text-muted">No conversations yet.</p>
           ) : (

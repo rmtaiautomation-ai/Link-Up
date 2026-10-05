@@ -32,6 +32,7 @@ import { OfflineBanner } from "./OfflineBanner";
 import { TeamMeetingNotice } from "@/components/meetings/TeamMeetingNotice";
 import { playSendSound, playReceiveSound } from "@/lib/chat/sounds";
 import { SaveToDriveModal } from "./SaveToDriveModal";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -790,22 +791,6 @@ function MessageBubble({
     });
   }
 
-  function handleReadAloud() {
-    startTransition(async () => {
-      const result = await readAloud(message.id);
-      if (!result.ok) {
-        setActionError(result.error);
-        return;
-      }
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        setActionError("Read Aloud is not supported in this browser.");
-        return;
-      }
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text));
-    });
-  }
-
   const isOwn = message.isOwn;
   const bubbleBg = "bg-black";
   const bubbleFg = "text-white";
@@ -959,14 +944,15 @@ function MessageBubble({
                 </button>
               ))}
               <span className="mx-0.5 h-5 w-px bg-chat-border opacity-50" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={handleReadAloud}
-                aria-label="Read Aloud"
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all"
-              >
-                <SpeakerIcon width={18} height={18} />
-              </button>
+              <ReadAloudButton
+                textToRead={async () => {
+                  const result = await readAloud(message.id);
+                  if (!result.ok) throw new Error(result.error);
+                  return result.text;
+                }}
+                className="flex items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all !min-w-9 !min-h-9"
+                size={36}
+              />
             </div>
 
             {/* The bubble itself */}

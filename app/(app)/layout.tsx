@@ -5,6 +5,7 @@ import { AppMain } from "@/components/AppMain";
 import { getPendingCalls } from "@/lib/meetings/queries";
 import { IncomingCallBanner } from "@/components/meetings/IncomingCallBanner";
 import { IncomingMessageToast } from "@/components/IncomingMessageToast";
+import { ReadAloudProvider } from "@/components/accessibility/ReadAloud";
 
 /**
  * The authenticated shell, and the gate in front of it.
@@ -25,12 +26,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const pendingCalls = await getPendingCalls();
 
+  const canReadAloud =
+    access.kind === "allowed" &&
+    (access.membership.role === "primary_admin" ||
+      access.membership.permissions.includes("accessibility.read_aloud"));
+
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
       <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
       <IncomingMessageToast viewerId={access.viewer.userId} />
       <TopNav viewer={access.viewer} />
-      <AppMain>{children}</AppMain>
+      <ReadAloudProvider canReadAloud={canReadAloud}>
+        <AppMain>{children}</AppMain>
+      </ReadAloudProvider>
     </div>
   );
 }

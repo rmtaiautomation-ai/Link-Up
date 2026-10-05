@@ -4454,7 +4454,6 @@ cross join (
     ('Contractor', 'Contractor', 20, 'contains'),
     ('Social Media', 'Social Media', 30, 'contains'),
     ('Automation', 'Automation', 40, 'contains'),
-    ('AI Bookkeeper', 'AI Bookkeeper', 50, 'contains'),
-    ('Robots Helper', 'Robots Helper', 60, 'contains')
+    ('Robots Helper', 'Robots Helper', 50, 'contains')
 ) as r(keyword, folder_name, priority, match_type)
 on conflict (org_id, keyword) do nothing;

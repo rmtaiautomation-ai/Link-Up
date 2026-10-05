@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ClientFollowUp } from "@/lib/clients/types";
 import { addFollowUp, updateFollowUpStatus, updateFollowUpAssignee } from "@/lib/clients/actions";
 import { CheckCircleIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientFollowUps({ 
   clientId, 
@@ -120,10 +121,10 @@ export function ClientFollowUps({
         ) : (
           <div className="space-y-3">
             {followUps.map(task => (
-              <div key={task.id} className="p-4 rounded-lg bg-surface border-2 border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
+              <div key={task.id} className="group p-4 rounded-lg bg-surface border-2 border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div className="flex-1 min-w-0">
                   <div className="font-bold text-text text-base">{task.title}</div>
-                  <div className="text-xs text-muted mt-1.5 flex items-center gap-1.5 font-medium">
+                  <div className="text-xs text-muted mt-1.5 flex flex-wrap items-center gap-1.5 font-medium">
                     <span>Due: {new Date(task.dueDate).toLocaleDateString()} • Assigned to:</span>
                     <select
                       disabled={isPending}
@@ -138,23 +139,28 @@ export function ClientFollowUps({
                     </select>
                   </div>
                 </div>
-                <select
-                  disabled={isPending}
-                  value={task.status}
-                  onChange={(e) => handleStatusChange(task.id, e.target.value as any)}
-                  className={`text-xs px-3 py-1.5 rounded-md font-bold uppercase tracking-wider border-2 border-border focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer ${
-                    task.status === 'completed' 
-                      ? 'bg-success/20 text-success border-success/40' 
-                      : task.status === 'cancelled'
-                        ? 'bg-muted/20 text-muted' 
-                        : 'bg-warning/20 text-warning border-warning/40'
-                  }`}
-                >
-                  <option value="not_started">Not Started</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <select
+                    disabled={isPending}
+                    value={task.status}
+                    onChange={(e) => handleStatusChange(task.id, e.target.value as any)}
+                    className={`text-xs px-3 py-1.5 rounded-md font-bold uppercase tracking-wider border-2 border-border focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer ${
+                      task.status === 'completed' 
+                        ? 'bg-success/20 text-success border-success/40' 
+                        : task.status === 'cancelled'
+                          ? 'bg-muted/20 text-muted' 
+                          : 'bg-warning/20 text-warning border-warning/40'
+                    }`}
+                  >
+                    <option value="not_started">Not Started</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    <ReadAloudButton textToRead={`Task: ${task.title}. Due ${new Date(task.dueDate).toLocaleDateString()}. Status: ${task.status.replace('_', ' ')}.`} size={36} />
+                  </div>
+                </div>
               </div>
             ))}
           </div>

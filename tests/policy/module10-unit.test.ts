@@ -1,13 +1,19 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi, beforeEach } from "vitest";
 import {
   detectDocumentTitle,
   sanitizeDocTitle,
   formatDocFooter,
 } from "@/lib/chat/drive-title";
-import { resolveDriveFolder } from "@/lib/chat/drive-docs";
+import { resolveDriveFolder, createGoogleDoc } from "@/lib/chat/drive-docs";
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
+}));
+
+vi.mock("@/lib/storage/drive", () => ({
+  isDriveConfigured: vi.fn(() => true),
+  getDriveAccessToken: vi.fn(() => Promise.resolve("mock-service-access-token")),
+  getDriveRootFolderId: vi.fn(() => "mock-root-drive-folder-id"),
 }));
 
 let mockAccessState: any = { kind: "signed-out" };
@@ -33,6 +39,25 @@ import {
   getDriveSavePreview,
   getMessageSavedStatus,
 } from "@/lib/chat/drive-actions";
+
+let capturedFetchRequests: Array<{ url: string; options: any }> = [];
+beforeEach(() => {
+  capturedFetchRequests = [];
+  global.fetch = vi.fn(async (url: any, options: any) => {
+    capturedFetchRequests.push({ url: String(url), options });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: "mock-doc-12345",
+        name: "Test Doc",
+        mimeType: "application/vnd.google-apps.document",
+        webViewLink: "https://docs.google.com/document/d/mock-doc-12345/edit",
+      }),
+      text: async () => JSON.stringify({ id: "mock-doc-12345" }),
+    } as any;
+  });
+});
 
 describe("Module 10 Phase 2 — Title Detection Hierarchy (Spec §8-§11)", () => {
   test("Rule 1 (Preferred): Detects first line separated by blank line with high confidence", () => {
@@ -88,17 +113,19 @@ Weekly posting schedule for LinkedIn and Facebook.`;
     expect(emptyResult.title).toBe("Untitled Chat Document");
   });
 
-  test("Sanitizes invalid filesystem characters while preserving exact casing", () => {
-    const raw = `Solar / HVAC: "Master Proposal" <2026> | Draft?*`;
+  test("Preserves special characters in Google Doc titles exactly when identifiable (Spec §11)", () => {
+    const raw = `Solar / HVAC: "Master Proposal" <2026> | Draft?* & Notes`;
     const sanitized = sanitizeDocTitle(raw);
-    expect(sanitized).not.toContain("/");
-    expect(sanitized).not.toContain(":");
-    expect(sanitized).not.toContain('"');
-    expect(sanitized).not.toContain("<");
-    expect(sanitized).not.toContain(">");
-    expect(sanitized).not.toContain("|");
-    expect(sanitized).not.toContain("?");
-    expect(sanitized).not.toContain("*");
+    expect(sanitized).toBe(`Solar / HVAC: "Master Proposal" <2026> | Draft?* & Notes`);
+    expect(sanitized).toContain("/");
+    expect(sanitized).toContain(":");
+    expect(sanitized).toContain('"');
+    expect(sanitized).toContain("<");
+    expect(sanitized).toContain(">");
+    expect(sanitized).toContain("|");
+    expect(sanitized).toContain("?");
+    expect(sanitized).toContain("*");
+    expect(sanitized).toContain("&");
     // Preserves capitalization verbatim (Spec §11)
     expect(sanitized).toContain("Solar");
     expect(sanitized).toContain("HVAC");
@@ -116,7 +143,7 @@ Step 2: Parse payload.`;
   });
 });
 
-describe("Module 10 Phase 2 — Document Footer Formatting (Spec §25)", () => {
+describe("Module 10 Phase 2 — Document Footer Formatting & Optional Behavior (Spec §25)", () => {
   test("Appends standardized source footer with user name and date", () => {
     const testDate = new Date("2026-10-01T14:30:00Z");
     const footer = formatDocFooter("Horace", testDate);
@@ -124,6 +151,45 @@ describe("Module 10 Phase 2 — Document Footer Formatting (Spec §25)", () => {
     expect(footer).toContain("Source: Robots Helper Chat");
     expect(footer).toContain("Saved by: Horace");
     expect(footer).toContain("Saved:");
+  });
+
+  test("createGoogleDoc appends footer when includeFooter is true or omitted", async () => {
+    const res = await createGoogleDoc({
+      title: "Doc with Footer",
+      body: "Important message body here.",
+      saverName: "Horace",
+      folderId: "mock-folder-123",
+      includeFooter: true,
+    });
+    expect(res.fileId).toBe("mock-doc-12345");
+
+    const uploadReq = capturedFetchRequests.find((r) => r.url.includes("uploadType=multipart"));
+    expect(uploadReq).toBeDefined();
+
+    const decoded = new TextDecoder().decode(uploadReq!.options.body);
+    expect(decoded).toContain("Important message body here.");
+    expect(decoded).toContain("Source: Robots Helper Chat");
+    expect(decoded).toContain("Saved by: Horace");
+  });
+
+  test("createGoogleDoc omits footer when includeFooter is false, preserving exact body end", async () => {
+    const rawBody = "This message should NOT have any footer appended at all.";
+    const res = await createGoogleDoc({
+      title: "Doc without Footer",
+      body: rawBody,
+      saverName: "Horace",
+      folderId: "mock-folder-123",
+      includeFooter: false,
+    });
+    expect(res.fileId).toBe("mock-doc-12345");
+
+    const uploadReq = capturedFetchRequests.find((r) => r.url.includes("uploadType=multipart"));
+    expect(uploadReq).toBeDefined();
+
+    const decoded = new TextDecoder().decode(uploadReq!.options.body);
+    expect(decoded).toContain(rawBody);
+    expect(decoded).not.toContain("Source: Robots Helper Chat");
+    expect(decoded).not.toContain("Saved by:");
   });
 });
 
@@ -140,7 +206,7 @@ describe("Module 10 Phase 2 — Deterministic Folder Routing (Spec §14-§19)", 
     match_type: "exact" | "starts_with" | "contains";
   }>) {
     return {
-      from: (_table: string) => ({
+      from: () => ({
         select: () => ({
           eq: () => ({
             eq: () => ({
@@ -183,19 +249,20 @@ describe("Module 10 Phase 2 — Deterministic Folder Routing (Spec §14-§19)", 
     expect(result.matchedRuleId).toBe("1");
   });
 
-  test("Routes using content match if title does not contain keyword", async () => {
+  test("Routes Robots Helper messages to 'Robots Helper' folder based on content or title (Spec §14-§19)", async () => {
     const mockClient = createMockSupabase([
-      { id: "1", keyword: "AI Bookkeeper", folder_name: "AI Bookkeeper", priority: 50, match_type: "contains" },
+      { id: "1", keyword: "Robots Helper", folder_name: "Robots Helper", priority: 50, match_type: "contains" },
     ]);
 
     const result = await resolveDriveFolder(
       fakeOrgId,
-      "Monthly Financial Audit",
-      "Using the AI Bookkeeper engine for reconciling invoices.",
+      "Internal Company Architecture",
+      "Core standards for Robots Helper platform components.",
       mockClient,
     );
     expect(result.isFallback).toBe(false);
-    expect(result.folderName).toBe("AI Bookkeeper");
+    expect(result.folderName).toBe("Robots Helper");
+    expect(result.matchedRuleId).toBe("1");
   });
 
   test("Falls back safely to 'Robots Helper / Uncategorized' when no rules match (Spec §17)", async () => {
@@ -212,6 +279,95 @@ describe("Module 10 Phase 2 — Deterministic Folder Routing (Spec §14-§19)", 
     expect(result.isFallback).toBe(true);
     expect(result.folderName).toBe("Robots Helper / Uncategorized");
     expect(result.matchedRuleId).toBeNull();
+  });
+});
+
+describe("Module 10 Phase 4 — Google Drive Security & Privacy Guarantees", () => {
+  test("Newly created Google Docs are private: no public link, no 'anyone' permissions, isolated to target parent folder", async () => {
+    await createGoogleDoc({
+      title: "Confidential Internal Strategy",
+      body: "Company private business notes.",
+      saverName: "Horace",
+      folderId: "secure-parent-folder-id",
+    });
+
+    // 1. Exactly one upload request was made to Drive v3
+    expect(capturedFetchRequests.length).toBe(1);
+    const req = capturedFetchRequests[0]!;
+    expect(req.url).toContain("uploadType=multipart");
+
+    // 2. Inspect multipart metadata
+    const decoded = new TextDecoder().decode(req.options.body);
+    const jsonPartMatch = decoded.match(/\{[\s\S]*?\}/);
+    expect(jsonPartMatch).toBeDefined();
+
+    const metadata = JSON.parse(jsonPartMatch![0]);
+    // Inherits parents only
+    expect(metadata.parents).toEqual(["secure-parent-folder-id"]);
+    expect(metadata.mimeType).toBe("application/vnd.google-apps.document");
+
+    // 3. Strictly verify NO public sharing or 'anyone' permissions requested
+    expect(metadata.role).toBeUndefined();
+    expect(metadata.type).toBeUndefined();
+    expect(decoded).not.toContain('"anyone"');
+    expect(decoded).not.toContain('"anyoneWithLink"');
+    expect(decoded).not.toContain('"reader"');
+
+    // 4. Verify no subsequent permission granting API calls were made
+    const permissionCalls = capturedFetchRequests.filter((r) => r.url.includes("/permissions"));
+    expect(permissionCalls.length).toBe(0);
+  });
+});
+
+describe("Module 10 Phase 5 — End-to-End Formatting Preservation (Spec §6, §24)", () => {
+  test("Preserves paragraphs, headings, bullets, and basic formatting verbatim in Google Doc multipart payload", async () => {
+    const complexFormattedBody = `# 1. Master Sales Architecture
+
+## Key Objectives
+This document establishes the official SOP for lead handling.
+
+### Core Requirements:
+- 15-minute SLA on initial outreach
+- Full transcript review before handoff
+- Net metering analysis attached to proposal
+
+### Step-by-Step Workflow:
+1. Verify homeowner qualification
+2. Schedule 30-min discovery call
+3. Dispatch calendar invite with room link
+
+**Note:** Any exceptions require manager sign-off.
+*Confidential — For Internal Use Only*`;
+
+    await createGoogleDoc({
+      title: "Master Sales Architecture",
+      body: complexFormattedBody,
+      saverName: "Horace",
+      folderId: "mock-folder-123",
+      includeFooter: false,
+    });
+
+    const uploadReq = capturedFetchRequests.find((r) => r.url.includes("uploadType=multipart"));
+    expect(uploadReq).toBeDefined();
+
+    const decoded = new TextDecoder().decode(uploadReq!.options.body);
+
+    // Verify all formatting elements are preserved byte-for-byte in the payload:
+    expect(decoded).toContain("# 1. Master Sales Architecture");
+    expect(decoded).toContain("## Key Objectives");
+    expect(decoded).toContain("### Core Requirements:");
+    expect(decoded).toContain("- 15-minute SLA on initial outreach");
+    expect(decoded).toContain("- Full transcript review before handoff");
+    expect(decoded).toContain("- Net metering analysis attached to proposal");
+    expect(decoded).toContain("### Step-by-Step Workflow:");
+    expect(decoded).toContain("1. Verify homeowner qualification");
+    expect(decoded).toContain("2. Schedule 30-min discovery call");
+    expect(decoded).toContain("3. Dispatch calendar invite with room link");
+    expect(decoded).toContain("**Note:** Any exceptions require manager sign-off.");
+    expect(decoded).toContain("*Confidential — For Internal Use Only*");
+    // Multi-line blank lines / paragraphs preserved
+    expect(decoded).toContain("\n\n## Key Objectives\n");
+    expect(decoded).toContain("\n\n### Core Requirements:\n");
   });
 });
 

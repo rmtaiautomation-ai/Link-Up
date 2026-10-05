@@ -31,6 +31,7 @@ export type CreateDocParams = {
   folderName?: string;
   folderId?: string | null;
   savedAt?: Date;
+  includeFooter?: boolean;
 };
 
 export type CreateDocResult = {
@@ -206,8 +207,9 @@ export async function createGoogleDoc(params: CreateDocParams): Promise<CreateDo
     targetFolderId = resolved.folderId;
   }
 
-  // Assemble document content with source metadata footer (§25)
-  const footer = formatDocFooter(params.saverName, params.savedAt);
+  // Assemble document content with optional source metadata footer (§25)
+  const shouldIncludeFooter = params.includeFooter !== false;
+  const footer = shouldIncludeFooter ? formatDocFooter(params.saverName, params.savedAt) : "";
   const fullContent = `${params.body}${footer}`;
 
   // Build multipart upload payload

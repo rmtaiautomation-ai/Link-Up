@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { changeMemberRole, removeMember, setMemberStatus } from "@/lib/members/actions";
 import { ROLE_LABELS, type OrgRole, type MemberStatus } from "@/lib/auth/roles";
 import { PermissionModal } from "./PermissionModal";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 /** Never offered as a target: control moves only through transfer_primary_admin(). */
 const ASSIGNABLE_ROLES: OrgRole[] = ["administrator", "team_leader", "team_member"];
@@ -59,7 +60,7 @@ export function PersonRow({
   }
 
   return (
-    <li className="flex flex-col gap-3 border-b border-border px-5 py-4 last:border-b-0">
+    <li className="group flex flex-col gap-3 border-b border-border px-5 py-4 last:border-b-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} />
@@ -94,6 +95,13 @@ export function PersonRow({
           >
             {STATUS_LABELS[person.status]}
           </span>
+
+          <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center">
+            <ReadAloudButton 
+              textToRead={`${person.name ?? person.email}. Role: ${ROLE_LABELS[person.role]}. Teams: ${person.teams.length > 0 ? person.teams.join(', ') : 'none'}. Status: ${STATUS_LABELS[person.status]}.`} 
+              size={36} 
+            />
+          </div>
 
           {canChangeRole && showActions ? (
             <div className="flex items-center gap-2">

@@ -95,7 +95,7 @@ Governing rule, unchanged:
      constraint drive_routing_rules_org_keyword unique (org_id, keyword)
    );
    ```
-   * Seeds initial business rules (e.g., Solar → Solar, Contractor → Contractor, Social Media → Social Media, Automation → Automation, Robots Helper → Robots Helper, AI Bookkeeper → AI Bookkeeper).
+   * Seeds initial business rules (e.g., Solar → Solar, Contractor → Contractor, Social Media → Social Media, Automation → Automation, Robots Helper → Robots Helper).
    * RLS: Org members can select; Primary Admin can insert/update/delete.
 
 2. **`chat_saved_drive_docs`**

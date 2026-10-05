@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Meeting } from "@/lib/meetings/types";
 import { formatRelativeTime } from "@/lib/notifications/types";
 import { updateMeetingStatus, assignMeetingToTeam } from "@/lib/meetings/actions";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientMeetingCard({
   meeting,
@@ -78,7 +79,7 @@ export function ClientMeetingCard({
 
   return (
     <div
-      className={`p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] flex flex-col justify-between ${
+      className={`group relative p-6 rounded-[var(--radius-panel)] border-[6px] transition-all duration-300 shadow-[var(--shadow-card)] sm:min-h-[22rem] flex flex-col justify-between ${
         isInactive
           ? "border-border bg-surface opacity-80 hover:opacity-100"
           : isWaiting 
@@ -90,6 +91,11 @@ export function ClientMeetingCard({
                 : "border-border bg-surface-raised hover:border-border-strong"
       }`}
     >
+      <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+        <ReadAloudButton 
+          textToRead={`Meeting with ${attendeeName} from ${companyName || 'no company'}. Topic: ${cleanEventName}. Status: ${meeting.status}.`} 
+        />
+      </div>
       <div>
         <h3 className={`font-bold text-2xl tracking-tight uppercase ${companyName ? "text-text" : "text-muted/70"}`}>
           {companyName || "-- No Company --"}

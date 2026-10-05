@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 /**
  * The one card shape the home grid uses. The title and icon sit in a header row ABOVE
@@ -53,6 +54,7 @@ export function DashboardCard({
   accent,
   href,
   className = "",
+  readAloudText,
   children,
 }: {
   title: string;
@@ -62,6 +64,7 @@ export function DashboardCard({
   /** When set, the whole card box is a link to this route — no separate "View" text. */
   href?: Route;
   className?: string;
+  readAloudText?: string;
   children: ReactNode;
 }) {
   const headingId = `dashboard-card-${slugify(title)}`;
@@ -76,7 +79,7 @@ export function DashboardCard({
     <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`}>
       <h2
         id={headingId}
-        className="flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text"
+        className="group relative flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text pr-14"
       >
         <span
           aria-hidden="true"
@@ -87,6 +90,11 @@ export function DashboardCard({
           {icon}
         </span>
         <span className="truncate">{title}</span>
+        {readAloudText && (
+          <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            <ReadAloudButton textToRead={readAloudText} />
+          </div>
+        )}
       </h2>
 
       {href ? (

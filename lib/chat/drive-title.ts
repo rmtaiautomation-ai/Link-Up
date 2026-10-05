@@ -17,17 +17,18 @@ export type DetectedTitleResult = {
 
 /**
  * Sanitizes a title string for use in Google Drive document names.
- * Removes forbidden characters [/\\:*?"<>|] and control characters,
- * collapses spaces, and limits length.
+ * Google Docs natively supports special characters (/ \ : * ? " < > |), punctuation, and symbols.
+ * Preserves titles exactly when identifiable; only strips non-printable control characters,
+ * collapses excessive whitespace/newlines, and trims ends.
  */
 export function sanitizeDocTitle(raw: string): string {
   if (!raw) return "";
   return raw
-    .replace(/[/\\:*?"<>|]/g, " ")
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
-    .replace(/\s+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\r?\n+/g, " ")
     .trim()
-    .slice(0, 150);
+    .slice(0, 200);
 }
 
 /**

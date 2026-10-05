@@ -25,6 +25,7 @@ export function SaveToDriveModal({
   const [isFallback, setIsFallback] = useState(false);
   const [alreadySaved, setAlreadySaved] = useState(false);
   const [existingDoc, setExistingDoc] = useState<SavedDriveDocInfo | undefined>(undefined);
+  const [includeFooter, setIncludeFooter] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successDoc, setSuccessDoc] = useState<SavedDriveDocInfo | null>(null);
   const [isSaving, startTransition] = useTransition();
@@ -105,6 +106,7 @@ export function SaveToDriveModal({
         title: targetTitle,
         folderName,
         forceNewCopy,
+        includeFooter,
       });
 
       if (res.ok) {
@@ -327,6 +329,18 @@ export function SaveToDriveModal({
                 {message.body}
               </div>
             </div>
+
+            {/* Optional source metadata footer (§25) */}
+            <label className="flex items-center gap-2.5 cursor-pointer text-xs text-text select-none">
+              <input
+                type="checkbox"
+                checked={includeFooter}
+                onChange={(e) => setIncludeFooter(e.target.checked)}
+                disabled={isSaving}
+                className="h-4 w-4 rounded border-border-strong text-primary focus:ring-primary"
+              />
+              <span>Include source metadata footer (Robots Helper Chat, user, date)</span>
+            </label>
 
             {error && (
               <p role="alert" className="text-sm text-danger font-medium">

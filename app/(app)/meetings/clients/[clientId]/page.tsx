@@ -9,6 +9,7 @@ import { ClientPipelineControls } from "@/components/clients/ClientPipelineContr
 import { ClientFollowUps } from "@/components/clients/ClientFollowUps";
 import { ClientNotesArea } from "@/components/clients/ClientNotesArea";
 import { BriefcaseIcon, ClockIcon, MeetingIcon, UsersIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export const metadata: Metadata = { title: "Client Record — Client CRM" };
 
@@ -49,7 +50,11 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
       </div>
 
       {/* Main Lead Overview Card (The 3 Core Cal.com Lead Info Fields) */}
-      <div className="mb-6 rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
+      <div className="mb-6 rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border group relative">
+        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+          <ReadAloudButton textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} />
+        </div>
+        
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-5 border-b-2 border-border">
           <div>
             <div className="text-xs font-bold uppercase tracking-widest text-muted mb-1">
@@ -59,7 +64,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
               {client.name}
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted mr-12">
             <span className="bg-surface px-3 py-1.5 rounded-[var(--radius-control)] border border-border">
               Lead Source: Cal.com Booking
             </span>

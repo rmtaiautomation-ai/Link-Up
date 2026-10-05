@@ -20,6 +20,7 @@ export type SaveMessageInput = {
   title?: string;
   folderName?: string;
   forceNewCopy?: boolean;
+  includeFooter?: boolean;
 };
 
 export type SaveMessageResult =
@@ -60,6 +61,7 @@ const SaveMessageInputSchema = z.object({
   title: z.string().trim().max(200).optional(),
   folderName: z.string().trim().max(150).optional(),
   forceNewCopy: z.boolean().optional(),
+  includeFooter: z.boolean().optional(),
 });
 
 /**
@@ -236,6 +238,7 @@ export async function saveMessageToGoogleDoc(input: SaveMessageInput): Promise<S
       saverName,
       folderName: targetFolderName,
       savedAt: new Date(),
+      includeFooter: parsed.data.includeFooter,
     });
   } catch (err: unknown) {
     console.error("[drive-actions] createGoogleDoc error:", err);

@@ -8,12 +8,14 @@ import { Pagination } from "@/components/Pagination";
 import { createClient } from "@/lib/supabase/client";
 
 export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
+  const [prevMeetings, setPrevMeetings] = useState(meetings);
   const [meetingList, setMeetingList] = useState<Meeting[]>(meetings);
   const [currentPage, setCurrentPage] = useState(0);
 
-  useEffect(() => {
+  if (meetings !== prevMeetings) {
+    setPrevMeetings(meetings);
     setMeetingList(meetings);
-  }, [meetings]);
+  }
 
   // Live polling so active meetings update automatically without manual refresh
   useEffect(() => {

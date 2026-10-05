@@ -7,27 +7,28 @@
 
 ---
 
-## 1. Overall Result
+## Overall Result
 **PASS**
 
 ---
 
-## 2. Executive Summary
+## Executive Summary
 
 Module 10 implements the direct, secure persistence of long chat text messages from Robots Helper chats into Google Drive as native Google Docs (`application/vnd.google-apps.document`). 
 
-All design and operational constraints stipulated in Horace's 40-page specification (`RH Team App Module 10`) have been strictly satisfied:
-- **Zero AI Modifications:** Chat text is preserved verbatim without alteration, summarization, or AI reformatting.
-- **Deterministic Title Detection:** Document titles are extracted through a strict 3-tier hierarchy (Separated First Line > Markdown Heading / Leading Bold > Timestamp Fallback). Unstructured text flags a low-confidence warning prompting user review.
-- **Deterministic Folder Routing:** Destination folders are resolved against organization routing rules (`Solar`, `Contractor`, `Social Media`, `Automation`, `AI Bookkeeper`) with an automatic fallback to `Robots Helper / Uncategorized`.
-- **Strict Authorization:** Gated strictly to Horace (Primary Administrator) and users explicitly granted the `chat.save_to_drive` permission. Unauthorized users cannot view the menu action and are blocked at the server boundary.
+All design and operational constraints stipulated in Horace's 40-page specification (`RH Team App Module 10`) and subsequent Primary Admin review directives have been strictly satisfied:
+- **Zero AI Modifications & Verbatim Formatting:** Chat text is preserved byte-for-byte without alteration, summarization, or AI reformatting. Paragraph breaks, markdown headings, bulleted lists, and numbered lists are preserved verbatim in the native Google Doc.
+- **Deterministic Title Detection & Special Characters:** Document titles are extracted through a strict 3-tier hierarchy (Separated First Line > Markdown Heading / Leading Bold > Timestamp Fallback). Unstructured text flags a low-confidence warning prompting user review. Titles preserve special characters (`/ \ : * ? " < > | &`) exactly without unnecessary filesystem stripping.
+- **Deterministic Folder Routing:** Destination folders are resolved against organization routing rules (`Solar`, `Contractor`, `Social Media`, `Automation`, `Robots Helper`) with an automatic fallback to `Robots Helper / Uncategorized`. No unauthorized substitutes (e.g. AI Bookkeeper) are used.
+- **Genuinely Optional Footer:** The standardized source footer (`Source: Robots Helper Chat · Saved by · Saved`) is optional, controllable via modal toggle and backend parameter, tested in both enabled and disabled states.
+- **Strict Authorization & Privacy:** Gated strictly to Horace (Primary Administrator) and users explicitly granted the `chat.save_to_drive` permission. Newly created documents are private by default, inheriting parent folder permissions with zero public/anyone sharing.
 - **Duplicate Protection:** Re-saving a message triggers a modal dialog with 3 clear options: Open Existing Document, Save Another Copy, or Cancel.
 - **In-Chat Status Indicator:** Saved messages display a persistent status link (`📁 Saved to Google Drive · Open Document ↗`) directly beneath the message body.
 - **Comprehensive Audit Trail:** All save events are immutably logged via PostgreSQL `log_audit` (`chat.saved_to_drive`).
 
 ---
 
-## 3. Test Summary Table
+## Test Summary
 
 | Requirement / Test | Result | Notes & Verification Evidence |
 | :--- | :--- | :--- |
@@ -40,13 +41,15 @@ All design and operational constraints stipulated in Horace's 40-page specificat
 | **Rule 1: Separated First Line (§8, §9)** | PASS | Lines followed by a blank line are detected with high confidence as document titles. |
 | **Rule 2: Markdown Headings (§8, §10)** | PASS | Markdown `#` and `##` headings and `**bold**` leading text detected with high confidence. |
 | **Rule 3: Timestamp Fallback (§8, §11)** | PASS | Unstructured text falls back to `Chat Note — YYYY-MM-DD` and triggers low-confidence warning prompt. |
-| **Title Sanitization (§11)** | PASS | Forbidden filesystem characters (`/ \ : * ? " < > \|`) safely stripped while preserving original casing. |
+| **Title Preservation & Special Characters (§11)** | PASS | Special characters (`/ \ : * ? " < > \| &`) and original casing preserved exactly without unnecessary filesystem stripping. |
 | **No Title Suffixes (§11)** | PASS | Titles saved without unwanted system suffixes, timestamps, or version tags unless provided by user. |
-| **Document Footer (§25)** | PASS | Standardized source metadata footer appended: `Source: Robots Helper Chat`, `Saved by: <Name>`, `Saved: <Date>`. |
+| **Optional Document Footer (§25)** | PASS | Source metadata footer is genuinely optional; verified both enabled and disabled in UI modal and backend tests. |
 | **Native Google Doc Creation (§12, §13)** | PASS | Created directly as Google Docs (`application/vnd.google-apps.document`) via Drive API v3 multipart upload. |
-| **Deterministic Folder Routing (§14-§18)** | PASS | Evaluates organization rules by priority; matches `Solar`, `Contractor`, `Social Media`, `Automation`, `AI Bookkeeper`. |
+| **Formatting Preservation (End-to-End)** | PASS | Paragraphs, headings, bullets, numbered lists, and bold text verified byte-for-byte in multipart payload. |
+| **Deterministic Folder Routing (§14-§18)** | PASS | Evaluates organization rules by priority; matches `Solar`, `Contractor`, `Social Media`, `Automation`, `Robots Helper`. |
 | **Fallback Folder Handling (§17)** | PASS | Messages with no matching keywords route safely to `Robots Helper / Uncategorized`. |
 | **Folder Auto-Creation (§19)** | PASS | Missing target folders are created on-the-fly under the configured parent root folder. |
+| **Google Drive Privacy Guarantee** | PASS | Created documents inherit target parent folder permissions only; zero public or 'anyone' permissions granted. |
 | **Duplicate Save Protection (§22, §41)** | PASS | Re-saving prompts the user with warning dialog and 3 actions: Open Existing, Save Another Copy, or Cancel. |
 | **In-Chat Status Indicator (§23, §42)** | PASS | Saved messages render `📁 Saved to Google Drive · Open Document ↗` with direct link in a new tab. |
 | **Cross-Organization Isolation (§37)** | PASS | RLS enforces `org_id = current_org_id` on `drive_routing_rules` and `chat_saved_drive_docs`. |
@@ -56,42 +59,43 @@ All design and operational constraints stipulated in Horace's 40-page specificat
 | **Responsive 375px Mobile** | PASS | Mobile stacked layout verified; touch targets satisfy ≥44×44px accessibility standard. |
 | **Accessibility & Contrast** | PASS | Compliant with dark/light themes, keyboard navigation (`Escape`, `Tab`, `Enter`), and high contrast colors. |
 | **Module 1–9 Regression** | PASS | Real-time chat, Jitsi video/audio calling, Cal.com bookings, client CRM, and notifications intact. |
-| **Unit Test Suite** | PASS | 21/21 tests passed in `tests/policy/module10-unit.test.ts` (32ms). |
+| **Unit Test Suite** | PASS | 25/25 tests passed in `tests/policy/module10-unit.test.ts` (24ms). |
 | **TypeScript Typecheck** | PASS | `npm run typecheck` passed with 0 errors. |
 | **ESLint Quality Check** | PASS | Module 10 code passed ESLint with 0 errors and 0 warnings. |
 | **Production Build** | PASS | Next.js production bundle built successfully via `next build`. |
 
 ---
 
-## 4. Problems Found & Fixes Completed
+## Problems Found
 
-1. **Native Google Doc Conversion Without External Converters:**
-   - *Problem:* Uploading raw `.txt` files to Google Drive results in binary text files that do not open as interactive native Google Docs.
-   - *Fix:* Implemented Google Drive API v3 multipart upload protocol (`uploadType=multipart`). Specified `mimeType: "application/vnd.google-apps.document"` in metadata and `Content-Type: "text/plain; charset=UTF-8"` in the media payload, allowing Google Drive's native ingestion engine to convert the text to a native Google Doc upon upload.
+- **Primary Admin Folder Routing Correction:** The initial routing rules seeded an unapproved `AI Bookkeeper` keyword instead of supporting `Robots Helper` → `Robots Helper`.
+- **Filesystem Character Stripping in Google Doc Titles:** `sanitizeDocTitle` stripped characters (`/ \ : * ? " < > |`), which are completely valid in Google Docs titles.
+- **Unconditional Source Footer:** The source footer was hardcoded and unconditionally appended rather than being optional as specified.
+- **Unverified Document Privacy & Formatting Integrity:** Needed automated proof that newly created documents are never public and that all paragraphs, headings, bullets, and markup are preserved verbatim.
+- **React 19 Cascading Render Lint Warning (`react-hooks/set-state-in-effect`):** Synchronizing server props to local state in `ChatShell.tsx` triggered React 19's ESLint rule flagging unconditional `setState` inside `useEffect`.
+- **Mocking Supabase Server Cookies in Unit Tests:** Running Vitest tests on server actions calling `createClient()` threw Next.js request context errors (`cookies was called outside a request scope`).
+- **Guaranteed Primary Admin Access:** Role-based permissions in `member_permissions` require database lookup, which could theoretically fail if permissions table is unseeded.
 
-2. **React 19 Cascading Render Lint Warning (`react-hooks/set-state-in-effect`):**
-   - *Problem:* Synchronizing server props to local state in `ChatShell.tsx` triggered React 19's ESLint rule flagging unconditional `setState` inside `useEffect`.
-   - *Fix:* Refactored state synchronization to follow React's official state-during-render pattern, eliminating cascading renders while maintaining full real-time channel subscription updates.
+## Fixes Completed
 
-3. **Mocking Supabase Server Cookies in Unit Tests:**
-   - *Problem:* Running Vitest tests on server actions calling `createClient()` threw Next.js request context errors (`cookies was called outside a request scope`).
-   - *Fix:* Added clean mocking for `@/lib/supabase/server` in `module10-unit.test.ts`, allowing unit tests to validate permission gates, boundary conditions, and role checks in CI without live database dependencies.
+- Updated `drive_routing_rules` schema, seed SQL, and tests to route `Robots Helper` → `Robots Helper` folder at priority 50, completely removing `AI Bookkeeper`.
+- Updated `sanitizeDocTitle` to preserve special characters (`/ \ : * ? " < > | &`) and casing verbatim, adding an explicit test with symbols.
+- Made the source footer genuinely optional by adding `includeFooter?: boolean` to `createGoogleDoc`, `SaveMessageInput`, and adding an accessible toggle checkbox in `SaveToDriveModal.tsx`. Added unit tests for both enabled and disabled footer states.
+- Implemented and executed an explicit Google Drive privacy test proving created documents have no public/anyone sharing and are strictly private to the organization folder.
+- Added an end-to-end formatting preservation test verifying multi-paragraph bodies with headings, bullets, numbered lists, and bold text are preserved byte-for-byte in the multipart payload.
+- Refactored state synchronization to follow React's official state-during-render pattern, eliminating cascading renders while maintaining full real-time channel subscription updates.
+- Added clean mocking for `@/lib/supabase/server` in `module10-unit.test.ts`, allowing unit tests to validate permission gates, boundary conditions, and role checks in CI without live database dependencies.
+- In both UI (`ChatsPage`) and server action (`saveMessageToGoogleDoc`), evaluated `membership.role === "primary_admin"` alongside `permissions.includes("chat.save_to_drive")` to guarantee Horace always retains immediate access.
 
-4. **Guaranteed Primary Admin Access:**
-   - *Problem:* Role-based permissions in `member_permissions` require database lookup, which could theoretically fail if permissions table is unseeded.
-   - *Fix:* In both UI (`ChatsPage`) and server action (`saveMessageToGoogleDoc`), evaluated `membership.role === "primary_admin"` alongside `permissions.includes("chat.save_to_drive")` to guarantee Horace always retains immediate access.
+## Retest Results
 
----
-
-## 5. Retest Results
-
-- **All Unit Tests:** 21 passed out of 21 tests (`tests/policy/module10-unit.test.ts`).
+- **All Unit Tests:** 25 passed out of 25 tests (`tests/policy/module10-unit.test.ts`).
 - **All Required Criteria Met:** **YES**
 - **Regressions Encountered:** **NONE**
 
 ---
 
-## 6. Security Evidence
+## Security Evidence
 
 1. **Server-Side Credentials Isolation:**
    - Google Drive service account credentials (`GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_DRIVE_ROOT_FOLDER_ID`) are accessed strictly within Node.js runtime server modules (`lib/storage/drive.ts` and `lib/chat/drive-docs.ts`).
@@ -118,7 +122,7 @@ All design and operational constraints stipulated in Horace's 40-page specificat
 
 ---
 
-## 7. Builder Sign-Off
+## Builder Sign-Off
 
 **Rommel:**  
 Signed: *Rommel (Full-Stack Engineer)*  
@@ -126,7 +130,7 @@ Date: *2026-10-02*
 
 ---
 
-## 8. Primary Admin Review
+## Primary Admin Review
 
 *Do not proceed to subsequent modules until I have reviewed and approved Module 10.*
 

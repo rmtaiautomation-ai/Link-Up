@@ -4,6 +4,7 @@ import { getAccessState } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
 import { RoleBadge } from "@/components/RoleBadge";
 import { SignOutIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -36,8 +37,11 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-account"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
+        className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
+        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <ReadAloudButton textToRead={`Account Settings. Name: ${viewer.fullName ?? viewer.email}.`} />
+        </div>
         <h2 id="settings-account" className="text-lg font-semibold tracking-tight">
           Account
         </h2>
@@ -50,8 +54,11 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-organization"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
+        className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
+        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <ReadAloudButton textToRead="Organization. Who is in Robots Helper, and what teams they belong to." />
+        </div>
         <h2 id="settings-organization" className="text-lg font-semibold tracking-tight">
           Organization
         </h2>
@@ -74,8 +81,11 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-appearance"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
+        className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
+        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <ReadAloudButton textToRead="Appearance. The app opens in dark mode. Use the light/dark switch at the top of any page to change it." />
+        </div>
         <h2 id="settings-appearance" className="text-lg font-semibold tracking-tight">
           Appearance
         </h2>
@@ -87,8 +97,11 @@ export default async function SettingsPage() {
 
       <section
         aria-labelledby="settings-session"
-        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
+        className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
+        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <ReadAloudButton textToRead="Session. Sign out of your account." />
+        </div>
         <h2 id="settings-session" className="text-lg font-semibold tracking-tight">
           Session
         </h2>
