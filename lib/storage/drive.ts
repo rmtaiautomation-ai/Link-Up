@@ -50,14 +50,23 @@ function getCredentials(): DriveCredentials | null {
   return _creds;
 }
 
-/** Returns true when all three Google Drive env vars are present. */
+/** Returns true when Google Drive credentials (either Refresh Token or Service Account) are present. */
 export function isDriveConfigured(): boolean {
+  const folderId = getDriveRootFolderId();
+  if (!folderId) return false;
+  if (
+    process.env.GOOGLE_DRIVE_REFRESH_TOKEN &&
+    process.env.GOOGLE_DRIVE_CLIENT_ID &&
+    process.env.GOOGLE_DRIVE_CLIENT_SECRET
+  ) {
+    return true;
+  }
   return getCredentials() !== null;
 }
 
 /** Returns configured root Google Drive folder ID, if any. */
 export function getDriveRootFolderId(): string | null {
-  return getCredentials()?.folderId ?? null;
+  return process.env.GOOGLE_DRIVE_FOLDER_ID ?? getCredentials()?.folderId ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -79,6 +88,30 @@ function strToUint8(str: string): Uint8Array {
  * private key. The token is valid for 1 hour (Google's maximum).
  */
 async function getAccessToken(): Promise<string> {
+  const refreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN;
+  const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+
+  if (refreshToken && clientId && clientSecret) {
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      console.error("[drive] refresh token exchange failed:", res.status, err);
+      throw new Error("Failed to authenticate with Google Drive using refresh token.");
+    }
+    const data = (await res.json()) as { access_token: string };
+    return data.access_token;
+  }
+
   const creds = getCredentials();
   if (!creds) throw new Error("Google Drive credentials are not configured.");
 

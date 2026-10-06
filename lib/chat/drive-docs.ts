@@ -137,7 +137,7 @@ export async function getOrCreateDriveFolder(
 
   // Search for existing folder
   const searchRes = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive`,
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     },
@@ -158,7 +158,7 @@ export async function getOrCreateDriveFolder(
   }
 
   // Create new folder
-  const createRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name", {
+  const createRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -239,7 +239,7 @@ export async function createGoogleDoc(params: CreateDocParams): Promise<CreateDo
   body.set(postamble, preamble.length + contentBytes.length);
 
   const res = await fetch(
-    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink",
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink&supportsAllDrives=true",
     {
       method: "POST",
       headers: {

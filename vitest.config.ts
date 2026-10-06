@@ -10,7 +10,7 @@ export default defineConfig({
   },
   test: {
     setupFiles: ["tests/policy/setup-env.ts"],
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     // Playwright specs live in tests/e2e and are run by `npm run test:e2e`.
     exclude: ["tests/e2e/**", "node_modules/**"],
     // Policy tests share fixtures and hit one live project; running them in parallel
