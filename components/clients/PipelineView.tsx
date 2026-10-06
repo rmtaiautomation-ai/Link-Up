@@ -6,6 +6,7 @@ import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 const STAGES: PipelineStage[] = [
   "new_booking",
@@ -56,7 +57,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
   const handleScroll = (direction: "left" | "right") => {
     const el = containerRef.current;
     if (!el) return;
-    const scrollAmount = 332; // Column width (320px) + gap (12px)
+    const scrollAmount = 340; // Column width (320px) + gap (20px)
     el.scrollBy({
       left: direction === "left" ? -scrollAmount : scrollAmount,
       behavior: "smooth",
@@ -125,7 +126,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
       {/* Scrollable Columns Container */}
       <div 
         ref={containerRef}
-        className="flex overflow-x-auto pb-8 gap-3 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50 scroll-smooth"
+        className="flex overflow-x-auto pb-8 gap-5 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50 scroll-smooth"
       >
       {STAGES.map((stage, index) => {
         const columnClients = clientsByStage[stage];
@@ -150,6 +151,12 @@ export function PipelineView({ clients }: { clients: Client[] }) {
               }}
             >
               <span>{formatPipelineStage(stage)} / {columnClients.length}</span>
+              <ReadAloudButton
+                textToRead={`Stage: ${formatPipelineStage(stage)}. ${columnClients.length} clients in this stage.`}
+                size={30}
+                iconSize={16}
+                className="bg-black/20 border-white/30 text-white"
+              />
             </div>
 
             {/* Column Body / Cards Container */}
@@ -164,14 +171,22 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                     key={client.id}
                     href={`/meetings/clients/${client.id}` as Route}
                     prefetch={true}
-                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-1.5 block group"
+                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-2 block group"
                   >
-                    {/* Primary Line: Company Name (or Full Name if no company) */}
-                    <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-focus transition-colors">
-                      <span aria-hidden="true" className="text-base shrink-0">
-                        {hasCompany ? "🏢" : "👤"}
-                      </span>
-                      <span className="truncate">{primaryTitle}</span>
+                    {/* Primary Line: Company Name & Read Aloud Button */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-focus transition-colors min-w-0">
+                        <span aria-hidden="true" className="text-base shrink-0">
+                          {hasCompany ? "🏢" : "👤"}
+                        </span>
+                        <span className="truncate">{primaryTitle}</span>
+                      </div>
+                      <ReadAloudButton
+                        textToRead={`Client: ${primaryTitle}. Contact: ${secondaryTitle}. Stage: ${formatPipelineStage(stage)}.`}
+                        size={32}
+                        iconSize={16}
+                        className="shrink-0"
+                      />
                     </div>
                     
                     {/* Secondary Line: Contact Full Name (or No Company Info) */}

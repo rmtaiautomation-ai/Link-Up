@@ -55,9 +55,15 @@ export function ClientFollowUps({
           >
             <CheckCircleIcon />
           </span>
-          <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-            Follow-Up Tasks
-          </h2>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+              Follow-Up Tasks
+            </h2>
+            <ReadAloudButton
+              textToRead={`Follow up tasks. ${followUps.length === 0 ? "No follow-up tasks yet." : `${followUps.length} tasks: ` + followUps.map(t => `${t.title}, due ${new Date(t.dueDate).toLocaleDateString()}, status ${t.status.replace('_', ' ')}`).join('. ')}`}
+              size={36}
+            />
+          </div>
         </div>
         <button 
           onClick={() => setIsAdding(!isAdding)}
@@ -157,7 +163,7 @@ export function ClientFollowUps({
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>
                   </select>
-                  <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <div>
                     <ReadAloudButton textToRead={`Task: ${task.title}. Due ${new Date(task.dueDate).toLocaleDateString()}. Status: ${task.status.replace('_', ' ')}.`} size={36} />
                   </div>
                 </div>

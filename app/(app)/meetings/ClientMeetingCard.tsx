@@ -91,15 +91,18 @@ export function ClientMeetingCard({
                 : "border-border bg-surface-raised hover:border-border-strong"
       }`}
     >
-      <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
-        <ReadAloudButton 
-          textToRead={`Meeting with ${attendeeName} from ${companyName || 'no company'}. Topic: ${cleanEventName}. Status: ${meeting.status}.`} 
-        />
-      </div>
       <div>
-        <h3 className={`font-bold text-2xl tracking-tight uppercase ${companyName ? "text-text" : "text-muted/70"}`}>
-          {companyName || "-- No Company --"}
-        </h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className={`font-bold text-2xl tracking-tight uppercase truncate ${companyName ? "text-text" : "text-muted/70"}`}>
+            {companyName || "-- No Company --"}
+          </h3>
+          <ReadAloudButton 
+            textToRead={`Meeting with ${attendeeName} from ${companyName || 'no company'}. Topic: ${cleanEventName}. Status: ${meeting.status}.`} 
+            size={36}
+            iconSize={20}
+            className="shrink-0"
+          />
+        </div>
         <div className="flex items-center gap-2 mt-1 text-base font-semibold text-text">
           <span aria-hidden="true" className="text-muted">👤</span>
           <span>{attendeeName}</span>

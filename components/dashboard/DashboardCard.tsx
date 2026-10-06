@@ -79,7 +79,7 @@ export function DashboardCard({
     <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`}>
       <h2
         id={headingId}
-        className="group relative flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text pr-14"
+        className="flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text"
       >
         <span
           aria-hidden="true"
@@ -91,9 +91,7 @@ export function DashboardCard({
         </span>
         <span className="truncate">{title}</span>
         {readAloudText && (
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-            <ReadAloudButton textToRead={readAloudText} />
-          </div>
+          <ReadAloudButton textToRead={readAloudText} size={38} iconSize={22} className="ml-1 shrink-0" />
         )}
       </h2>
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Client, PipelineStage, ClientOutcome } from "@/lib/clients/types";
 import { updateClientStatus } from "@/lib/clients/actions";
 import { QuoteIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 const STAGES: { value: PipelineStage; label: string }[] = [
   { value: "new_booking", label: "New Booking" },
@@ -53,9 +54,15 @@ export function ClientPipelineControls({ client }: { client: Client }) {
         >
           <QuoteIcon />
         </span>
-        <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-          Status & Pipeline
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+            Status & Pipeline
+          </h2>
+          <ReadAloudButton
+            textToRead={`Status and Pipeline. Current stage: ${STAGES.find(s => s.value === client.pipelineStage)?.label || client.pipelineStage}. Outcome: ${OUTCOMES.find(o => o.value === client.outcome)?.label || 'None'}.`}
+            size={36}
+          />
+        </div>
       </div>
 
       <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">

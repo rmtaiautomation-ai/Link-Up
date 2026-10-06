@@ -51,20 +51,23 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
 
       {/* Main Lead Overview Card (The 3 Core Cal.com Lead Info Fields) */}
       <div className="mb-6 rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border group relative">
-        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
-          <ReadAloudButton textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} />
-        </div>
-        
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-5 border-b-2 border-border">
           <div>
             <div className="text-xs font-bold uppercase tracking-widest text-muted mb-1">
               Client Profile
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
-              {client.name}
-            </h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
+                {client.name}
+              </h1>
+              <ReadAloudButton 
+                textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} 
+                size={38}
+                iconSize={22}
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted mr-12">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
             <span className="bg-surface px-3 py-1.5 rounded-[var(--radius-control)] border border-border">
               Lead Source: Cal.com Booking
             </span>
@@ -153,9 +156,16 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
               >
                 <MeetingIcon />
               </span>
-              <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-                Meetings
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+                  Meetings
+                </h2>
+                <ReadAloudButton
+                  textToRead={`Meetings for ${client.name}. ${meetings.length === 0 ? "No meetings recorded." : meetings.map(m => `${m.title}, status: ${m.status}`).join(". ")}`}
+                  size={36}
+                  iconSize={20}
+                />
+              </div>
             </div>
 
             <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
@@ -197,9 +207,16 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
               >
                 <ClockIcon />
               </span>
-              <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-                Activity History
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+                  Activity History
+                </h2>
+                <ReadAloudButton
+                  textToRead={`Activity history for ${client.name}. ${activities.length === 0 ? "No activity recorded." : `${activities.length} activity items recorded.`}`}
+                  size={36}
+                  iconSize={20}
+                />
+              </div>
             </div>
 
             <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">

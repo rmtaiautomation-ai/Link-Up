@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ClientNote } from "@/lib/clients/types";
 import { addClientNote } from "@/lib/clients/actions";
 import { EditIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: ClientNote[] }) {
   const [text, setText] = useState("");
@@ -26,9 +27,15 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
         >
           <EditIcon />
         </span>
-        <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-          Internal Notes
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-xl font-bold uppercase tracking-wide text-text">
+            Internal Notes
+          </h2>
+          <ReadAloudButton
+            textToRead={`Internal notes. ${notes.length === 0 ? "No notes yet." : `${notes.length} notes: ` + notes.map(n => `From ${n.authorName || 'Team member'}: ${n.text}`).join('. ')}`}
+            size={36}
+          />
+        </div>
       </div>
 
       <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
@@ -60,7 +67,14 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
             notes.map(note => (
               <div key={note.id} className="p-4 rounded-lg bg-surface border-2 border-border">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-bold text-text">{note.authorName || "Team Member"}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-text">{note.authorName || "Team Member"}</span>
+                    <ReadAloudButton
+                      textToRead={`Note from ${note.authorName || "Team Member"}: ${note.text}`}
+                      size={30}
+                      iconSize={18}
+                    />
+                  </div>
                   <span className="text-xs text-muted font-medium">{new Date(note.createdAt).toLocaleString(undefined, {
                     month: "short",
                     day: "numeric",

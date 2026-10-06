@@ -95,11 +95,13 @@ export function useReadAloud() {
 export function ReadAloudButton({
   textToRead,
   className = "",
-  size = 44, // Minimum 44x44px touch target per spec
+  size = 40,
+  iconSize = 22,
 }: {
   textToRead: string | (() => string) | (() => Promise<string | null | undefined>) | Promise<string | null | undefined>;
   className?: string;
   size?: number;
+  iconSize?: number;
 }) {
   const { canReadAloud, speak, stop, activeId, status, isSupported } = useReadAloud();
   const id = useId();
@@ -145,27 +147,31 @@ export function ReadAloudButton({
   };
 
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative inline-flex items-center shrink-0">
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); handleClick(); e.preventDefault(); }}
-        aria-label={isSpeakingThis ? "Stop" : "Read Aloud"}
+        aria-label={isSpeakingThis ? "Stop speaking" : "Read Aloud"}
         title={isSpeakingThis ? "Stop" : "Read Aloud"}
-        className={`flex items-center justify-center rounded-full text-chat-surface-fg transition-colors hover:bg-chat-surface-fg/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
-        style={{ minWidth: size, minHeight: size }}
+        className={`flex items-center justify-center rounded-[var(--radius-control)] border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          isSpeakingThis
+            ? "border-amber-400 bg-amber-500/25 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.35)] animate-pulse"
+            : "border-slate-700 bg-slate-900/90 text-white hover:bg-slate-700 hover:border-slate-500 hover:text-white hover:shadow-md"
+        } ${className}`}
+        style={{ minWidth: size, minHeight: size, width: size, height: size }}
       >
         {isLoading ? (
-          <span className="flex h-4 w-4 rounded-full border-2 border-chat-surface-muted border-t-transparent animate-spin" />
+          <span className="flex h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
         ) : isSpeakingThis ? (
-          <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor">
-            <rect x="6" y="6" width="12" height="12" rx="2" />
+          <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="2.5" />
           </svg>
         ) : (
-          <SpeakerIcon width={20} height={20} />
+          <SpeakerIcon width={iconSize} height={iconSize} />
         )}
       </button>
       {error && (
-        <span className="absolute left-full ml-2 whitespace-nowrap text-xs text-danger bg-bg px-2 py-1 rounded shadow-md border border-danger/20 z-50">
+        <span className="absolute left-full ml-2 whitespace-nowrap text-xs text-danger bg-bg px-2.5 py-1 rounded shadow-md border border-danger/30 z-50">
           {error}
         </span>
       )}
