@@ -70,6 +70,9 @@ Crucially, in accordance with direct low-vision usability feedback and audio ins
 7. **Problem:** Following the role transfer to `mike.robotshelper@gmail.com`, Horace (`robotshelper@gmail.com`) held `role: 'administrator'` without explicit `member_permissions`, temporarily removing Read Aloud visibility for Horace.  
    **Fix:** Granted all 17 permissions (including `accessibility.read_aloud`) to Horace's member ID in the database via `member_permissions`. Updated `lib/auth/access.ts`, `app/(app)/layout.tsx`, and `app/(app)/chats/page.tsx` to recognize both `robotshelper@gmail.com` and `mike.robotshelper@gmail.com` as dual Primary Admins with guaranteed Read Aloud privileges.
 
+8. **Problem:** Permanent speaker icons on cards created visual clutter when not in active use.  
+   **Fix:** Implemented hover-based visibility matching the Chat interaction. The button is placed right beside the title but remains hidden by default (`opacity-0`), smoothly appearing when the mouse hovers over the card/section (`group-hover:opacity-100`) or when focused via keyboard. When actively speaking, it remains continuously visible so users can stop speech at any time. On touch/mobile devices, it remains directly accessible without hover dependency.
+
 ---
 
 ## 4. Verification & Testing Evidence
