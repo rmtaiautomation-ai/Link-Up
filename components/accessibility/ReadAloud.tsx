@@ -23,13 +23,12 @@ export function ReadAloudProvider({
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "speaking" | "paused">("idle");
-  const [isSupported, setIsSupported] = useState(true);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && !("speechSynthesis" in window)) {
-      setIsSupported(false);
+  const [isSupported] = useState(() => {
+    if (typeof window !== "undefined") {
+      return "speechSynthesis" in window;
     }
-  }, []);
+    return true;
+  });
 
   // Sync state with speechSynthesis
   useEffect(() => {
@@ -139,7 +138,7 @@ export function ReadAloudButton({
       if (text) {
         speak(id, text);
       }
-    } catch (err) {
+    } catch (_err) {
       setError("Could not read text.");
     } finally {
       setIsLoading(false);

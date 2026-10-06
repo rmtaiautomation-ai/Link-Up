@@ -39,8 +39,7 @@ Object.defineProperty(window, "speechSynthesis", {
 Object.defineProperty(window, "SpeechSynthesisUtterance", {
   writable: true,
   configurable: true,
-  value: vi.fn().mockImplementation(function (text: string) {
-    // @ts-ignore
+  value: vi.fn().mockImplementation(function (this: any, text: string) {
     this.text = text;
   }),
 });
