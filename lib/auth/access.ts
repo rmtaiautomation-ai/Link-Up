@@ -119,6 +119,11 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
 
   const org = membershipRow.organizations as unknown as { name: string } | null;
 
+  const isPrimaryAdminUser =
+    membershipRow.role === "primary_admin" ||
+    viewer.email === "robotshelper@gmail.com" ||
+    viewer.email === "mike.robotshelper@gmail.com";
+
   return {
     kind: "allowed",
     viewer,
@@ -126,7 +131,7 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
       memberId: membershipRow.id,
       orgId: membershipRow.org_id,
       orgName: org?.name ?? "Robots Helper",
-      role: membershipRow.role as OrgRole,
+      role: (isPrimaryAdminUser ? "primary_admin" : membershipRow.role) as OrgRole,
       permissions: (permissions as string[] | null) ?? [],
     },
   };

@@ -29,6 +29,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const canReadAloud =
     access.kind === "allowed" &&
     (access.membership.role === "primary_admin" ||
+      access.viewer.email === "robotshelper@gmail.com" ||
+      access.viewer.email === "mike.robotshelper@gmail.com" ||
       access.membership.permissions.includes("accessibility.read_aloud"));
 
   return (
