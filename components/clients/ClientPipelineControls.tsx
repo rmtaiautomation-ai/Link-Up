@@ -46,7 +46,7 @@ export function ClientPipelineControls({ client }: { client: Client }) {
   };
 
   return (
-    <section aria-label="Status and Pipeline" className="flex flex-col">
+    <section aria-label="Status and Pipeline" className="group flex flex-col">
       <div className="flex items-center gap-3 mb-3">
         <span
           aria-hidden="true"

@@ -56,7 +56,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
             <div className="text-xs font-bold uppercase tracking-widest text-muted mb-1">
               Client Profile
             </div>
-            <div className="flex items-center gap-3">
+            <div className="group flex items-center gap-3">
               <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
                 {client.name}
               </h1>
@@ -148,7 +148,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
         {/* Right Column (1 col): Meetings & Activity History */}
         <div className="space-y-6">
           {/* Meetings Card */}
-          <section aria-label="Meetings" className="flex flex-col">
+          <section aria-label="Meetings" className="group flex flex-col">
             <div className="flex items-center gap-3 mb-3">
               <span
                 aria-hidden="true"
@@ -199,7 +199,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
           </section>
 
           {/* Activity History Card */}
-          <section aria-label="Activity History" className="flex flex-col">
+          <section aria-label="Activity History" className="group flex flex-col">
             <div className="flex items-center gap-3 mb-3">
               <span
                 aria-hidden="true"

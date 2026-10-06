@@ -19,7 +19,7 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
   };
 
   return (
-    <section aria-label="Internal Notes" className="flex flex-col">
+    <section aria-label="Internal Notes" className="group flex flex-col">
       <div className="flex items-center gap-3 mb-3">
         <span
           aria-hidden="true"
@@ -65,7 +65,7 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
             <p className="text-base text-muted font-medium">No notes yet.</p>
           ) : (
             notes.map(note => (
-              <div key={note.id} className="p-4 rounded-lg bg-surface border-2 border-border">
+              <div key={note.id} className="group p-4 rounded-lg bg-surface border-2 border-border">
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-text">{note.authorName || "Team Member"}</span>

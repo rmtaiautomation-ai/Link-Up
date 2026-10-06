@@ -96,11 +96,13 @@ export function ReadAloudButton({
   className = "",
   size = 42,
   iconSize = 22,
+  hoverOnly = true,
 }: {
   textToRead: string | (() => string) | (() => Promise<string | null | undefined>) | Promise<string | null | undefined>;
   className?: string;
   size?: number;
   iconSize?: number;
+  hoverOnly?: boolean;
 }) {
   const { canReadAloud, speak, stop, activeId, status, isSupported } = useReadAloud();
   const id = useId();
@@ -146,7 +148,13 @@ export function ReadAloudButton({
   };
 
   return (
-    <div className="relative inline-flex items-center shrink-0">
+    <div
+      className={`relative inline-flex items-center shrink-0 transition-opacity duration-200 ${
+        hoverOnly && !isSpeakingThis
+          ? "opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100"
+          : "opacity-100"
+      }`}
+    >
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); handleClick(); e.preventDefault(); }}

@@ -46,7 +46,7 @@ export function ClientFollowUps({
   };
 
   return (
-    <section aria-label="Follow-Up Tasks" className="flex flex-col">
+    <section aria-label="Follow-Up Tasks" className="group flex flex-col">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-3">
           <span

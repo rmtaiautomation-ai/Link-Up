@@ -76,7 +76,7 @@ export function DashboardCard({
   } ${href ? "transition-transform hover:-translate-y-0.5" : ""}`;
 
   return (
-    <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`}>
+    <section aria-labelledby={headingId} className={`group flex min-w-0 flex-col ${className}`}>
       <h2
         id={headingId}
         className="flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text"

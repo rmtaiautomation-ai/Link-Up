@@ -139,7 +139,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
             
             {/* Chevron Arrow Header */}
             <div 
-              className={`h-12 flex items-center justify-between font-bold text-sm uppercase tracking-wider ${colorClass} ${
+              className={`group h-12 flex items-center justify-between font-bold text-sm uppercase tracking-wider ${colorClass} ${
                 isFirst ? 'pl-4 pr-6 rounded-l-xl' : isLast ? 'pl-8 pr-4 rounded-r-xl' : 'pl-8 pr-6'
               }`}
               style={{
