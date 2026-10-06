@@ -150,13 +150,15 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                     : "polygon(0% 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 0% 100%, 16px 50%)"
               }}
             >
-              <span>{formatPipelineStage(stage)} / {columnClients.length}</span>
-              <ReadAloudButton
-                textToRead={`Stage: ${formatPipelineStage(stage)}. ${columnClients.length} clients in this stage.`}
-                size={30}
-                iconSize={16}
-                className="bg-black/20 border-white/30 text-white"
-              />
+              <div className="flex items-center gap-2.5">
+                <span>{formatPipelineStage(stage)} / {columnClients.length}</span>
+                <ReadAloudButton
+                  textToRead={`Stage: ${formatPipelineStage(stage)}. ${columnClients.length} clients in this stage.`}
+                  size={30}
+                  iconSize={16}
+                  className="bg-black/20 border-white/30 text-white"
+                />
+              </div>
             </div>
 
             {/* Column Body / Cards Container */}
@@ -173,8 +175,8 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                     prefetch={true}
                     className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-2 block group"
                   >
-                    {/* Primary Line: Company Name & Read Aloud Button */}
-                    <div className="flex items-center justify-between gap-2">
+                    {/* Primary Line: Company Name & Read Aloud Button directly beside */}
+                    <div className="flex items-center gap-2.5">
                       <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-focus transition-colors min-w-0">
                         <span aria-hidden="true" className="text-base shrink-0">
                           {hasCompany ? "🏢" : "👤"}

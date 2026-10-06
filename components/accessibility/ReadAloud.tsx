@@ -95,7 +95,7 @@ export function useReadAloud() {
 export function ReadAloudButton({
   textToRead,
   className = "",
-  size = 40,
+  size = 42,
   iconSize = 22,
 }: {
   textToRead: string | (() => string) | (() => Promise<string | null | undefined>) | Promise<string | null | undefined>;
@@ -153,21 +153,21 @@ export function ReadAloudButton({
         onClick={(e) => { e.stopPropagation(); handleClick(); e.preventDefault(); }}
         aria-label={isSpeakingThis ? "Stop speaking" : "Read Aloud"}
         title={isSpeakingThis ? "Stop" : "Read Aloud"}
-        className={`flex items-center justify-center rounded-[var(--radius-control)] border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        className={`flex items-center justify-center rounded-[var(--radius-control)] border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           isSpeakingThis
-            ? "border-amber-400 bg-amber-500/25 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.35)] animate-pulse"
-            : "border-slate-700 bg-slate-900/90 text-white hover:bg-slate-700 hover:border-slate-500 hover:text-white hover:shadow-md"
+            ? "border-amber-400 bg-amber-500/25 text-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.5)] animate-pulse"
+            : "border-border bg-surface text-text hover:bg-text hover:text-surface hover:border-text shadow-xs"
         } ${className}`}
         style={{ minWidth: size, minHeight: size, width: size, height: size }}
       >
         {isLoading ? (
-          <span className="flex h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+          <span className="flex h-4 w-4 rounded-full border-2 border-current/40 border-t-current animate-spin" />
         ) : isSpeakingThis ? (
           <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="currentColor">
             <rect x="6" y="6" width="12" height="12" rx="2.5" />
           </svg>
         ) : (
-          <SpeakerIcon width={iconSize} height={iconSize} />
+          <SpeakerIcon width={iconSize} height={iconSize} strokeWidth={2.25} />
         )}
       </button>
       {error && (
