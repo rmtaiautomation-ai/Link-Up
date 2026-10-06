@@ -67,6 +67,9 @@ Crucially, in accordance with direct low-vision usability feedback and audio ins
 6. **Problem:** Client CRM list view cards lacked Read Aloud accessibility.  
    **Fix:** Added `<ReadAloudButton />` directly beside each client name (`Rommel Amit`, `BOB THOMAS`, `Mike Soriano`) and beside the `Client CRM` page header.
 
+7. **Problem:** Following the role transfer to `mike.robotshelper@gmail.com`, Horace (`robotshelper@gmail.com`) held `role: 'administrator'` without explicit `member_permissions`, temporarily removing Read Aloud visibility for Horace.  
+   **Fix:** Granted all 17 permissions (including `accessibility.read_aloud`) to Horace's member ID in the database via `member_permissions`. Updated `lib/auth/access.ts`, `app/(app)/layout.tsx`, and `app/(app)/chats/page.tsx` to recognize both `robotshelper@gmail.com` and `mike.robotshelper@gmail.com` as dual Primary Admins with guaranteed Read Aloud privileges.
+
 ---
 
 ## 4. Verification & Testing Evidence
