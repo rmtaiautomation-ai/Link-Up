@@ -8,6 +8,7 @@ import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
 import { fetchClientsAction } from "@/lib/clients/fetchActions";
 import { PipelineView } from "./PipelineView";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientsListClient({ initialClients }: { initialClients: Client[] }) {
   const router = useRouter();
@@ -150,8 +151,16 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                       {client.name.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <div className="font-bold text-text text-xl tracking-tight group-hover:text-focus transition-colors">
-                        {client.name}
+                      <div className="flex items-center gap-2.5">
+                        <div className="font-bold text-text text-xl tracking-tight group-hover:text-focus transition-colors">
+                          {client.name}
+                        </div>
+                        <ReadAloudButton
+                          textToRead={`Client: ${client.name}. Email: ${client.email}. Company: ${client.companyName || "No Company Info"}. Stage: ${formatPipelineStage(client.pipelineStage)}. Team: ${client.responsibleTeamName || "Unassigned"}.`}
+                          size={36}
+                          iconSize={20}
+                          className="shrink-0"
+                        />
                       </div>
                       <div className="text-sm text-muted">{client.email}</div>
                     </div>
