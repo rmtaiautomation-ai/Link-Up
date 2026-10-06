@@ -3,12 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAccessState } from "@/lib/auth/access";
 import { getClientById, getOrgMembers } from "@/lib/clients/queries";
-import { formatPipelineStage } from "@/lib/clients/format";
-import { ClientHeaderActions } from "@/components/clients/ClientHeaderActions";
 import { ClientPipelineControls } from "@/components/clients/ClientPipelineControls";
 import { ClientFollowUps } from "@/components/clients/ClientFollowUps";
 import { ClientNotesArea } from "@/components/clients/ClientNotesArea";
-import { BriefcaseIcon, ClockIcon, MeetingIcon, UsersIcon } from "@/components/icons";
+import { ArrowLeftIcon, BriefcaseIcon, ClockIcon, MeetingIcon, UsersIcon } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export const metadata: Metadata = { title: "Client Record — Client CRM" };
@@ -30,41 +28,34 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
   }
 
   return (
-    <div className="max-w-6xl mx-auto pt-4 pb-12 px-4">
-      {/* Top Navigation & Actions Bar (Maximizing top vertical space) */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/meetings/clients"
-          prefetch={true}
-          className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-2 text-sm font-bold uppercase tracking-wider text-text transition-all hover:bg-surface-raised hover:border-focus"
-        >
-          <span>&larr;</span>
-          <span>Back to Client CRM</span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center px-3 py-1.5 rounded-[var(--radius-control)] border-2 border-border bg-surface text-xs font-bold uppercase tracking-wider text-text">
-            Stage: {formatPipelineStage(client.pipelineStage)}
-          </span>
-          <ClientHeaderActions clientId={client.id} isArchived={client.isArchived} />
-        </div>
-      </div>
-
+    <div className="max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
       {/* Main Lead Overview Card (The 3 Core Cal.com Lead Info Fields) */}
       <div className="mb-6 rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border group relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-5 border-b-2 border-border">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-widest text-muted mb-1">
-              Client Profile
-            </div>
-            <div className="group flex items-center gap-3">
-              <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
-                {client.name}
-              </h1>
-              <ReadAloudButton 
-                textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} 
-                size={38}
-                iconSize={22}
-              />
+          <div className="flex items-center gap-4">
+            <Link
+              href="/meetings/clients"
+              prefetch={true}
+              aria-label="Back to Client CRM"
+              title="Back to Client CRM"
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-border bg-surface text-text hover:bg-surface-raised hover:border-focus transition-all group/back cursor-pointer"
+            >
+              <ArrowLeftIcon className="w-5 h-5 transition-transform group-hover/back:-translate-x-0.5" />
+            </Link>
+            <div>
+              <div className="text-xs font-bold uppercase tracking-widest text-muted mb-0.5">
+                Client Profile
+              </div>
+              <div className="group flex items-center gap-3">
+                <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
+                  {client.name}
+                </h1>
+                <ReadAloudButton 
+                  textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} 
+                  size={38}
+                  iconSize={22}
+                />
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
