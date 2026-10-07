@@ -378,7 +378,7 @@ describe("Team Meeting & Notification Flow Verification", () => {
     }
   });
 
-  test("6. Long-running team meetings (>2h) remain joinable before being explicitly ended", () => {
+  test("6. Meetings older than 2 hours are marked past and inactive", () => {
     const now = Date.now();
     const meetingTime = now - (3 * 60 * 60 * 1000); // 3 hours ago
 
@@ -392,12 +392,36 @@ describe("Team Meeting & Notification Flow Verification", () => {
 
     const isEnded = m.status === "ended";
     const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-    const isLive = m.status === "active" || m.status === "ringing";
-    const isPast = !isEnded && !isMissed && !isLive && (now - meetingTime > 2 * 60 * 60 * 1000);
+    const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
+    const isPast = !isEnded && !isMissed && isStale;
     const isInactive = isEnded || isMissed || isPast;
-    const isActive = m.status === "active" && !isInactive;
+    const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;
 
-    // Active meeting running 3 hours is NOT inactive and NOT past
+    // A meeting created/running > 2 hours ago is past and inactive
+    expect(isPast).toBe(true);
+    expect(isInactive).toBe(true);
+    expect(isActive).toBe(false);
+  });
+
+  test("7. Meetings within 2 hours remain active and joinable", () => {
+    const now = Date.now();
+    const meetingTime = now - (30 * 60 * 1000); // 30 minutes ago
+
+    const m = {
+      id: "recent-meeting-1",
+      status: "active" as string,
+      startsAt: new Date(meetingTime).toISOString(),
+      createdAt: new Date(meetingTime).toISOString(),
+      endedAt: null,
+    };
+
+    const isEnded = m.status === "ended";
+    const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
+    const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
+    const isPast = !isEnded && !isMissed && isStale;
+    const isInactive = isEnded || isMissed || isPast;
+    const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;
+
     expect(isPast).toBe(false);
     expect(isInactive).toBe(false);
     expect(isActive).toBe(true);

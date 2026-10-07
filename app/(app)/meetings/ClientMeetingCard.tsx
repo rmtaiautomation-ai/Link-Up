@@ -23,8 +23,7 @@ export function ClientMeetingCard({
 
   const isEnded = meeting.status === "ended";
   const isMissed = meeting.status === "missed" || meeting.status === "declined" || meeting.status === "cancelled";
-  const isLive = meeting.status === "in_progress" || meeting.status === "waiting" || meeting.status === "active";
-  const isPast = !isEnded && !isMissed && !isLive && isStale;
+  const isPast = !isEnded && !isMissed && isStale;
   
   const isInactive = isEnded || isMissed || isPast;
 

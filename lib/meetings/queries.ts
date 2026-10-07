@@ -35,6 +35,21 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
 
   const supabase = await createClient();
 
+  // Self-heal: auto-end any meetings older than 2 hours that were never explicitly ended
+  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
+  try {
+    const admin = createAdminClient();
+    await admin
+      .from("meetings")
+      .update({ status: "ended", ended_at: new Date().toISOString() })
+      .eq("org_id", access.membership.orgId)
+      .in("status", ["active", "ringing"])
+      .lt("created_at", twoHoursAgo);
+  } catch (err) {
+    console.error("Failed to auto-end stale meetings in getActiveMeetings:", err);
+  }
+
   const { data, error } = await supabase
     .from("meetings")
     .select(
@@ -56,6 +71,7 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
     )
     .in("status", ["active", "ringing"])
     .eq("org_id", access.membership.orgId)
+    .gte("created_at", twoHoursAgo)
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];

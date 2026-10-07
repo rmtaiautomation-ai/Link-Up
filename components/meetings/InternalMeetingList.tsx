@@ -22,6 +22,8 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
     const supabase = createClient();
 
     const fetchActive = async () => {
+      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
       const { data } = await supabase
         .from("meetings")
         .select(`
@@ -30,6 +32,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           host:profiles!host_id ( full_name, avatar_url )
         `)
         .in("meeting_type", ["team_meeting", "call", "instant"])
+        .gte("created_at", twoHoursAgo)
         .order("created_at", { ascending: false })
         .limit(20);
 
@@ -37,7 +40,9 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
         setMeetingList((prev) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const map = new Map(data.map((row: any) => [row.id, row]));
-          return prev.map((m) => {
+
+          // 1. Update any existing meetings in prev with latest status
+          const updatedPrev = prev.map((m) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const row: any = map.get(m.id);
             if (row) {
@@ -51,6 +56,33 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
             }
             return m;
           });
+
+          // 2. Prepend any newly created active meetings that are not yet in prev
+          const prevIds = new Set(prev.map((m) => m.id));
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const newActiveMeetings: Meeting[] = (data as any[])
+            .filter((row) => !prevIds.has(row.id) && (row.status === "active" || row.status === "ringing"))
+            .map((row) => ({
+              id: row.id,
+              orgId: row.org_id,
+              title: row.title,
+              roomId: row.room_id,
+              meetingType: row.meeting_type as Meeting["meetingType"],
+              hostId: row.host_id,
+              teamId: row.team_id,
+              status: row.status as Meeting["status"],
+              startedAt: row.started_at,
+              endedAt: row.ended_at,
+              durationSeconds: row.duration_seconds,
+              createdAt: row.created_at,
+              hostName: (Array.isArray(row.host) ? row.host[0] : row.host)?.full_name ?? null,
+              hostAvatarUrl: (Array.isArray(row.host) ? row.host[0] : row.host)?.avatar_url ?? null,
+            }));
+
+          if (newActiveMeetings.length === 0) {
+            return updatedPrev;
+          }
+          return [...newActiveMeetings, ...updatedPrev];
         });
       }
     };
@@ -78,13 +110,11 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           
           const isEnded = m.status === "ended";
           const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-          // A meeting that is still live (active/ringing) is joinable until explicitly ended,
-          // regardless of how long ago it started.
-          const isLive = m.status === "active" || m.status === "ringing";
-          const isPast = !isEnded && !isMissed && !isLive && (now - meetingTime > 2 * 60 * 60 * 1000);
+          const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
+          const isPast = !isEnded && !isMissed && isStale;
           const isInactive = isEnded || isMissed || isPast;
 
-          const isActive = m.status === "active" && !isInactive;
+          const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;
           const isUpcoming24h = !isInactive && !isActive && (meetingTime - now > 0 && meetingTime - now <= 24 * 60 * 60 * 1000);
 
           return (
