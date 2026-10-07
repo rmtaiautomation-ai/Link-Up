@@ -17,6 +17,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { describeActionError, type ActionResult } from "@/lib/members/errors";
 import type { RoomInfo } from "@/lib/meetings/types";
 
@@ -679,19 +680,103 @@ export async function missCall(
     }
   }
 
-  // Send missed_call notification to callee
-  await supabase.from("notifications").insert({
-    org_id: access.membership.orgId,
-    user_id: sig.callee_id,
-    kind: "missed_call",
-    title: `Missed call from ${callerName}`,
-    body: "You missed a call.",
-    actor_id: sig.caller_id,
-    related_type: "meeting",
-    related_id: sig.meeting_id,
+  // Send missed_call notification to callee via admin client
+  await sendMissedCallNotification({
+    orgId: access.membership.orgId,
+    calleeId: sig.callee_id,
+    callerId: sig.caller_id,
+    callerName,
+    meetingId: sig.meeting_id,
+    signalId: sig.id,
   });
 
   return { ok: true };
+}
+
+/**
+ * Sends a missed_call notification using the privileged admin client so it bypasses
+ * the table write restriction and deduplicates via event_id.
+ */
+export async function sendMissedCallNotification(params: {
+  orgId: string;
+  calleeId: string;
+  callerId: string;
+  callerName?: string;
+  meetingId: string;
+  signalId: string;
+}) {
+  try {
+    const adminClient = createAdminClient();
+    let callerName = params.callerName;
+    if (!callerName) {
+      const { data: profile } = await adminClient
+        .from("profiles")
+        .select("full_name")
+        .eq("id", params.callerId)
+        .single();
+      callerName = profile?.full_name ?? "Someone";
+    }
+
+    await adminClient.from("notifications").insert({
+      org_id: params.orgId,
+      user_id: params.calleeId,
+      kind: "missed_call",
+      title: `Missed call from ${callerName}`,
+      body: "You missed a call.",
+      actor_id: params.callerId,
+      related_type: "meeting",
+      related_id: params.meetingId,
+      event_id: `missed_call:${params.signalId}`,
+    });
+  } catch (err) {
+    console.error("Failed to send missed call notification:", err);
+  }
+}
+
+/**
+ * Sweeps call signals for a meeting that are still ringing past 40 seconds,
+ * marking them missed and issuing notifications for offline/absent members.
+ */
+export async function sweepStaleSignals(
+  meetingId: string,
+): Promise<ActionResult & { sweptCount?: number }> {
+  const parsedId = Uuid.safeParse(meetingId);
+  if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+
+  const supabase = await createClient();
+  const cutoff = new Date(Date.now() - 40_000).toISOString();
+
+  const { data: staleSignals } = await supabase
+    .from("call_signals")
+    .select("id, caller_id, callee_id, meeting_id")
+    .eq("meeting_id", parsedId.data)
+    .eq("status", "ringing")
+    .lte("created_at", cutoff);
+
+  if (!staleSignals || staleSignals.length === 0) {
+    return { ok: true, sweptCount: 0 };
+  }
+
+  const staleIds = staleSignals.map((s) => s.id);
+  await supabase
+    .from("call_signals")
+    .update({ status: "missed", responded_at: new Date().toISOString() })
+    .in("id", staleIds);
+
+  for (const sig of staleSignals) {
+    await sendMissedCallNotification({
+      orgId: access.membership.orgId,
+      calleeId: sig.callee_id,
+      callerId: sig.caller_id,
+      meetingId: sig.meeting_id,
+      signalId: sig.id,
+    });
+  }
+
+  return { ok: true, sweptCount: staleSignals.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -731,16 +816,35 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     host_id: string;
   };
 
+  // Fetch any un-responded ringing signals for notification
+  const { data: remainingSignals } = await supabase
+    .from("call_signals")
+    .select("id, caller_id, callee_id, meeting_id")
+    .eq("meeting_id", parsedId.data)
+    .eq("status", "ringing");
+
   if (m.status === "ended") {
     // Idempotent — already ended, but ensure signals are cleaned up
-    await supabase
-      .from("call_signals")
-      .update({
-        status: "missed",
-        responded_at: new Date().toISOString(),
-      })
-      .eq("meeting_id", parsedId.data)
-      .eq("status", "ringing");
+    if (remainingSignals && remainingSignals.length > 0) {
+      await supabase
+        .from("call_signals")
+        .update({
+          status: "missed",
+          responded_at: new Date().toISOString(),
+        })
+        .eq("meeting_id", parsedId.data)
+        .eq("status", "ringing");
+
+      for (const sig of remainingSignals) {
+        await sendMissedCallNotification({
+          orgId: access.membership.orgId,
+          calleeId: sig.callee_id,
+          callerId: sig.caller_id,
+          meetingId: sig.meeting_id,
+          signalId: sig.id,
+        });
+      }
+    }
     return { ok: true };
   }
 
@@ -766,15 +870,27 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     };
   }
 
-  // Clean up any remaining ringing call signals for this meeting
-  await supabase
-    .from("call_signals")
-    .update({
-      status: "missed",
-      responded_at: endedAt.toISOString(),
-    })
-    .eq("meeting_id", parsedId.data)
-    .eq("status", "ringing");
+  // Clean up any remaining ringing call signals for this meeting and notify
+  if (remainingSignals && remainingSignals.length > 0) {
+    await supabase
+      .from("call_signals")
+      .update({
+        status: "missed",
+        responded_at: endedAt.toISOString(),
+      })
+      .eq("meeting_id", parsedId.data)
+      .eq("status", "ringing");
+
+    for (const sig of remainingSignals) {
+      await sendMissedCallNotification({
+        orgId: access.membership.orgId,
+        calleeId: sig.callee_id,
+        callerId: sig.caller_id,
+        meetingId: sig.meeting_id,
+        signalId: sig.id,
+      });
+    }
+  }
 
   // Record call_log in the chat
   if (m.meeting_type === "call") {

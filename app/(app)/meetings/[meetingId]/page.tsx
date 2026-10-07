@@ -5,6 +5,9 @@ import { generateJaasJwt } from "@/lib/meetings/jaas-jwt";
 import { MeetingPageClient } from "./MeetingPageClient";
 import type { Metadata } from "next";
 
+import Link from "next/link";
+import { PhoneIcon } from "@/components/icons";
+
 export const metadata: Metadata = { title: "Meeting" };
 
 export default async function MeetingPage(props: {
@@ -19,6 +22,33 @@ export default async function MeetingPage(props: {
   // If the meeting doesn't exist or RLS denies access
   if (!meeting) {
     notFound();
+  }
+
+  const isEnded =
+    meeting.status === "ended" ||
+    meeting.status === "cancelled" ||
+    meeting.status === "declined" ||
+    meeting.status === "missed" ||
+    Boolean(meeting.endedAt);
+
+  if (isEnded) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/20 text-red-400 mb-6 border border-red-500/30">
+          <PhoneIcon width={36} height={36} className="rotate-[135deg]" />
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight mb-2">Meeting Concluded</h1>
+        <p className="text-slate-400 max-w-md mb-8">
+          This meeting ({meeting.title}) has already concluded and is no longer joinable.
+        </p>
+        <Link
+          href="/meetings"
+          className="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium px-6 py-3 border border-slate-700 transition-colors"
+        >
+          Back to Meetings
+        </Link>
+      </div>
+    );
   }
 
   // Determine display name

@@ -24,14 +24,13 @@ export function TeamMeetingNotice({
     }
 
     const supabase = createClient();
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
+    // No age cutoff: a meeting stays joinable until it is explicitly ended.
     let query = supabase
       .from("meetings")
       .select("id, status, host:profiles!host_id(full_name)")
       .in("status", ["active", "ringing"])
-      .is("ended_at", null)
-      .gte("created_at", oneHourAgo);
+      .is("ended_at", null);
 
     if (teamId) {
       query = query.eq("team_id", teamId);

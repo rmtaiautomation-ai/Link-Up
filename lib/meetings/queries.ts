@@ -13,6 +13,7 @@ import "server-only";
  */
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getAccessState } from "@/lib/auth/access";
 import type { Meeting, CallSignal } from "@/lib/meetings/types";
 
@@ -148,7 +149,7 @@ export async function getPendingCalls(): Promise<CallSignal[]> {
     callee: { full_name: string | null } | null;
   }> = [];
 
-  const staleIds: string[] = [];
+  const staleRows: any[] = [];
 
   for (const row of data as any[]) {
     const meeting = Array.isArray(row.meeting) ? row.meeting[0] : row.meeting;
@@ -161,18 +162,40 @@ export async function getPendingCalls(): Promise<CallSignal[]> {
     const isExpired = now - new Date(row.created_at).getTime() > RING_TIMEOUT_MS;
 
     if (isMeetingEnded || isExpired) {
-      staleIds.push(row.id);
+      staleRows.push(row);
     } else {
       validRows.push(row);
     }
   }
 
   // Self-heal: mark any stale ringing signals as missed so they don't linger or block new calls
-  if (staleIds.length > 0) {
+  if (staleRows.length > 0) {
+    const staleIds = staleRows.map((r) => r.id);
     await supabase
       .from("call_signals")
       .update({ status: "missed", responded_at: new Date().toISOString() })
       .in("id", staleIds);
+
+    try {
+      const adminClient = createAdminClient();
+      for (const r of staleRows) {
+        const caller = Array.isArray(r.caller) ? r.caller[0] : r.caller;
+        const callerName = (caller as { full_name?: string })?.full_name ?? "Someone";
+        await adminClient.from("notifications").insert({
+          org_id: access.membership.orgId,
+          user_id: r.callee_id,
+          kind: "missed_call",
+          title: `Missed call from ${callerName}`,
+          body: "You missed a call.",
+          actor_id: r.caller_id,
+          related_type: "meeting",
+          related_id: r.meeting_id,
+          event_id: `missed_call:${r.id}`,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to insert missed call notifications in getPendingCalls:", err);
+    }
   }
 
   return validRows.map((row) => ({

@@ -67,6 +67,14 @@ export function getNotificationTargetHref(item: {
     return conversationId ? `/chats?c=${encodeURIComponent(conversationId)}` : "/chats";
   }
 
+  if (
+    (item.kind === "missed_call" || item.kind === "incoming_call") &&
+    item.relatedType === "meeting" &&
+    item.relatedId
+  ) {
+    return `/meetings/${encodeURIComponent(item.relatedId)}`;
+  }
+
   if (item.kind === "meeting_soon" || item.relatedType === "meeting") {
     return "/meetings";
   }

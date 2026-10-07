@@ -23,7 +23,8 @@ export function ClientMeetingCard({
 
   const isEnded = meeting.status === "ended";
   const isMissed = meeting.status === "missed" || meeting.status === "declined" || meeting.status === "cancelled";
-  const isPast = !isEnded && !isMissed && isStale;
+  const isLive = meeting.status === "in_progress" || meeting.status === "waiting" || meeting.status === "active";
+  const isPast = !isEnded && !isMissed && !isLive && isStale;
   
   const isInactive = isEnded || isMissed || isPast;
 
@@ -98,7 +99,6 @@ export function ClientMeetingCard({
           </h3>
           <ReadAloudButton 
             textToRead={`Meeting with ${attendeeName} from ${companyName || 'no company'}. Topic: ${cleanEventName}. Status: ${meeting.status}.`} 
-            size={42}
             iconSize={22}
             className="shrink-0"
           />
