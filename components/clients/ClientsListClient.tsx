@@ -157,7 +157,6 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                         </div>
                         <ReadAloudButton
                           textToRead={`Client: ${client.name}. Email: ${client.email}. Company: ${client.companyName || "No Company Info"}. Stage: ${formatPipelineStage(client.pipelineStage)}. Team: ${client.responsibleTeamName || "Unassigned"}.`}
-                          size={36}
                           iconSize={20}
                           className="shrink-0"
                         />

@@ -19,7 +19,6 @@ import {
   CheckIcon,
   CheckCheckIcon,
   MoreIcon,
-  SpeakerIcon,
   PaperclipIcon,
   UsersIcon,
   PhoneIcon,
@@ -920,15 +919,28 @@ function MessageBubble({
             )}
           </div>
 
+          <div className="shrink-0 lg:hidden">
+            <ReadAloudButton
+              textToRead={async () => {
+                const result = await readAloud(message.id);
+                if (!result.ok) throw new Error(result.error);
+                return result.text;
+              }}
+              hoverOnly={false}
+              className="text-chat-surface-muted hover:bg-chat-surface-fg/10 hover:text-chat-surface-fg"
+            />
+          </div>
+
           {/* ── Bubble + inline quick-action bar ── */}
           <div className="relative flex-1 min-w-0">
             {/* Quick-action bar — floats above the bubble on hover */}
             <div
               aria-label="Quick reactions"
               className={`
-                absolute -bottom-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5
+                absolute -bottom-16 left-1/2 -translate-x-1/2 z-20 hidden items-center gap-0.5 lg:flex
                 rounded-2xl border border-chat-border bg-[#1e1e2e] px-2 py-1.5 shadow-xl
-                opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto
+                opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none
+                group-hover:pointer-events-auto group-focus-within:pointer-events-auto
                 transition-all duration-150 ease-out
               `}
             >
@@ -950,8 +962,8 @@ function MessageBubble({
                   if (!result.ok) throw new Error(result.error);
                   return result.text;
                 }}
-                className="flex items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all !min-w-9 !min-h-9"
-                size={36}
+                hoverOnly={false}
+                className="flex items-center justify-center rounded-xl text-white hover:bg-white/10 active:scale-90 transition-all"
               />
             </div>
 

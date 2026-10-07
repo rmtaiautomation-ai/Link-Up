@@ -62,7 +62,6 @@ export function ClientPipelineControls({ client }: { client: Client }) {
             </h2>
             <ReadAloudButton
               textToRead={`Status and Pipeline. Current stage: ${STAGES.find(s => s.value === client.pipelineStage)?.label || client.pipelineStage}. Outcome: ${OUTCOMES.find(o => o.value === client.outcome)?.label || 'None'}.`}
-              size={36}
             />
           </div>
         </div>

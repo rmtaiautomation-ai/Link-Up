@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { createTeam, restoreTeam } from "@/lib/teams/actions";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export type TeamSummary = {
   id: string;
@@ -98,10 +99,13 @@ export function TeamsManager({
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {shown.map((team) => (
-            <li key={team.id}>
+            <li
+              key={team.id}
+              className="group flex items-start gap-3 rounded-[var(--radius-panel)] border-[3px] border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-border-strong"
+            >
               <Link
                 href={`/teams/${team.id}`}
-                className="flex min-h-11 flex-col gap-1 rounded-[var(--radius-panel)] border-[3px] border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-border-strong"
+                className="flex min-h-11 min-w-0 flex-1 flex-col gap-1"
               >
                 <span className="text-lg font-medium break-words">{team.name}</span>
                 <span className="text-base text-muted">
@@ -113,6 +117,9 @@ export function TeamsManager({
                     : `Led by ${team.leaders.join(", ")}`}
                 </span>
               </Link>
+              <ReadAloudButton
+                textToRead={`${team.name}. ${team.memberCount} ${team.memberCount === 1 ? "member" : "members"}. Active. ${team.leaders.length === 0 ? "No leader assigned." : `Led by ${team.leaders.join(", ")}.`}`}
+              />
             </li>
           ))}
         </ul>
@@ -139,22 +146,25 @@ export function TeamsManager({
                   <span className="text-base font-medium break-words">
                     {team.name} <span className="text-muted">· Archived</span>
                   </span>
-                  {canArchive && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={pending}
-                      onClick={() => {
-                        setRowError(null);
-                        startTransition(async () => {
-                          const result = await restoreTeam(team.id);
-                          if (!result.ok) setRowError(result.error ?? "That was not permitted.");
-                        });
-                      }}
-                    >
-                      Restore
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <ReadAloudButton textToRead={`${team.name}. Archived team.`} />
+                    {canArchive && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() => {
+                          setRowError(null);
+                          startTransition(async () => {
+                            const result = await restoreTeam(team.id);
+                            if (!result.ok) setRowError(result.error ?? "That was not permitted.");
+                          });
+                        }}
+                      >
+                        Restore
+                      </Button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

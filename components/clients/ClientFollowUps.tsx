@@ -61,7 +61,6 @@ export function ClientFollowUps({
             </h2>
             <ReadAloudButton
               textToRead={`Follow up tasks. ${followUps.length === 0 ? "No follow-up tasks yet." : `${followUps.length} tasks: ` + followUps.map(t => `${t.title}, due ${new Date(t.dueDate).toLocaleDateString()}, status ${t.status.replace('_', ' ')}`).join('. ')}`}
-              size={36}
             />
           </div>
         </div>
@@ -164,7 +163,7 @@ export function ClientFollowUps({
                     <option value="cancelled">Cancelled</option>
                   </select>
                   <div>
-                    <ReadAloudButton textToRead={`Task: ${task.title}. Due ${new Date(task.dueDate).toLocaleDateString()}. Status: ${task.status.replace('_', ' ')}.`} size={36} />
+                    <ReadAloudButton textToRead={`Task: ${task.title}. Due ${new Date(task.dueDate).toLocaleDateString()}. Status: ${task.status.replace('_', ' ')}.`} />
                   </div>
                 </div>
               </div>

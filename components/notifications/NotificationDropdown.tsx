@@ -221,8 +221,8 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
         </span>
       </div>
 
-      <div className="absolute right-10 top-1/2 -translate-y-1/2 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${item.body || item.title}`} size={36} />
+      <div className="absolute right-10 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${item.body || item.title}`} />
       </div>
 
       {isUnread && (

@@ -33,7 +33,6 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
           </h2>
           <ReadAloudButton
             textToRead={`Internal notes. ${notes.length === 0 ? "No notes yet." : `${notes.length} notes: ` + notes.map(n => `From ${n.authorName || 'Team member'}: ${n.text}`).join('. ')}`}
-            size={36}
           />
         </div>
       </div>
@@ -71,7 +70,6 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
                     <span className="text-sm font-bold text-text">{note.authorName || "Team Member"}</span>
                     <ReadAloudButton
                       textToRead={`Note from ${note.authorName || "Team Member"}: ${note.text}`}
-                      size={30}
                       iconSize={18}
                     />
                   </div>

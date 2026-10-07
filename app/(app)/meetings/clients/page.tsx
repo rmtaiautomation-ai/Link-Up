@@ -24,7 +24,6 @@ export default async function ClientsPage() {
             <h1 className="text-2xl font-semibold tracking-tight">Client CRM</h1>
             <ReadAloudButton
               textToRead="Client CRM. View and manage client bookings, pipeline stages, and follow-ups."
-              size={36}
               iconSize={20}
             />
           </div>

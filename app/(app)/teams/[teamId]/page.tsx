@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { TeamMemberRow, type TeamMemberData } from "./TeamMemberRow";
 import { AddTeamMember } from "./AddTeamMember";
 import { TeamAdminControls } from "./TeamAdminControls";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -86,8 +87,13 @@ export default async function TeamDetailPage({
         <span aria-hidden="true">&larr;</span> All teams
       </Link>
 
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight break-words">{team.name}</h1>
+      <header className="group flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{team.name}</h1>
+          <ReadAloudButton
+            textToRead={`${team.name}. ${members.length} ${members.length === 1 ? "member" : "members"}. ${team.archived_at ? "Archived" : "Active"}.`}
+          />
+        </div>
         <p className="text-lg text-muted">
           {members.length} {members.length === 1 ? "member" : "members"} ·{" "}
           {team.archived_at ? "Archived" : "Active"}

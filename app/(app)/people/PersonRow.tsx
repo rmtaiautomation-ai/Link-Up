@@ -96,10 +96,9 @@ export function PersonRow({
             {STATUS_LABELS[person.status]}
           </span>
 
-          <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center">
+          <div className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center">
             <ReadAloudButton 
               textToRead={`${person.name ?? person.email}. Role: ${ROLE_LABELS[person.role]}. Teams: ${person.teams.length > 0 ? person.teams.join(', ') : 'none'}. Status: ${STATUS_LABELS[person.status]}.`} 
-              size={36} 
             />
           </div>
 

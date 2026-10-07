@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { getChatPeople, getChatTeams, getConversationInfo, getConversationMessages } from "@/lib/chat/queries";
 import { ChatShell } from "./ChatShell";
+import { canUseReadAloud, hasPrimaryAdminOrPermission } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Chats" };
 
@@ -67,22 +68,11 @@ export default async function ChatsPage({
       viewerId={viewer.userId}
       viewerName={viewer.fullName ?? viewer.email}
       canDeleteAny={
-        membership.role === "primary_admin" ||
-        viewer.email === "robotshelper@gmail.com" ||
-        viewer.email === "mike.robotshelper@gmail.com" ||
-        membership.permissions.includes("messages.delete_any")
+        hasPrimaryAdminOrPermission(membership, "messages.delete_any")
       }
-      canReadAloud={
-        membership.role === "primary_admin" ||
-        viewer.email === "robotshelper@gmail.com" ||
-        viewer.email === "mike.robotshelper@gmail.com" ||
-        membership.permissions.includes("accessibility.read_aloud")
-      }
+      canReadAloud={canUseReadAloud(membership)}
       canSaveToDrive={
-        membership.role === "primary_admin" ||
-        viewer.email === "robotshelper@gmail.com" ||
-        viewer.email === "mike.robotshelper@gmail.com" ||
-        membership.permissions.includes("chat.save_to_drive")
+        hasPrimaryAdminOrPermission(membership, "chat.save_to_drive")
       }
       initialConversation={initialConversation}
     />

@@ -126,7 +126,11 @@ async function joinTeam(userId: string, teamId: string) {
 }
 
 /** A member of Org A holding exactly the one permission passed in — nothing else. */
-async function makeNarrowMember(label: string, permissionKey: string) {
+async function makeNarrowMember(
+  label: string,
+  permissionKey: string,
+  role: "administrator" | "team_leader" | "team_member" = "team_member",
+) {
   const email = `rh-test-narrow-${label}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const { data: authUser, error: createError } = await admin.auth.admin.createUser({
     email,
@@ -137,7 +141,7 @@ async function makeNarrowMember(label: string, permissionKey: string) {
 
   const { data: member, error: memberError } = await admin
     .from("org_members")
-    .insert({ org_id: world.orgAId, user_id: authUser.user.id, role: "team_member", status: "active" })
+    .insert({ org_id: world.orgAId, user_id: authUser.user.id, role, status: "active" })
     .select("id")
     .single();
   if (memberError || !member) throw new Error(`makeNarrowMember row: ${memberError?.message}`);
@@ -802,7 +806,7 @@ describe("Chat — reactions (spec §13)", () => {
 });
 
 // ===========================================================================
-describe("Chat — Read Aloud is the Primary Admin's alone (spec §15, §16)", () => {
+describe("Chat — Read Aloud role and permission gate (spec §15, §16)", () => {
   test("the Primary Admin gets the text back", async () => {
     const conv = await seedDirectConversation([world.primaryAdmin.userId, world.teamMember.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "read this to me");
@@ -812,6 +816,27 @@ describe("Chat — Read Aloud is the Primary Admin's alone (spec §15, §16)", (
     });
     expect(error).toBeNull();
     expect(data).toBe("read this to me");
+  });
+
+  test("a member-level revoke cannot remove the Primary Admin's access", async () => {
+    await admin.from("member_permissions").upsert({
+      org_member_id: world.primaryAdmin.memberId,
+      permission_key: "accessibility.read_aloud",
+      granted: false,
+    });
+    const conv = await seedDirectConversation([world.primaryAdmin.userId, world.teamMember.userId]);
+    const messageId = await seedMessage(conv, world.teamMember.userId, "primary role owns access");
+
+    const { data, error } = await world.primaryAdmin.client.rpc("read_aloud_message", {
+      p_message_id: messageId,
+    });
+    expect(error).toBeNull();
+    expect(data).toBe("primary role owns access");
+    await admin
+      .from("member_permissions")
+      .delete()
+      .eq("org_member_id", world.primaryAdmin.memberId)
+      .eq("permission_key", "accessibility.read_aloud");
   });
 
   test("a Team Member calling the API directly is refused", async () => {
@@ -838,10 +863,12 @@ describe("Chat — Read Aloud is the Primary Admin's alone (spec §15, §16)", (
     expect(error).not.toBeNull();
   });
 
-  test("a member explicitly granted accessibility.read_aloud can use it", async () => {
-    // The capability is grantable — it is simply not anybody's default. That is what
-    // makes it a permission rather than a hard-coded check on one account.
-    const granted = await makeNarrowMember("readaloud", "accessibility.read_aloud");
+  test("an Administrator explicitly granted accessibility.read_aloud can use it", async () => {
+    const granted = await makeNarrowMember(
+      "readaloud",
+      "accessibility.read_aloud",
+      "administrator",
+    );
     const conv = await seedDirectConversation([granted.userId, world.teamMember.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "granted may hear this");
 
@@ -852,8 +879,28 @@ describe("Chat — Read Aloud is the Primary Admin's alone (spec §15, §16)", (
     expect(data).toBe("granted may hear this");
   });
 
+  test("a Team Leader is refused even if a stale Read Aloud grant exists", async () => {
+    const granted = await makeNarrowMember(
+      "readaloud-leader",
+      "accessibility.read_aloud",
+      "team_leader",
+    );
+    const conv = await seedDirectConversation([granted.userId, world.teamMember.userId]);
+    const messageId = await seedMessage(conv, world.teamMember.userId, "leaders still cannot hear this");
+
+    const { data, error } = await granted.client.rpc("read_aloud_message", {
+      p_message_id: messageId,
+    });
+    expect(error).not.toBeNull();
+    expect(data).toBeNull();
+  });
+
   test("holding the permission does not let you read a conversation you are not in", async () => {
-    const granted = await makeNarrowMember("readaloud2", "accessibility.read_aloud");
+    const granted = await makeNarrowMember(
+      "readaloud2",
+      "accessibility.read_aloud",
+      "administrator",
+    );
     const conv = await seedDirectConversation([world.teamMember.userId, world.teamLeader.userId]);
     const messageId = await seedMessage(conv, world.teamMember.userId, "still private");
 

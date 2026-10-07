@@ -76,6 +76,17 @@ export function ReadAloudProvider({
     setActiveId(null);
   }, [canReadAloud, isSupported]);
 
+  useEffect(() => {
+    if (status === "idle" || !canReadAloud) return;
+
+    const stopOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") stop();
+    };
+
+    window.addEventListener("keydown", stopOnEscape);
+    return () => window.removeEventListener("keydown", stopOnEscape);
+  }, [canReadAloud, status, stop]);
+
   return (
     <ReadAloudContext.Provider value={{ canReadAloud, activeId, speak, stop, status, isSupported }}>
       {children}
@@ -94,7 +105,7 @@ export function useReadAloud() {
 export function ReadAloudButton({
   textToRead,
   className = "",
-  size = 42,
+  size = 44,
   iconSize = 22,
   hoverOnly = true,
 }: {
@@ -113,6 +124,7 @@ export function ReadAloudButton({
   if (!canReadAloud) return null;
 
   const isSpeakingThis = activeId === id && status === "speaking";
+  const targetSize = Math.max(44, size);
 
   const handleClick = async () => {
     if (error) setError(null);
@@ -140,7 +152,7 @@ export function ReadAloudButton({
       if (text) {
         speak(id, text);
       }
-    } catch (_err) {
+    } catch {
       setError("Could not read text.");
     } finally {
       setIsLoading(false);
@@ -151,21 +163,23 @@ export function ReadAloudButton({
     <div
       className={`relative inline-flex items-center shrink-0 transition-opacity duration-200 ${
         hoverOnly && !isSpeakingThis
-          ? "opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100"
+          ? "opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-within:opacity-100"
           : "opacity-100"
       }`}
+      data-read-aloud-state={isSpeakingThis ? "speaking" : "idle"}
     >
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); handleClick(); e.preventDefault(); }}
+        onClick={(e) => { e.stopPropagation(); void handleClick(); e.preventDefault(); }}
         aria-label={isSpeakingThis ? "Stop speaking" : "Read Aloud"}
         title={isSpeakingThis ? "Stop" : "Read Aloud"}
+        data-read-aloud-control
         className={`flex items-center justify-center rounded-[var(--radius-control)] border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           isSpeakingThis
             ? "border-amber-400 bg-amber-500/25 text-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.5)] animate-pulse"
             : "border-border bg-surface text-text hover:bg-text hover:text-surface hover:border-text shadow-xs"
         } ${className}`}
-        style={{ minWidth: size, minHeight: size, width: size, height: size }}
+        style={{ minWidth: targetSize, minHeight: targetSize, width: targetSize, height: targetSize }}
       >
         {isLoading ? (
           <span className="flex h-4 w-4 rounded-full border-2 border-current/40 border-t-current animate-spin" />
@@ -178,7 +192,7 @@ export function ReadAloudButton({
         )}
       </button>
       {error && (
-        <span className="absolute left-full ml-2 whitespace-nowrap text-xs text-danger bg-bg px-2.5 py-1 rounded shadow-md border border-danger/30 z-50">
+        <span role="status" className="absolute left-full ml-2 whitespace-nowrap text-xs text-danger bg-bg px-2.5 py-1 rounded shadow-md border border-danger/30 z-50">
           {error}
         </span>
       )}

@@ -52,7 +52,6 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
                 </h1>
                 <ReadAloudButton 
                   textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || 'none'}. Email: ${client.email}.`} 
-                  size={38}
                   iconSize={22}
                 />
               </div>
@@ -153,7 +152,6 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
                 </h2>
                 <ReadAloudButton
                   textToRead={`Meetings for ${client.name}. ${meetings.length === 0 ? "No meetings recorded." : meetings.map(m => `${m.title}, status: ${m.status}`).join(". ")}`}
-                  size={36}
                   iconSize={20}
                 />
               </div>
@@ -204,7 +202,6 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
                 </h2>
                 <ReadAloudButton
                   textToRead={`Activity history for ${client.name}. ${activities.length === 0 ? "No activity recorded." : `${activities.length} activity items recorded.`}`}
-                  size={36}
                   iconSize={20}
                 />
               </div>

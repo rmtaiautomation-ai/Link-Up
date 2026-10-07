@@ -91,7 +91,7 @@ export function DashboardCard({
         </span>
         <span className="truncate">{title}</span>
         {readAloudText && (
-          <ReadAloudButton textToRead={readAloudText} size={38} iconSize={22} className="ml-1 shrink-0" />
+          <ReadAloudButton textToRead={readAloudText} iconSize={22} className="ml-1 shrink-0" />
         )}
       </h2>
 

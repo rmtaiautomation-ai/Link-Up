@@ -39,7 +39,7 @@ export default async function SettingsPage() {
         aria-labelledby="settings-account"
         className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
-        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute top-4 right-4 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <ReadAloudButton textToRead={`Account Settings. Name: ${viewer.fullName ?? viewer.email}.`} />
         </div>
         <h2 id="settings-account" className="text-lg font-semibold tracking-tight">
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
         aria-labelledby="settings-organization"
         className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
-        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute top-4 right-4 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <ReadAloudButton textToRead="Organization. Who is in Robots Helper, and what teams they belong to." />
         </div>
         <h2 id="settings-organization" className="text-lg font-semibold tracking-tight">
@@ -83,7 +83,7 @@ export default async function SettingsPage() {
         aria-labelledby="settings-appearance"
         className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
-        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute top-4 right-4 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <ReadAloudButton textToRead="Appearance. The app opens in dark mode. Use the light/dark switch at the top of any page to change it." />
         </div>
         <h2 id="settings-appearance" className="text-lg font-semibold tracking-tight">
@@ -99,7 +99,7 @@ export default async function SettingsPage() {
         aria-labelledby="settings-session"
         className="group relative flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]"
       >
-        <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute top-4 right-4 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <ReadAloudButton textToRead="Session. Sign out of your account." />
         </div>
         <h2 id="settings-session" className="text-lg font-semibold tracking-tight">

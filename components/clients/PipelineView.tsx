@@ -154,7 +154,6 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                 <span>{formatPipelineStage(stage)} / {columnClients.length}</span>
                 <ReadAloudButton
                   textToRead={`Stage: ${formatPipelineStage(stage)}. ${columnClients.length} clients in this stage.`}
-                  size={30}
                   iconSize={16}
                   className="bg-black/20 border-white/30 text-white"
                 />
@@ -185,7 +184,6 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                       </div>
                       <ReadAloudButton
                         textToRead={`Client: ${primaryTitle}. Contact: ${secondaryTitle}. Stage: ${formatPipelineStage(stage)}.`}
-                        size={32}
                         iconSize={16}
                         className="shrink-0"
                       />
