@@ -63,7 +63,7 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
         // Mark all as read silently in the background when the dropdown opens
         const hasUnread = data.some((row: any) => !row.read_at);
         if (hasUnread) {
-          void markAllNotificationsRead();
+          void markAllNotificationsRead().catch(() => {});
         }
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,7 +111,7 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
 
   function handleItemClick(item: NotificationItem) {
     if (!item.readAt) {
-      void markNotificationRead(item.id);
+      void markNotificationRead(item.id).catch(() => {});
     }
     onClose();
   }
@@ -191,13 +191,16 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
   const isUnread = !item.readAt;
   
   return (
-    <Link
-      // @ts-expect-error dynamic href
-      href={item.targetHref}
-      onClick={onClick}
-      className="group flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors relative"
-    >
-      <div className="relative w-14 h-14 shrink-0">
+    <div className="group flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors relative">
+      <Link
+        // @ts-expect-error dynamic href
+        href={item.targetHref}
+        onClick={onClick}
+        className="absolute inset-0 z-0 rounded-lg"
+        aria-label={item.title}
+      />
+
+      <div className="relative w-14 h-14 shrink-0 pointer-events-none z-10">
         <div className="w-14 h-14 rounded-full overflow-hidden bg-[#3a3b3c] flex items-center justify-center text-xl font-bold">
           {item.actorAvatarUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -211,7 +214,7 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
         </div>
       </div>
       
-      <div className="flex-1 min-w-0 pr-4">
+      <div className="flex-1 min-w-0 pr-2 pointer-events-none z-10">
         <p className="text-[15px] text-[#e4e6eb] leading-[1.3] line-clamp-3">
           {item.actorName && <span className="font-semibold">{item.actorName}</span>}{" "}
           {item.body || item.title}
@@ -221,13 +224,13 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
         </span>
       </div>
 
-      <div className="absolute right-10 top-1/2 -translate-y-1/2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <div className="relative z-20 mr-1 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${item.body || item.title}`} />
       </div>
 
       {isUnread && (
-        <div className="w-3 h-3 rounded-full bg-[#2d88ff] shrink-0 absolute right-4 top-1/2 -translate-y-1/2"></div>
+        <div className="w-3 h-3 rounded-full bg-[#2d88ff] shrink-0 pointer-events-none z-10 mr-1"></div>
       )}
-    </Link>
+    </div>
   );
 }

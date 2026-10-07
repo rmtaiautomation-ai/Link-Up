@@ -97,7 +97,14 @@ export function ReadAloudProvider({
 export function useReadAloud() {
   const context = useContext(ReadAloudContext);
   if (!context) {
-    throw new Error("useReadAloud must be used within a ReadAloudProvider");
+    return {
+      canReadAloud: false,
+      activeId: null,
+      speak: () => {},
+      stop: () => {},
+      status: "idle" as const,
+      isSupported: false,
+    };
   }
   return context;
 }

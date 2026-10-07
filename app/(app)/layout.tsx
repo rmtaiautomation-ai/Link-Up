@@ -31,10 +31,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
-      <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
-      <IncomingMessageToast viewerId={access.viewer.userId} />
-      <TopNav viewer={access.viewer} />
       <ReadAloudProvider canReadAloud={canReadAloud}>
+        <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
+        <IncomingMessageToast viewerId={access.viewer.userId} />
+        <TopNav viewer={access.viewer} />
         <AppMain>{children}</AppMain>
       </ReadAloudProvider>
     </div>
