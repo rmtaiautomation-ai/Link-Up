@@ -30,6 +30,10 @@ export function MeetingPageClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [meetingEnded, setMeetingEnded] = useState(false);
+  const [endedReason, setEndedReason] = useState<"host_ended" | "user_left">("host_ended");
+  const [countdown, setCountdown] = useState(3);
+  const [isAutoClosing, setIsAutoClosing] = useState(true);
+  const [closeAttempted, setCloseAttempted] = useState(false);
 
   // Synchronize meeting closure in real-time so non-host participants are immediately blocked
   useEffect(() => {
@@ -53,6 +57,7 @@ export function MeetingPageClient({
             row.status === "missed" ||
             Boolean(row.ended_at)
           ) {
+            setEndedReason("host_ended");
             setMeetingEnded(true);
           }
         }
@@ -74,6 +79,7 @@ export function MeetingPageClient({
         data?.status === "missed" ||
         Boolean(data?.ended_at)
       ) {
+        setEndedReason("host_ended");
         setMeetingEnded(true);
       }
     }, 4000);
@@ -102,33 +108,121 @@ export function MeetingPageClient({
     };
   }, [isHost, meetingType, meetingId]);
 
+  const tryCloseTab = () => {
+    setCloseAttempted(true);
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.focus();
+      }
+    } catch {
+      // Ignore cross-origin opener errors
+    }
+    window.close();
+  };
+
+  // Smart 3-second auto-close countdown when meeting concludes
+  useEffect(() => {
+    if (!meetingEnded || !isAutoClosing) return;
+
+    if (countdown <= 0) {
+      tryCloseTab();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [meetingEnded, isAutoClosing, countdown]);
+
   const handleLeave = async () => {
     if (meetingType === "call") {
       await endMeeting(meetingId);
     }
-    const returnTo = searchParams.get("returnTo");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    router.replace((returnTo || "/meetings") as any);
+    setEndedReason(isHost ? "host_ended" : "user_left");
+    setMeetingEnded(true);
   };
 
   if (meetingEnded) {
     const returnTo = searchParams.get("returnTo") || "/meetings";
+    const returnLabel = returnTo.includes("chat") ? "Return to Chat" : "Return to Dashboard";
+    const isHostEnded = endedReason === "host_ended";
+
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
-        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/20 text-red-400 mb-6 border border-red-500/30 animate-in zoom-in-95">
-          <PhoneIcon width={36} height={36} className="rotate-[135deg]" />
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white relative overflow-hidden">
+        {/* Soft background ambient gradient */}
+        <div className="absolute inset-0 bg-radial from-slate-900/60 via-slate-950 to-slate-950 pointer-events-none" />
+
+        <div className="relative z-10 max-w-md w-full flex flex-col items-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/10 text-red-400 mb-6 border border-red-500/20 shadow-lg shadow-red-950/30 animate-in zoom-in-95">
+            <PhoneIcon width={36} height={36} className="rotate-[135deg]" />
+          </div>
+
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            {isHostEnded ? "Meeting Ended by Host" : "Meeting Concluded"}
+          </h1>
+          <p className="text-slate-400 text-base mb-6 leading-relaxed">
+            {isHostEnded
+              ? "The host has concluded this meeting for all participants."
+              : "You have left the meeting."}
+          </p>
+
+          {/* Auto-close status banner */}
+          <div className="w-full mb-6 p-4 rounded-xl border border-slate-800 bg-slate-900/80 backdrop-blur-sm text-sm">
+            {isAutoClosing ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-slate-300">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                  </span>
+                  <span>
+                    Closing tab in <strong className="text-white font-semibold font-mono">{countdown}s</strong>...
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAutoClosing(false)}
+                  className="text-xs text-slate-400 hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
+                >
+                  Stay on page
+                </button>
+              </div>
+            ) : (
+              <p className="text-slate-400 text-xs">
+                Auto-close paused. You can safely close this browser tab anytime.
+              </p>
+            )}
+
+            {closeAttempted && (
+              <p className="mt-2 text-xs text-amber-400/90 pt-2 border-t border-slate-800/80">
+                If this tab did not close automatically, please close it using your browser&apos;s tab bar.
+              </p>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
+            <button
+              type="button"
+              onClick={tryCloseTab}
+              className="w-full flex-1 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold px-5 py-3 shadow-lg shadow-red-950/40 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+            >
+              <span>Close Tab</span>
+              <span aria-hidden="true" className="text-xs opacity-75 font-mono">✕</span>
+            </button>
+
+            <button
+              type="button"
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              onClick={() => router.replace(returnTo as any)}
+              className="w-full flex-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-medium px-5 py-3 border border-slate-800 transition-colors cursor-pointer"
+            >
+              {returnLabel}
+            </button>
+          </div>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Meeting Ended by Host</h1>
-        <p className="text-slate-400 max-w-md mb-8">
-          The host has concluded this meeting for all participants.
-        </p>
-        <button
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          onClick={() => router.replace(returnTo as any)}
-          className="rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium px-6 py-3 border border-slate-700 transition-colors cursor-pointer"
-        >
-          Return to Meetings
-        </button>
       </div>
     );
   }
@@ -146,7 +240,9 @@ export function MeetingPageClient({
           isHost,
           onEndMeeting: async () => {
             await endMeeting(meetingId);
-          }
+            setEndedReason("host_ended");
+            setMeetingEnded(true);
+          },
         }}
       />
     </div>

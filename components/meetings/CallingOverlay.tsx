@@ -193,10 +193,20 @@ router.replace(returnTo as any);
       ) : (
         <button
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          onClick={() => router.replace(returnTo as any)}
-          className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors"
+          onClick={() => {
+            try {
+              if (window.opener && !window.opener.closed) {
+                window.opener.focus();
+              }
+            } catch {
+              // Ignore cross-origin opener errors
+            }
+            window.close();
+            router.replace(returnTo as any);
+          }}
+          className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors cursor-pointer"
         >
-          Close
+          Close Tab
         </button>
       )}
     </div>
