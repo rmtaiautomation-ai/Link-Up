@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MeetingRoom } from "@/components/meetings/MeetingRoom";
@@ -17,6 +18,17 @@ type MeetingPageClientProps = {
   isHost: boolean;
   jwt?: string | null;
 };
+
+function closeMeetingTab() {
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
+    }
+  } catch {
+    // Ignore cross-origin opener errors.
+  }
+  window.close();
+}
 
 export function MeetingPageClient({
   meetingId,
@@ -110,14 +122,7 @@ export function MeetingPageClient({
 
   const tryCloseTab = () => {
     setCloseAttempted(true);
-    try {
-      if (window.opener && !window.opener.closed) {
-        window.opener.focus();
-      }
-    } catch {
-      // Ignore cross-origin opener errors
-    }
-    window.close();
+    closeMeetingTab();
   };
 
   // Smart 3-second auto-close countdown when meeting concludes
@@ -125,8 +130,11 @@ export function MeetingPageClient({
     if (!meetingEnded || !isAutoClosing) return;
 
     if (countdown <= 0) {
-      tryCloseTab();
-      return;
+      const closeTimer = setTimeout(() => {
+        setCloseAttempted(true);
+        closeMeetingTab();
+      }, 0);
+      return () => clearTimeout(closeTimer);
     }
 
     const timer = setTimeout(() => {
@@ -137,7 +145,7 @@ export function MeetingPageClient({
   }, [meetingEnded, isAutoClosing, countdown]);
 
   const handleLeave = async () => {
-    if (meetingType === "call") {
+    if (meetingType === "call" || isHost) {
       await endMeeting(meetingId);
     }
     setEndedReason(isHost ? "host_ended" : "user_left");
@@ -215,8 +223,7 @@ export function MeetingPageClient({
 
             <button
               type="button"
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              onClick={() => router.replace(returnTo as any)}
+              onClick={() => router.replace(returnTo as Route)}
               className="w-full flex-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-medium px-5 py-3 border border-slate-800 transition-colors cursor-pointer"
             >
               {returnLabel}

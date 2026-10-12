@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+const fixtures = vi.hoisted(() => ({
+  viewerId: "123e4567-e89b-42d3-a456-426614174001",
+  member: false,
+  signal: false,
+  role: "team_member",
+  meeting: {} as Record<string, unknown>,
+  updates: [] as Record<string, unknown>[],
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/auth/access", () => ({
+  getAccessState: async () => ({ kind: "allowed", viewer: { userId: fixtures.viewerId, email: "qa@example.com" }, membership: { orgId: "org-a", role: fixtures.role, permissions: [] } }),
+}));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    from: (table: string) => {
+      const row = table === "meetings" ? fixtures.meeting
+        : table === "team_members" ? (fixtures.member ? { id: "membership" } : null)
+        : table === "call_signals" ? (fixtures.signal ? { id: "signal" } : null) : null;
+      const builder = {
+        select: () => builder,
+        eq: () => builder,
+        is: () => builder,
+        in: () => builder,
+        or: () => builder,
+        single: async () => ({ data: row, error: row ? null : { message: "Not found" } }),
+        maybeSingle: async () => ({ data: row, error: null }),
+        update: (value: Record<string, unknown>) => { fixtures.updates.push(value); return builder; },
+        upsert: async () => ({ error: null }),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      return builder;
+    },
+    rpc: async () => ({ data: null, error: null }),
+  }),
+}));
+
+import { getMeetingInfo } from "@/lib/meetings/queries";
+import { endMeeting, joinMeeting, updateMeetingStatus } from "@/lib/meetings/actions";
+
+beforeEach(() => {
+  fixtures.viewerId = "123e4567-e89b-42d3-a456-426614174001";
+  fixtures.member = false;
+  fixtures.signal = false;
+  fixtures.role = "team_member";
+  fixtures.updates = [];
+  fixtures.meeting = {
+    id: "123e4567-e89b-42d3-a456-426614174002", org_id: "org-a", room_id: "private-room",
+    meeting_type: "team_meeting", team_id: "team-a", host_id: "host", status: "active",
+    started_at: new Date().toISOString(), ended_at: null, created_at: new Date().toISOString(),
+  };
+});
+
+describe("Module 12 meeting direct access", () => {
+  test("a non-member cannot obtain a private team room through the page query", async () => {
+    expect(await getMeetingInfo(String(fixtures.meeting.id))).toBeNull();
+  });
+  test("a non-participant cannot obtain a direct call room", async () => {
+    fixtures.meeting.meeting_type = "call";
+    expect(await getMeetingInfo(String(fixtures.meeting.id))).toBeNull();
+  });
+  test("a member can obtain their team room", async () => {
+    fixtures.member = true;
+    expect((await getMeetingInfo(String(fixtures.meeting.id)))?.roomId).toBe("private-room");
+  });
+  test("organization mismatch never grants a meeting room", async () => {
+    fixtures.member = true;
+    fixtures.meeting.org_id = "org-b";
+    expect(await getMeetingInfo(String(fixtures.meeting.id))).toBeNull();
+  });
+  test.each(["cancelled", "ended", "declined", "missed"])("%s meetings cannot be joined", async (status) => {
+    fixtures.member = true;
+    fixtures.meeting.status = status;
+    expect((await joinMeeting(String(fixtures.meeting.id))).ok).toBe(false);
+  });
+  test("ended_at prevents rejoining even when the status is stale", async () => {
+    fixtures.member = true;
+    fixtures.meeting.ended_at = new Date().toISOString();
+    expect((await joinMeeting(String(fixtures.meeting.id))).ok).toBe(false);
+  });
+  test("a non-host cannot end a team meeting through a server action", async () => {
+    fixtures.member = true;
+    expect((await endMeeting(String(fixtures.meeting.id))).ok).toBe(false);
+    expect(fixtures.updates).toHaveLength(0);
+  });
+  test("the host can end their meeting", async () => {
+    fixtures.meeting.host_id = fixtures.viewerId;
+    expect((await endMeeting(String(fixtures.meeting.id))).ok).toBe(true);
+    expect(fixtures.updates.some((row) => row.status === "ended")).toBe(true);
+  });
+  test("a member cannot resurrect a cancelled meeting with a direct status update", async () => {
+    fixtures.member = true;
+    fixtures.meeting.status = "cancelled";
+    expect((await updateMeetingStatus(String(fixtures.meeting.id), "scheduled")).ok).toBe(false);
+    expect(fixtures.updates).toHaveLength(0);
+  });
+});

@@ -47,7 +47,7 @@ export function PermissionModal({
           }
           setPermissions(initial);
         })
-        .catch((_err: unknown) => {
+        .catch(() => {
           if (active) setError("Failed to load permissions.");
         })
         .finally(() => {

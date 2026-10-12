@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { signOut } from "@/lib/auth/actions";
 
 export function MfaChallengeClient() {
   const [factorId, setFactorId] = useState<string>("");
@@ -120,7 +121,7 @@ export function MfaChallengeClient() {
         </>
       )}
       
-      <form action="/api/auth/signout" method="POST" className="mt-6">
+      <form action={signOut} className="mt-6">
         <button type="submit" className="w-full text-sm text-muted hover:text-text transition-colors text-center">
           Sign out
         </button>

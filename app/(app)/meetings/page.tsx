@@ -1,9 +1,9 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
+import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { getActiveMeetings, getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { createClient } from "@/lib/supabase/server";
 import { MeetingIcon } from "@/components/icons";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 import { ClientMeetingList } from "./ClientMeetingList";
 import { InternalMeetingList } from "@/components/meetings/InternalMeetingList";
@@ -35,9 +35,14 @@ export default async function MeetingsPage() {
   return (
     <div className="max-w-6xl mx-auto py-8 px-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-8">
-        <div className="flex items-center gap-3 text-slate-100">
+        <div className="group flex items-center gap-3 text-slate-100">
           <MeetingIcon className="w-8 h-8 text-blue-500" />
           <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
+          <ReadAloudButton textToRead={
+            activeMeetings.length + clientMeetings.length === 0
+              ? "Meetings. There are no active or upcoming meetings."
+              : `Meetings. ${activeMeetings.length} internal meetings and ${clientMeetings.length} client meetings.`
+          } iconSize={20} />
         </div>
         <MeetingsSectionTabs active="meetings" />
       </div>

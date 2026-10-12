@@ -16,6 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAccessState } from "@/lib/auth/access";
 import type { Meeting, CallSignal } from "@/lib/meetings/types";
+import { canAccessMeeting } from "@/lib/meetings/access";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
 // ---------------------------------------------------------------------------
 // getActiveMeetings
@@ -35,21 +37,6 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
 
   const supabase = await createClient();
 
-  // Self-heal: auto-end any meetings older than 2 hours that were never explicitly ended
-  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-
-  try {
-    const admin = createAdminClient();
-    await admin
-      .from("meetings")
-      .update({ status: "ended", ended_at: new Date().toISOString() })
-      .eq("org_id", access.membership.orgId)
-      .in("status", ["active", "ringing"])
-      .lt("created_at", twoHoursAgo);
-  } catch (err) {
-    console.error("Failed to auto-end stale meetings in getActiveMeetings:", err);
-  }
-
   const { data, error } = await supabase
     .from("meetings")
     .select(
@@ -64,14 +51,16 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
       status,
       started_at,
       ended_at,
+      starts_at,
+      ends_at,
       duration_seconds,
       created_at,
       host:profiles!host_id ( full_name, avatar_url )
     `,
     )
     .in("status", ["active", "ringing"])
+    .in("meeting_type", ["call", "team_meeting", "instant"])
     .eq("org_id", access.membership.orgId)
-    .gte("created_at", twoHoursAgo)
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];
@@ -88,6 +77,8 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
       status: string;
       started_at: string | null;
       ended_at: string | null;
+      starts_at: string | null;
+      ends_at: string | null;
       duration_seconds: number | null;
       created_at: string;
       host: { full_name: string | null; avatar_url: string | null } | null;
@@ -103,11 +94,13 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
     status: row.status as Meeting["status"],
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
     durationSeconds: row.duration_seconds,
     createdAt: row.created_at,
     hostName: row.host?.full_name ?? null,
     hostAvatarUrl: row.host?.avatar_url ?? null,
-  }));
+  })).filter((meeting) => ["active", "ringing"].includes(getMeetingDisplayStatus(meeting)));
 }
 
 // ---------------------------------------------------------------------------
@@ -286,6 +279,8 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
     host: { full_name: string | null; avatar_url: string | null } | null;
   };
 
+  if (!await canAccessMeeting(supabase, row, access.viewer, access.membership)) return null;
+
   return {
     id: row.id,
     orgId: row.org_id,
@@ -351,7 +346,10 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
   if (error || !data) return [];
 
   // Check conflicts
-  const upcoming = data;
+  const upcoming = data.filter((row) => getMeetingDisplayStatus({
+    status: row.status as Meeting["status"], endedAt: row.ended_at, endsAt: row.ends_at,
+    startsAt: row.starts_at, createdAt: row.created_at,
+  }) !== "past");
   
   // Find all active meetings to check for busy team members
   const { data: activeMeetings } = await supabase
@@ -359,10 +357,8 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     .select("id, team_id, status")
     .eq("org_id", access.membership.orgId)
     .in("status", ["active", "in_progress"]);
-    
   const activeTeamIds = new Set((activeMeetings || []).map(m => m.team_id).filter(Boolean));
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return upcoming.map((row: any) => ({
     id: row.id,
     orgId: row.org_id,

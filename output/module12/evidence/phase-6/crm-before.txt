@@ -1,0 +1,65 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-crm.test.ts
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (12) from .env.local // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/policy/module12-crm.test.ts (2 tests | 2 failed) 8ms
+   × CRM returns follow-ups, notes, and activity using public profiles 6ms
+   × responsible-person choices come from the public profile relationship 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-crm.test.ts > CRM returns follow-ups, notes, and activity using public profiles
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/policy/module12-crm.test.ts:27:28
+     25| test("CRM returns follow-ups, notes, and activity using public profile…
+     26|   const result = await getClientById("qa-client");
+     27|   expect(result.followUps).toHaveLength(1);
+       |                            ^
+     28|   expect(result.followUps[0]?.assignedToName).toBe("QA Agent");
+     29|   expect(result.notes[0]?.authorName).toBe("QA Agent");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/policy/module12-crm.test.ts > responsible-person choices come from the public profile relationship
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "id": "qa-agent",
+-     "name": "QA Agent",
+-   },
+- ]
++ []
+
+ ❯ tests/policy/module12-crm.test.ts:33:33
+     31| });
+     32| test("responsible-person choices come from the public profile relation…
+     33|   expect(await getOrgMembers()).toEqual([{ id: "qa-agent", name: "QA A…
+       |                                 ^
+     34| });
+     35|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  17:14:15
+   Duration  235ms (transform 36ms, setup 31ms, import 33ms, tests 8ms, environment 0ms)
+

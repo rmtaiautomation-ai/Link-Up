@@ -1,0 +1,16 @@
+
+> robots-helper@0.1.0 test
+> vitest run tests/policy/auth.test.ts tests/policy/security.test.ts tests/policy/teams.test.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+
+ Test Files  3 passed (3)
+      Tests  77 passed (77)
+   Start at  21:51:46
+   Duration  61.16s (transform 94ms, setup 53ms, import 264ms, tests 60.39s, environment 0ms)
+

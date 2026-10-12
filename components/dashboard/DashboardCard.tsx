@@ -79,6 +79,7 @@ export function DashboardCard({
     <section aria-labelledby={headingId} className={`group flex min-w-0 flex-col ${className}`}>
       <h2
         id={headingId}
+        aria-label={title}
         className="flex min-w-0 items-center gap-3 text-2xl font-bold uppercase tracking-wide text-text"
       >
         <span

@@ -1,0 +1,86 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-auth.test.ts
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/policy/module12-auth.test.ts (9 tests | 5 failed) 10ms
+     × administrator without MFA must enroll before application access 6ms
+     × primary_admin without MFA must enroll before application access 1ms
+     × an enrolled administrator must complete the challenge for an aal1 session 0ms
+     × an optionally enrolled team member must also complete their challenge 0ms
+     × assurance-level failure does not grant administrator access 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-auth.test.ts > Module 12 mandatory MFA > administrator without MFA must enroll before application access
+ FAIL  tests/policy/module12-auth.test.ts > Module 12 mandatory MFA > primary_admin without MFA must enroll before application access
+AssertionError: expected 'allowed' to be 'mfa-required' // Object.is equality
+
+Expected: "mfa-required"
+Received: "allowed"
+
+ ❯ tests/policy/module12-auth.test.ts:48:43
+     46|   test.each(["administrator", "primary_admin"])("%s without MFA must e…
+     47|     state.role = role;
+     48|     expect((await getAccessState()).kind).toBe("mfa-required");
+       |                                           ^
+     49|   });
+     50|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/policy/module12-auth.test.ts > Module 12 mandatory MFA > an enrolled administrator must complete the challenge for an aal1 session
+AssertionError: expected 'allowed' to be 'mfa-challenge' // Object.is equality
+
+Expected: "mfa-challenge"
+Received: "allowed"
+
+ ❯ tests/policy/module12-auth.test.ts:54:43
+     52|     state.enrolled = "2026-10-01T00:00:00Z";
+     53|     state.nextLevel = "aal2";
+     54|     expect((await getAccessState()).kind).toBe("mfa-challenge");
+       |                                           ^
+     55|   });
+     56|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/policy/module12-auth.test.ts > Module 12 mandatory MFA > an optionally enrolled team member must also complete their challenge
+AssertionError: expected 'allowed' to be 'mfa-challenge' // Object.is equality
+
+Expected: "mfa-challenge"
+Received: "allowed"
+
+ ❯ tests/policy/module12-auth.test.ts:72:43
+     70|     state.role = "team_member";
+     71|     state.nextLevel = "aal2";
+     72|     expect((await getAccessState()).kind).toBe("mfa-challenge");
+       |                                           ^
+     73|   });
+     74|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/policy/module12-auth.test.ts > Module 12 mandatory MFA > assurance-level failure does not grant administrator access
+AssertionError: expected 'allowed' not to be 'allowed' // Object.is equality
+ ❯ tests/policy/module12-auth.test.ts:78:47
+     76|     state.enrolled = "2026-10-01T00:00:00Z";
+     77|     state.aalError = true;
+     78|     expect((await getAccessState()).kind).not.toBe("allowed");
+       |                                               ^
+     79|   });
+     80|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+   Start at  16:36:09
+   Duration  254ms (transform 46ms, setup 34ms, import 46ms, tests 10ms, environment 0ms)
+

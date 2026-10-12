@@ -1,0 +1,30 @@
+ M app/(app)/chats/ConversationView.tsx
+ M app/(app)/meetings/[meetingId]/MeetingPageClient.tsx
+ M app/(app)/meetings/page.tsx
+ M app/(app)/page.tsx
+ M app/(app)/people/PermissionModal.tsx
+ M app/api/webhooks/calcom/route.ts
+ M app/globals.css
+ M app/guest/actions.ts
+ M app/guest/meeting/[bookingUid]/GuestMeetingClient.tsx
+ M app/guest/meeting/[bookingUid]/page.tsx
+ M components/TopNav.tsx
+ M components/clients/ClientsListClient.tsx
+ M components/clients/PipelineView.tsx
+ M components/meetings/CallingOverlay.tsx
+ M components/meetings/InternalMeetingList.tsx
+ M components/notifications/NotificationDropdown.tsx
+ M components/notifications/NotificationList.tsx
+ M lib/invitations/actions.ts
+ M lib/meetings/jaas-jwt.ts
+ M lib/meetings/queries.ts
+ M lib/notifications/queries.ts
+ M playwright.config.ts
+ M supabase/seed/dev_teardown_helper.sql
+ M tests/e2e/module11-read-aloud.spec.ts
+ M tests/policy/team-meeting-flow.test.ts
+?? lib/use-online-status.ts
+?? output/
+?? scripts/generate-module11-report.py
+?? tests/policy/dev-teardown-helper.test.ts
+?? tmp/

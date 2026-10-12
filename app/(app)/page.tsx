@@ -48,9 +48,9 @@ const SAMPLE_QUOTES: { primary: string; secondary: string }[] = [
 function CardList({ rows }: { rows: { primary: string; secondary: string }[] }) {
   return (
     <ul className="flex min-w-0 flex-col gap-3">
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <li
-          key={row.primary}
+          key={`${row.primary}:${row.secondary}:${index}`}
           className="flex min-w-0 flex-col gap-0.5 border-b border-border pb-3 last:border-b-0 last:pb-0"
         >
           <span className="truncate text-base font-medium">{row.primary}</span>
@@ -134,7 +134,8 @@ export default async function HomePage() {
     };
   });
 
-  const formattedInternalMeetings = [...activeTeamMeetings, ...meetings].map((m) => ({
+  const internalMeetings = [...new Map([...activeTeamMeetings, ...meetings].map((meeting) => [meeting.id, meeting])).values()];
+  const formattedInternalMeetings = internalMeetings.map((m) => ({
     primary: m.clientName ?? m.title,
     secondary: [m.companyName, m.startsAt ? formatMeetingTime(m.startsAt) : "No time set", m.purpose].filter(Boolean).join(" · "),
   }));

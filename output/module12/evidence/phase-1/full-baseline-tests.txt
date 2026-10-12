@@ -1,0 +1,368 @@
+
+> robots-helper@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/chat.test.ts
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (12) from .env.local // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/policy/chat.test.ts (55 tests | 55 skipped) 162ms
+stdout | tests/policy/teams.test.ts
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (12) from .env.local // tip: ⌘ override existing { override: true }
+
+ ❯ tests/policy/teams.test.ts (25 tests | 25 skipped) 58ms
+stdout | tests/policy/security.test.ts
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (12) from .env.local // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/policy/security.test.ts (41 tests | 41 skipped) 59ms
+stdout | tests/policy/dashboard.test.ts
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+◇ injected env (12) from .env.local // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/policy/dashboard.test.ts (21 tests | 21 skipped) 56ms
+stdout | tests/policy/auth.test.ts
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (12) from .env.local // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/policy/auth.test.ts (11 tests | 10 failed) 265ms
+     × creating an auth user creates exactly one profile 55ms
+     × the profile id IS the auth user id 18ms
+     × the same email cannot produce a second auth user 17ms
+     × correct credentials return a session 27ms
+     × a wrong password is refused 20ms
+     × an unknown email is refused, and indistinguishably so 17ms
+     × a user with no membership gets no status 17ms
+     × an invited member is reported as invited 21ms
+     × a suspended member is reported as suspended, and still reads nothing 19ms
+     × my_membership_status cannot be asked about another person 19ms
+stdout | tests/policy/notifications.test.ts
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (12) from .env.local // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/policy/notifications.test.ts (14 tests | 14 skipped) 61ms
+stdout | tests/policy/drive-migration.test.ts
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/policy/drive-migration.test.ts (13 tests | 13 skipped) 53ms
+stdout | tests/policy/google-oauth.test.ts
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (12) from .env.local // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/policy/google-oauth.test.ts (4 tests | 4 failed) 14301ms
+     × exactly one auth user exists for the linked email 59ms
+     × that one user carries BOTH an email identity and a google identity 17ms
+     × exactly one profiles row exists for the linked email 7079ms
+     × exactly one org_members row exists, and the Google sign-in did not change it 7145ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/chat.test.ts [ tests/policy/chat.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/chat.test.ts:29:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/20]⎯
+
+ FAIL  tests/policy/dashboard.test.ts [ tests/policy/dashboard.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/dashboard.test.ts:22:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/20]⎯
+
+ FAIL  tests/policy/drive-migration.test.ts [ tests/policy/drive-migration.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/drive-migration.test.ts:29:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/20]⎯
+
+ FAIL  tests/policy/notifications.test.ts [ tests/policy/notifications.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/notifications.test.ts:21:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/20]⎯
+
+ FAIL  tests/policy/security.test.ts [ tests/policy/security.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/security.test.ts:61:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/20]⎯
+
+ FAIL  tests/policy/teams.test.ts [ tests/policy/teams.test.ts ]
+Error: Could not create test orgs: TypeError: fetch failed
+ ❯ buildWorld tests/policy/fixtures.ts:117:32
+    115|     ])
+    116|     .select("id, slug");
+    117|   if (orgError || !orgs) throw new Error(`Could not create test orgs: …
+       |                                ^
+    118|
+    119|   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+ ❯ tests/policy/teams.test.ts:24:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/20]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/auth.test.ts > one identity per person > creating an auth user creates exactly one profile
+Error: create rh-test-identity-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:62:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > one identity per person > the profile id IS the auth user id
+Error: create rh-test-sameid-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:70:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > one identity per person > the same email cannot produce a second auth user
+Error: create rh-test-dupe-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:76:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > email and password sign-in > correct credentials return a session
+Error: create rh-test-signin-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:92:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > email and password sign-in > a wrong password is refused
+Error: create rh-test-wrongpw-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:99:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > email and password sign-in > an unknown email is refused, and indistinguishably so
+AssertionError: expected undefined to be 'invalid_credentials' // Object.is equality
+
+- Expected:
+"invalid_credentials"
+
++ Received:
+undefined
+
+ ❯ tests/policy/auth.test.ts:115:25
+    113|     expect(error).not.toBeNull();
+    114|     // Same code as a wrong password: the form must not reveal who has…
+    115|     expect(error?.code).toBe("invalid_credentials");
+       |                         ^
+    116|   });
+    117| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > account state signal > a user with no membership gets no status
+Error: create rh-test-nomember-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:122:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > account state signal > an invited member is reported as invited
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ tests/policy/auth.test.ts:134:29
+    132|       .select("id")
+    133|       .single();
+    134|     createdOrgIds.push(org!.id);
+       |                             ^
+    135|
+    136|     const { userId, email } = await makeUser("invited");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > account state signal > a suspended member is reported as suspended, and still reads nothing
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ tests/policy/auth.test.ts:152:29
+    150|       .select("id")
+    151|       .single();
+    152|     createdOrgIds.push(org!.id);
+       |                             ^
+    153|
+    154|     const { userId, email } = await makeUser("suspended");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/20]⎯
+
+ FAIL  tests/policy/auth.test.ts > account state signal > my_membership_status cannot be asked about another person
+Error: create rh-test-victim-jyfir1e9@example.com: fetch failed
+ ❯ makeUser tests/policy/auth.test.ts:40:34
+     38|     email_confirm: true,
+     39|   });
+     40|   if (error || !data.user) throw new Error(`create ${email}: ${error?.…
+       |                                  ^
+     41|   createdUserIds.push(data.user.id);
+     42|   return { userId: data.user.id, email };
+ ❯ tests/policy/auth.test.ts:171:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/20]⎯
+
+ FAIL  tests/policy/google-oauth.test.ts > Google identity linking (Horace's checklist, Test 3) > exactly one auth user exists for the linked email
+AssertionError: expected AuthRetryableFetchError: fetch failed { …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+AuthRetryableFetchError {
+  "message": "fetch failed",
+  "__isAuthError": true,
+  "name": "AuthRetryableFetchError",
+  "status": 0,
+  "code": undefined,
+}
+
+ ❯ tests/policy/google-oauth.test.ts:31:19
+     29|   test("exactly one auth user exists for the linked email", async () =…
+     30|     const { data, error } = await admin.auth.admin.listUsers({ perPage…
+     31|     expect(error).toBeNull();
+       |                   ^
+     32|
+     33|     const matches = data!.users.filter((u) => u.email === LINKED_EMAIL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/20]⎯
+
+ FAIL  tests/policy/google-oauth.test.ts > Google identity linking (Horace's checklist, Test 3) > that one user carries BOTH an email identity and a google identity
+AssertionError: expected undefined to be defined
+ ❯ tests/policy/google-oauth.test.ts:40:18
+     38|     const { data: list } = await admin.auth.admin.listUsers({ perPage:…
+     39|     const user = list!.users.find((u) => u.email === LINKED_EMAIL);
+     40|     expect(user).toBeDefined();
+       |                  ^
+     41|
+     42|     const { data, error } = await admin.auth.admin.getUserById(user!.i…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/20]⎯
+
+ FAIL  tests/policy/google-oauth.test.ts > Google identity linking (Horace's checklist, Test 3) > exactly one profiles row exists for the linked email
+AssertionError: expected { …(4) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "code": "",
+  "details": "TypeError: fetch failed
+
+Caused by: Error: unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca (UNABLE_TO_VERIFY_LEAF_SIGNATURE)
+Error: unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca
+    at TLSSocket.onConnectSecure (node:_tls_wrap:1631:34)
+    at TLSSocket.emit (node:events:508:28)
+    at TLSSocket._finishInit (node:_tls_wrap:1077:8)
+    at TLSWrap.ssl.onhandshakedone (node:_tls_wrap:863:12)",
+  "hint": "",
+  "message": "TypeError: fetch failed",
+}
+
+ ❯ tests/policy/google-oauth.test.ts:59:19
+     57|   test("exactly one profiles row exists for the linked email", async (…
+     58|     const { data, error } = await admin.from("profiles").select("id").…
+     59|     expect(error).toBeNull();
+       |                   ^
+     60|     expect(data).toHaveLength(1);
+     61|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/20]⎯
+
+ FAIL  tests/policy/google-oauth.test.ts > Google identity linking (Horace's checklist, Test 3) > exactly one org_members row exists, and the Google sign-in did not change it
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ tests/policy/google-oauth.test.ts:73:31
+     71|       .from("org_members")
+     72|       .select("role, status, removed_at")
+     73|       .eq("user_id", profile!.id);
+       |                               ^
+     74|
+     75|     expect(error).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/20]⎯
+
+
+ Test Files  8 failed | 7 passed (15)
+      Tests  14 failed | 147 passed | 169 skipped (330)
+   Start at  16:33:48
+   Duration  21.62s (transform 848ms, setup 185ms, import 1.91s, tests 15.41s, environment 1.73s)
+

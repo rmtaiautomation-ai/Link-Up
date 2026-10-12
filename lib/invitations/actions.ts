@@ -30,7 +30,7 @@ export async function createInvitation(data: {
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiration
 
-  const { data: inv, error } = await supabase
+  const { error } = await supabase
     .from("invitations")
     .insert({
       org_id: access.membership.orgId,
@@ -51,7 +51,7 @@ export async function createInvitation(data: {
   revalidatePath("/people");
   
   // In a real environment, send an email here using Resend/SendGrid.
-  console.log(`[Email Mock] Sent invite to ${data.email}. Link: /invite?token=${token}`);
+  // Return the link capability only to the authorized caller; never log the token.
   
   return { token };
 }
@@ -81,83 +81,19 @@ export async function revokeInvitation(invitationId: string) {
 }
 
 export async function acceptInvitation(token: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("You must be signed in to accept an invitation.");
-  }
-
-  // Fetch the invitation
-  const { data: inv, error } = await supabase
-    .from("invitations")
-    .select("*")
-    .eq("token", token)
-    .single();
-
-  if (error || !inv) {
+  if (typeof token !== "string" || !token.trim()) {
     throw new Error("Invalid invitation token.");
   }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("You must be signed in to accept an invitation.");
 
-  if (inv.revoked_at) {
-    throw new Error("This invitation has been revoked.");
+  // The database locks and validates the invitation, verifies the recipient,
+  // creates memberships, and consumes the token in one transaction.
+  const { error } = await supabase.rpc("accept_invitation", { p_token: token });
+  if (error) {
+    throw new Error("This invitation could not be accepted. Check the account, expiry, and invitation status.");
   }
-
-  if (new Date(inv.expires_at) < new Date()) {
-    throw new Error("This invitation has expired.");
-  }
-
-  if (inv.accepted_at) {
-    throw new Error("This invitation has already been accepted.");
-  }
-
-  // Mark as accepted
-  const { error: updateError } = await supabase
-    .from("invitations")
-    .update({ accepted_at: new Date().toISOString() })
-    .eq("id", inv.id);
-
-  if (updateError) {
-    throw new Error("Failed to accept invitation.");
-  }
-
-  // Call the database function or directly insert into org_members
-  // We'll just insert into org_members to grant access.
-  const { error: memberError } = await supabase
-    .from("org_members")
-    .insert({
-      org_id: inv.org_id,
-      user_id: user.id,
-      role: inv.role,
-      status: "active",
-      joined_at: new Date().toISOString(),
-    });
-
-  if (memberError) {
-    // If it violates unique constraint, they are already a member
-    if (memberError.code === '23505') {
-      // Do nothing, they are already in the org.
-    } else {
-      throw new Error("Failed to add you to the organization.");
-    }
-  }
-
-  // If a team was assigned, add them to the team
-  if (inv.team_id) {
-    const { error: teamError } = await supabase
-      .from("team_members")
-      .insert({
-        team_id: inv.team_id,
-        user_id: user.id,
-        team_role: "member",
-        joined_at: new Date().toISOString(),
-      });
-      
-    if (teamError && teamError.code !== '23505') {
-       // Log but don't fail the whole flow if team assignment fails
-       console.error("Failed to assign team: ", teamError);
-    }
-  }
-
+  revalidatePath("/", "layout");
   return { success: true };
 }

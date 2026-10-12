@@ -1,0 +1,177 @@
+
+> robots-helper@0.1.0 test:e2e
+> playwright test tests/e2e/chat.spec.ts tests/e2e/people-teams.spec.ts --grep-invert a real file attaches|record, preview, send --max-failures=6
+
+
+Running 33 tests using 1 worker
+
+(node:7416) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\e2e\chat.spec.ts:132:7 › Realtime messaging (spec §24, §25) › a message sent by one party appears live for the other, no reload, both directions (5.0s)
+  ok  2 tests\e2e\chat.spec.ts:144:7 › Realtime messaging (spec §24, §25) › Shift+Enter inserts a newline instead of sending (238ms)
+  ok  3 tests\e2e\chat.spec.ts:153:7 › Realtime messaging (spec §24, §25) › delivery status shows Sent then Delivered, driven by the recipient's own device (6.4s)
+  ok  4 tests\e2e\chat.spec.ts:186:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › a reaction posted by one party appears live for the other (spec §13) (6.6s)
+  ok  5 tests\e2e\chat.spec.ts:199:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › editing a message updates it live for the other party with no 'Edited' label (spec §20) (6.8s)
+  ok  6 tests\e2e\chat.spec.ts:216:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › an Administrator with delete_any can access Delete for another participant's message (3.0s)
+  x   7 tests\e2e\chat.spec.ts:233:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › the Primary-Admin-equivalent grant deletes another's message live for both sides (spec §22) (1.0m)
+(node:26112) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  8 tests\e2e\chat.spec.ts:256:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › Read Aloud is absent for a non-holder and present for the permission holder (spec §15) (2.1s)
+  x   9 tests\e2e\chat.spec.ts:298:7 › Attachments (spec §11, §12) › a file over the size cap is rejected with a plain-language error (7.5s)
+(node:25220) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 10 tests\e2e\chat.spec.ts:310:7 › Attachments (spec §11, §12) › a disguised executable is rejected by its actual bytes, not its extension (9.4s)
+  ok 11 tests\e2e\chat.spec.ts:355:7 › Voice messages (spec §17, §18, §19) › discarding a recording sends nothing (8.2s)
+  ok 12 tests\e2e\chat.spec.ts:374:7 › Offline behaviour (spec §39, §40) › a message typed offline is queued, not lost, and sends automatically on reconnect (18.0s)
+  ok 13 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › phone 375px — light (9.3s)
+  ok 14 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › tablet 768px — light (9.3s)
+  x  15 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — light (8.9s)
+(node:19260) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 16 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › phone 375px — dark (9.0s)
+  ok 17 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › tablet 768px — dark (8.9s)
+  x  18 tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — dark (9.0s)
+(node:23744) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 19 tests\e2e\chat.spec.ts:454:7 › Accessibility (spec §37, §38) › every enabled control on /chats has an accessible name and clears 44×44 (8.8s)
+  ok 20 tests\e2e\chat.spec.ts:473:7 › Accessibility (spec §37, §38) › the composer and Send are keyboard reachable and usable (8.0s)
+(node:10024) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 21 tests\e2e\people-teams.spec.ts:82:5 › the People directory shows each person once with role, status, and teams (4.2s)
+  ok 22 tests\e2e\people-teams.spec.ts:107:5 › the Teams list shows name, member count, leader, and Active status (5.2s)
+  ok 23 tests\e2e\people-teams.spec.ts:119:5 › an authorized admin can create, rename, archive, and restore a team (15.1s)
+  ok 24 tests\e2e\people-teams.spec.ts:153:5 › adding then removing someone from a team leaves them in People (spec §6/§18) (15.6s)
+  ok 25 tests\e2e\people-teams.spec.ts:184:5 › someone with no permission sees no admin controls (spec §12/§26) (5.3s)
+  ok 26 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › phone 375px — light (11.7s)
+  ok 27 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › tablet 768px — light (9.8s)
+  ok 28 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › desktop 1440px — light (9.1s)
+  ok 29 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › phone 375px — dark (7.2s)
+  ok 30 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › tablet 768px — dark (6.5s)
+  ok 31 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › desktop 1440px — dark (9.6s)
+  ok 32 tests\e2e\people-teams.spec.ts:253:5 › evidence — team detail with a leader, and the archived section (15.5s)
+  ok 33 tests\e2e\people-teams.spec.ts:281:5 › accessibility — every enabled control has a name and clears 44x44 (6.5s)
+
+
+  1) tests\e2e\chat.spec.ts:233:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › the Primary-Admin-equivalent grant deletes another's message live for both sides (spec §22) 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Target page, context or browser has been closed
+    Call log:
+      - waiting for locator('div.group').filter({ has: getByText('e2e-tatwy2-admindelete-1791800297757', { exact: true }) }).getByRole('button', { name: 'Message options' })
+        - locator resolved to <button type="button" aria-expanded="false" aria-label="Message options" class="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-muted hover:text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-all">…</button>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is not stable
+        - retrying click action
+        - waiting 20ms
+        - waiting for element to be visible, enabled and stable
+        - element is not stable
+      2 × retrying click action
+          - waiting 100ms
+          - waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div role="menu" aria-label="Message options" class="↵        absolute top-full mt-1 z-30 min-w-[170px] overflow-hidden↵        rounded-xl border border-chat-border bg-[#1e1e2e] py-1 shadow-xl↵        left-0↵      ">…</div> from <div class="group flex w-full flex-col gap-1 self-start items-start">…</div> subtree intercepts pointer events
+      108 × retrying click action
+            - waiting 500ms
+            - waiting for element to be visible, enabled and stable
+            - element is visible, enabled and stable
+            - scrolling into view if needed
+            - done scrolling
+            - <div role="menu" aria-label="Message options" class="↵        absolute top-full mt-1 z-30 min-w-[170px] overflow-hidden↵        rounded-xl border border-chat-border bg-[#1e1e2e] py-1 shadow-xl↵        left-0↵      ">…</div> from <div class="group flex w-full flex-col gap-1 self-start items-start">…</div> subtree intercepts pointer events
+      - retrying click action
+        - waiting 500ms
+
+
+      238 |     const bubbleOnA = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+      239 |     await bubbleOnA.getByRole("button", { name: "Message options" }).click();
+    > 240 |     await pageA.getByRole("menuitem", { name: "Delete" }).last().click();
+          |                                                                      ^
+      241 |
+      242 |     // Scoped to the conversation region, not the whole page: the People rail's own
+      243 |     // "last message" preview (added after this test was first written) is a snapshot
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\chat.spec.ts:240:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\chat-Message-actions-spec--dc571-ve-for-both-sides-spec-§22-\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\chat-Message-actions-spec--dc571-ve-for-both-sides-spec-§22-\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\chat-Message-actions-spec--dc571-ve-for-both-sides-spec-§22-\error-context.md
+
+    Error Context: test-results\chat-Message-actions-spec--dc571-ve-for-both-sides-spec-§22-\error-context.md
+
+  2) tests\e2e\chat.spec.ts:298:7 › Attachments (spec §11, §12) › a file over the size cap is rejected with a plain-language error 
+
+    Error: Cannot set buffer larger than 50Mb, please write it to a file and pass its path instead.
+
+      300 |
+      301 |     await page.locator('input[type="file"]').setInputFiles({
+    > 302 |       name: `e2e-${runId}-huge.bin`,
+          |                                     ^
+      303 |       mimeType: "application/octet-stream",
+      304 |       buffer: Buffer.alloc(51 * 1024 * 1024, 1),
+      305 |     });
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\chat.spec.ts:302:46
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\chat-Attachments-spec-§11--7749f-with-a-plain-language-error\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\chat-Attachments-spec-§11--7749f-with-a-plain-language-error\error-context.md
+
+  3) tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — light 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 80
+    Received:   81.25
+
+      436 |           const pct = (boxWidth / vp.width) * 100;
+      437 |           expect(pct, `conversation box is ${pct.toFixed(1)}% of viewport, expected ~70%`).toBeGreaterThan(55);
+    > 438 |           expect(pct).toBeLessThan(80);
+          |                       ^
+      439 |           await page.screenshot({ path: `screenshots/chats-${theme}.png`, fullPage: true });
+      440 |         }
+      441 |         if (vp.name === "phone" && theme === "light") {
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\chat.spec.ts:438:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\chat-Responsive-—-Chats-at-7fdc7-emes-desktop-1440px-—-light\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\chat-Responsive-—-Chats-at-7fdc7-emes-desktop-1440px-—-light\error-context.md
+
+  4) tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — dark 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 80
+    Received:   81.25
+
+      436 |           const pct = (boxWidth / vp.width) * 100;
+      437 |           expect(pct, `conversation box is ${pct.toFixed(1)}% of viewport, expected ~70%`).toBeGreaterThan(55);
+    > 438 |           expect(pct).toBeLessThan(80);
+          |                       ^
+      439 |           await page.screenshot({ path: `screenshots/chats-${theme}.png`, fullPage: true });
+      440 |         }
+      441 |         if (vp.name === "phone" && theme === "light") {
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\chat.spec.ts:438:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\chat-Responsive-—-Chats-at-8f270-hemes-desktop-1440px-—-dark\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\chat-Responsive-—-Chats-at-8f270-hemes-desktop-1440px-—-dark\error-context.md
+
+  4 failed
+    tests\e2e\chat.spec.ts:233:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › the Primary-Admin-equivalent grant deletes another's message live for both sides (spec §22) 
+    tests\e2e\chat.spec.ts:298:7 › Attachments (spec §11, §12) › a file over the size cap is rejected with a plain-language error 
+    tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — light 
+    tests\e2e\chat.spec.ts:408:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — dark 
+  29 passed (7.0m)

@@ -27,8 +27,8 @@ export default function GuestMeetingClient({
 
   // 2. Poll for status changes
   useEffect(() => {
-    if (status === "ended" || status === "cancelled" || status === "in_progress") {
-      return; // Stop polling if meeting is over or already started
+    if (status === "ended" || status === "cancelled") {
+      return; // Keep polling admitted guests so the host's end is visible.
     }
 
     const interval = setInterval(async () => {
@@ -55,7 +55,7 @@ export default function GuestMeetingClient({
         if (newWindow) {
             // Success
         }
-      } catch (e) {
+      } catch {
         console.error("Popup blocked");
       }
     }

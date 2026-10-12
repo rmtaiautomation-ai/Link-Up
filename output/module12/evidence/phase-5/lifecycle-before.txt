@@ -1,0 +1,75 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/team-meeting-flow.test.ts
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/policy/team-meeting-flow.test.ts (8 tests | 1 failed) 19ms
+     × repeating Start Meeting reuses the current team room 10ms
+stdout | tests/policy/module12-meeting-query.test.ts
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/policy/module12-meeting-query.test.ts (2 tests | 2 failed) 8ms
+   × reading the meeting list cannot bulk-end meetings through a service role 6ms
+   × an explicitly active meeting remains available until actually ended 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-meeting-query.test.ts > reading the meeting list cannot bulk-end meetings through a service role
+AssertionError: expected [ { status: 'ended', …(1) } ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/policy/module12-meeting-query.test.ts:21:21
+     19| test("reading the meeting list cannot bulk-end meetings through a serv…
+     20|   await getActiveMeetings();
+     21|   expect(mutations).toHaveLength(0);
+       |                     ^
+     22| });
+     23| test("an explicitly active meeting remains available until actually en…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/policy/module12-meeting-query.test.ts > an explicitly active meeting remains available until actually ended
+AssertionError: expected [] to include 'qa-meeting'
+ ❯ tests/policy/module12-meeting-query.test.ts:24:68
+     22| });
+     23| test("an explicitly active meeting remains available until actually en…
+     24|   expect((await getActiveMeetings()).map((meeting) => meeting.id)).toC…
+       |                                                                    ^
+     25| });
+     26|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/policy/team-meeting-flow.test.ts > Team Meeting & Notification Flow Verification > repeating Start Meeting reuses the current team room
+AssertionError: expected '6b5a4125-bdec-4281-83ae-d4a49d15d305' to be '4f40d820-cd5d-4801-b149-b0d71ae6118a' // Object.is equality
+
+Expected: "4f40d820-cd5d-4801-b149-b0d71ae6118a"
+Received: "6b5a4125-bdec-4281-83ae-d4a49d15d305"
+
+ ❯ tests/policy/team-meeting-flow.test.ts:206:36
+    204|     expect(first.ok).toBe(true);
+    205|     expect(second.ok).toBe(true);
+    206|     expect(second.data?.meetingId).toBe(first.data?.meetingId);
+       |                                    ^
+    207|     expect(mockMeetings.size).toBe(1);
+    208|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 7 passed (10)
+   Start at  17:20:49
+   Duration  561ms (transform 97ms, setup 43ms, import 158ms, tests 27ms, environment 0ms)
+

@@ -1,5 +1,6 @@
 import { test, type Page } from "@playwright/test";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -34,11 +35,7 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, password);
 }
 
 for (const theme of THEMES) {

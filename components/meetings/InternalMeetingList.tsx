@@ -6,6 +6,7 @@ import type { Route } from "next";
 import type { Meeting } from "@/lib/meetings/types";
 import { Pagination } from "@/components/Pagination";
 import { createClient } from "@/lib/supabase/client";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
 export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
   const [prevMeetings, setPrevMeetings] = useState(meetings);
@@ -22,28 +23,23 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
     const supabase = createClient();
 
     const fetchActive = async () => {
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-
       const { data } = await supabase
         .from("meetings")
         .select(`
           id, org_id, title, room_id, meeting_type, host_id, team_id,
-          status, started_at, ended_at, duration_seconds, created_at,
+          status, started_at, ended_at, starts_at, ends_at, duration_seconds, created_at,
           host:profiles!host_id ( full_name, avatar_url )
         `)
         .in("meeting_type", ["team_meeting", "call", "instant"])
-        .gte("created_at", twoHoursAgo)
         .order("created_at", { ascending: false })
         .limit(20);
 
       if (data) {
         setMeetingList((prev) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const map = new Map(data.map((row: any) => [row.id, row]));
 
           // 1. Update any existing meetings in prev with latest status
           const updatedPrev = prev.map((m) => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const row: any = map.get(m.id);
             if (row) {
               return {
@@ -51,6 +47,8 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                 status: row.status as Meeting["status"],
                 startedAt: row.started_at,
                 endedAt: row.ended_at,
+                startsAt: row.starts_at,
+                endsAt: row.ends_at,
                 durationSeconds: row.duration_seconds,
               };
             }
@@ -59,7 +57,6 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
 
           // 2. Prepend any newly created active meetings that are not yet in prev
           const prevIds = new Set(prev.map((m) => m.id));
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const newActiveMeetings: Meeting[] = (data as any[])
             .filter((row) => !prevIds.has(row.id) && (row.status === "active" || row.status === "ringing"))
             .map((row) => ({
@@ -73,6 +70,8 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
               status: row.status as Meeting["status"],
               startedAt: row.started_at,
               endedAt: row.ended_at,
+              startsAt: row.starts_at,
+              endsAt: row.ends_at,
               durationSeconds: row.duration_seconds,
               createdAt: row.created_at,
               hostName: (Array.isArray(row.host) ? row.host[0] : row.host)?.full_name ?? null,
@@ -108,10 +107,10 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
           const now = new Date().getTime();
           const meetingTime = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
           
-          const isEnded = m.status === "ended";
-          const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-          const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
-          const isPast = !isEnded && !isMissed && isStale;
+          const displayStatus = getMeetingDisplayStatus(m, now);
+          const isEnded = displayStatus === "ended";
+          const isMissed = ["missed", "declined", "cancelled"].includes(displayStatus);
+          const isPast = displayStatus === "past";
           const isInactive = isEnded || isMissed || isPast;
 
           const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;

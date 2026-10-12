@@ -1,0 +1,7 @@
+{
+  "requested": "/manifest.webmanifest",
+  "status": 307,
+  "contentType": null,
+  "location": "/login?next=%2Fmanifest.webmanifest",
+  "result": "NOT VERIFIED: redirect/content response alone does not establish PWA support"
+}

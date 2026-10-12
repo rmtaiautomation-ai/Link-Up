@@ -1,0 +1,90 @@
+
+> robots-helper@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-database.test.ts
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+◇ injected env (12) from .env.local // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/policy/module12-database.test.ts (4 tests | 4 failed) 8631ms
+     × a password-only Administrator session cannot bypass mandatory MFA through REST 397ms
+     × anonymous callers cannot enumerate active invitations 193ms
+     × an unrelated organization member cannot retrieve a private call room 176ms
+     × a call signal cannot target a member of another organization 159ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > a password-only Administrator session cannot bypass mandatory MFA through REST
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/policy/module12-database.test.ts:29:24
+     27|     expect(error).toBeNull();
+     28|     const { data } = await client.from("organizations").select("id").e…
+     29|     expect(data ?? []).toHaveLength(0);
+       |                        ^
+     30|   });
+     31|   test("anonymous callers cannot enumerate active invitations", async …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > anonymous callers cannot enumerate active invitations
+Error: Invitation fixture unavailable (PGRST205).
+ ❯ tests/policy/module12-database.test.ts:37:43
+     35|       expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+     36|     }).select("id").single();
+     37|     if (inviteError || !invitation) throw new Error(`Invitation fixtur…
+       |                                           ^
+     38|     // Read only the disposable row's ID; never record invitation toke…
+     39|     const { data } = await anon.from("invitations").select("id").eq("i…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > an unrelated organization member cannot retrieve a private call room
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/policy/module12-database.test.ts:45:24
+     43|     const { data, error } = await world.teamMember.client.from("meetin…
+     44|     expect(error).toBeNull();
+     45|     expect(data ?? []).toHaveLength(0);
+       |                        ^
+     46|   });
+     47|   test("a call signal cannot target a member of another organization",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > a call signal cannot target a member of another organization
+AssertionError: expected null not to be null
+ ❯ tests/policy/module12-database.test.ts:52:23
+     50|       callee_id: world.orgBMember.userId, status: "ringing",
+     51|     });
+     52|     expect(error).not.toBeNull();
+       |                       ^
+     53|   });
+     54| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed | 24 passed (25)
+      Tests  4 failed | 371 passed (375)
+   Start at  18:37:01
+   Duration  178.92s (transform 443ms, setup 274ms, import 2.15s, tests 168.04s, environment 4.57s)
+

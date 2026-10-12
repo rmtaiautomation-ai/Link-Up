@@ -7,6 +7,7 @@ import type { Meeting } from "@/lib/meetings/types";
 import { formatRelativeTime } from "@/lib/notifications/types";
 import { updateMeetingStatus, assignMeetingToTeam } from "@/lib/meetings/actions";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
 export function ClientMeetingCard({
   meeting,
@@ -19,11 +20,10 @@ export function ClientMeetingCard({
 }) {
   const now = new Date().getTime();
   const meetingTime = meeting.startsAt ? new Date(meeting.startsAt).getTime() : new Date(meeting.createdAt).getTime();
-  const isStale = now - meetingTime > 2 * 60 * 60 * 1000; // Older than 2 hours
-
-  const isEnded = meeting.status === "ended";
-  const isMissed = meeting.status === "missed" || meeting.status === "declined" || meeting.status === "cancelled";
-  const isPast = !isEnded && !isMissed && isStale;
+  const displayStatus = getMeetingDisplayStatus(meeting, now);
+  const isEnded = displayStatus === "ended";
+  const isMissed = ["missed", "declined", "cancelled"].includes(displayStatus);
+  const isPast = displayStatus === "past";
   
   const isInactive = isEnded || isMissed || isPast;
 
@@ -146,7 +146,7 @@ export function ClientMeetingCard({
                     : "bg-surface text-text border border-border"
             }`}
           >
-            {meeting.status}
+            {displayStatus}
           </span>
         </div>
         

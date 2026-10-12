@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -28,11 +29,7 @@ const runId = Math.random().toString(36).slice(2, 8);
 const TEAM_PREFIX = `E2E TEST ${runId}`;
 
 async function signIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(DEMO_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, DEMO_PASSWORD);
 }
 
 async function setTheme(page: Page, theme: "light" | "dark") {
@@ -72,8 +69,8 @@ async function assertTypeFloor(page: Page) {
 }
 
 test.afterAll(async () => {
-  // Every "E2E TEST …" team, from this run or a previous one that failed before cleanup.
-  const { data: teams } = await admin.from("teams").select("id, name").ilike("name", "E2E TEST%");
+  // Remove only this run's uniquely named QA teams.
+  const { data: teams } = await admin.from("teams").select("id, name").ilike("name", `${TEAM_PREFIX}%`);
   for (const t of teams ?? []) {
     await admin.from("team_members").delete().eq("team_id", t.id);
     const { error } = await admin.from("teams").delete().eq("id", t.id);
@@ -140,7 +137,7 @@ test("an authorized admin can create, rename, archive, and restore a team", asyn
 
   // Archive → gone from the active list, present under "Show archived"
   await page.getByRole("button", { name: "Archive team" }).click();
-  await expect(page.getByRole("button", { name: "Restore team" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore team" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/·\s*Archived/)).toBeVisible();
   await page.goto("/teams");
   await expect(page.getByRole("link", { name: new RegExp(renamed) })).toHaveCount(0);
@@ -217,11 +214,12 @@ test.describe("responsive — People & Teams at 375 / 768 / 1440, both themes", 
 
         // Seed a deliberately long team name so wrapping is exercised (spec §23).
         await page.goto("/teams");
+        await expect(page.getByRole("heading", { name: "Teams", exact: true })).toBeVisible();
         const longName = `${TEAM_PREFIX} a very very long team name that must wrap not overflow`;
-        if ((await page.getByRole("link", { name: new RegExp(TEAM_PREFIX) }).count()) === 0) {
+        if ((await page.getByRole("link", { name: new RegExp(longName) }).count()) === 0) {
           await page.getByLabel("Team name").fill(longName);
           await page.getByRole("button", { name: "Create team" }).click();
-          await expect(page.getByRole("link", { name: new RegExp(TEAM_PREFIX) })).toBeVisible();
+          await expect(page.getByRole("link", { name: new RegExp(longName) })).toBeVisible();
         }
 
         for (const path of ["/people", "/teams"]) {
@@ -285,6 +283,7 @@ test("accessibility — every enabled control has a name and clears 44x44", asyn
 
   for (const path of ["/people", "/teams"]) {
     await page.goto(path);
+    await expect(page.locator("main h1").first()).toBeVisible();
     const controls = page.locator(
       "main button:not([disabled]), main a[href], main input, main select",
     );

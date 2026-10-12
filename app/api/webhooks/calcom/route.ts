@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHmac, randomUUID } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { serverEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -11,15 +11,20 @@ export async function POST(request: Request) {
     const env = serverEnv();
     const secret = env.CALCOM_WEBHOOK_SECRET;
 
-    if (secret && signature) {
+    if (!secret) {
+      return NextResponse.json({ error: "Webhook is not configured" }, { status: 503 });
+    }
+    if (signature) {
       const expectedSignature = createHmac("sha256", secret)
         .update(rawBody)
         .digest("hex");
       
-      if (signature !== expectedSignature) {
+      if (!/^[a-f\d]{64}$/i.test(signature) || !timingSafeEqual(
+        Buffer.from(signature, "hex"), Buffer.from(expectedSignature, "hex"),
+      )) {
         return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
       }
-    } else if (secret && !signature) {
+    } else {
       return NextResponse.json({ error: "Missing signature" }, { status: 401 });
     }
 
@@ -30,6 +35,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      return NextResponse.json({ error: "Invalid payload format" }, { status: 400 });
+    }
     const { triggerEvent, payload } = event;
     if (triggerEvent === "PING") {
       return NextResponse.json({ success: true, message: "Ping received" });
@@ -41,16 +49,17 @@ export async function POST(request: Request) {
 
     const supabase = createAdminClient();
 
-    // Since Cal.com bookings are associated with a user or team in Cal.com, we need to know the Org ID.
-    // For now, we assume a single-tenant or look up the org. 
-    // Usually webhooks might contain an org-specific webhook URL or we can fetch the first org.
-    const { data: orgs, error: orgsError } = await supabase
-      .from("organizations")
-      .select("id")
-      .limit(1);
+    // Bind this signed integration to its configured organization. Single-organization
+    // deployments remain supported; ambiguous multi-organization routing fails closed.
+    let orgQuery = supabase.from("organizations").select("id");
+    if (env.CALCOM_ORG_ID) orgQuery = orgQuery.eq("id", env.CALCOM_ORG_ID);
+    const { data: orgs, error: orgsError } = await orgQuery.limit(2);
 
     if (orgsError || !orgs || orgs.length === 0) {
       return NextResponse.json({ error: "Organization not found" }, { status: 500 });
+    }
+    if (orgs.length !== 1) {
+      return NextResponse.json({ error: "Webhook organization routing is not configured" }, { status: 503 });
     }
     const orgId = orgs[0]!.id;
 
@@ -65,6 +74,7 @@ export async function POST(request: Request) {
       const { data: existingMeeting } = await supabase
         .from("meetings")
         .select("id")
+        .eq("org_id", orgId)
         .eq("booking_uid", bookingUid)
         .single();
       
@@ -166,8 +176,7 @@ function extractCompany(responses: unknown): string | null {
       // 3. Create Meeting
       const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
       const extractedNotes = payload.responses?.notes || payload.description || "";
-      const extractedEmail = attendee.email;
-      
+
       const { data: meeting, error: meetingError } = await supabase
         .from("meetings")
         .insert({
@@ -244,6 +253,7 @@ function extractCompany(responses: unknown): string | null {
       const { data: meeting } = await supabase
         .from("meetings")
         .select("id")
+        .eq("org_id", orgId)
         .eq("booking_uid", bookingUid)
         .single();
       
@@ -257,6 +267,10 @@ function extractCompany(responses: unknown): string | null {
           starts_at: payload.startTime,
           ends_at: payload.endTime,
           status: "scheduled", // Reset status if it was cancelled
+          ended_at: null,
+          cancelled_at: null,
+          started_at: null,
+          duration_seconds: null,
         })
         .eq("id", meeting.id);
       
@@ -272,6 +286,7 @@ function extractCompany(responses: unknown): string | null {
       const { error } = await supabase
         .from("meetings")
         .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .eq("org_id", orgId)
         .eq("booking_uid", bookingUid);
       
       if (error) {
@@ -284,7 +299,6 @@ function extractCompany(responses: unknown): string | null {
     return NextResponse.json({ success: true, message: "Unhandled event type" });
   } catch (error) {
     console.error("Webhook error:", error);
-    const message = error instanceof Error ? error.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

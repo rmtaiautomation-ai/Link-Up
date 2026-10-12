@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { markMfaEnrolled } from "@/lib/auth/mfa-actions";
+import { signOut } from "@/lib/auth/actions";
 
 export function MfaSetupClient() {
   const [qrCodeSvg, setQrCodeSvg] = useState<string>("");
@@ -133,7 +134,7 @@ export function MfaSetupClient() {
         </>
       )}
       
-      <form action="/api/auth/signout" method="POST" className="mt-6">
+      <form action={signOut} className="mt-6">
         <button type="submit" className="w-full text-sm text-muted hover:text-text transition-colors text-center">
           Sign out for now
         </button>

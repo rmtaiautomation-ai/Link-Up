@@ -1,0 +1,36 @@
+
+> robots-helper@0.1.0 test
+> vitest run tests/policy/module12-database.test.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-database.test.ts
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/policy/module12-database.test.ts (4 tests | 4 skipped) 7863ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-database.test.ts [ tests/policy/module12-database.test.ts ]
+Error: Could not create the isolated meeting fixture (42501): new row violates row-level security policy for table "meetings"
+ ❯ tests/policy/module12-database.test.ts:15:39
+     13|     starts_at: new Date().toISOString(), ends_at: new Date(Date.now() …
+     14|   }).select("id").single();
+     15|   if (meetingError || !meeting) throw new Error(`Could not create the …
+       |                                       ^
+     16|   meetingId = meeting.id;
+     17| }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 skipped (4)
+   Start at  21:43:19
+   Duration  8.23s (transform 57ms, setup 50ms, import 127ms, tests 7.86s, environment 0ms)
+

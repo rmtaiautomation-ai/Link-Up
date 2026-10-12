@@ -1,0 +1,50 @@
+
+> robots-helper@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/chat.test.ts
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+◇ injected env (12) from .env.local // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/policy/chat.test.ts (55 tests | 1 failed) 52073ms
+     × an Administrator explicitly granted accessibility.read_aloud can use it 1438ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/chat.test.ts > Chat — Read Aloud role and permission gate (spec §15, §16) > an Administrator explicitly granted accessibility.read_aloud can use it
+AssertionError: expected { code: '42501', details: null, …(2) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "code": "42501",
+  "details": null,
+  "hint": null,
+  "message": "Message not found.",
+}
+
+ ❯ tests/policy/chat.test.ts:878:19
+    878|   });
+    879|
+    880|   test("an Administrator explicitly granted accessibility.read_aloud c…
+       |            ^
+    881|     const granted = await makeNarrowMember(
+    882|       "readaloud",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 26 passed (27)
+      Tests  1 failed | 385 passed (386)
+   Start at  21:58:00
+   Duration  193.25s (transform 449ms, setup 291ms, import 2.27s, tests 181.59s, environment 4.65s)
+
+[module12] exit code: 1

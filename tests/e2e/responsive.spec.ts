@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -99,11 +100,7 @@ async function assertTypeFloor(page: Page) {
 }
 
 async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, EMAIL, PASSWORD);
 }
 
 for (const theme of THEMES) {
@@ -127,7 +124,7 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await signIn(page);
 
-      await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
       // The top bar is `fixed`, so it never pushes the card grid around at any width.
       await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();

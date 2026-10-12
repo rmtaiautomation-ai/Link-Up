@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describeActionError, type ActionResult } from "@/lib/members/errors";
 import type { RoomInfo } from "@/lib/meetings/types";
+import { canAccessMeeting, canManageMeeting } from "@/lib/meetings/access";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -192,6 +193,18 @@ export async function createTeamMeeting(
     return { ok: false, error: "Team not found." };
   }
 
+  const { data: existing } = await supabase.from("meetings")
+    .select("id, org_id, room_id, meeting_type, team_id, host_id")
+    .eq("org_id", membership.orgId).eq("team_id", parsedTeam.data)
+    .eq("meeting_type", "team_meeting").eq("status", "active")
+    .is("ended_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (existing) {
+    if (!await canAccessMeeting(supabase, existing, viewer, membership)) {
+      return { ok: false, error: "A meeting is already active for this team." };
+    }
+    return { ok: true, data: buildRoomInfo(existing.id, existing.room_id, viewer.fullName ?? viewer.email) };
+  }
+
   const roomId = generateRoomId();
   const teamName = (team as { name: string }).name;
 
@@ -205,6 +218,7 @@ export async function createTeamMeeting(
       team_id: parsedTeam.data,
       host_id: viewer.userId,
       status: "active",
+      ended_at: null,
       started_at: new Date().toISOString(),
       starts_at: new Date().toISOString(),
       ends_at: new Date(Date.now() + 3_600_000).toISOString(),
@@ -697,7 +711,7 @@ export async function missCall(
  * Sends a missed_call notification using the privileged admin client so it bypasses
  * the table write restriction and deduplicates via event_id.
  */
-export async function sendMissedCallNotification(params: {
+async function sendMissedCallNotification(params: {
   orgId: string;
   calleeId: string;
   callerId: string;
@@ -799,7 +813,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   // Fetch the meeting — RLS ensures caller is in the same org.
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, started_at, status, meeting_type, team_id, host_id")
+    .select("id, org_id, started_at, status, meeting_type, team_id, host_id")
     .eq("id", parsedId.data)
     .single();
 
@@ -809,12 +823,17 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
 
   const m = meeting as { 
     id: string; 
+    org_id: string;
     started_at: string | null; 
     status: string;
     meeting_type: string;
     team_id: string | null;
     host_id: string;
   };
+
+  if (!await canManageMeeting(supabase, m, access.viewer, access.membership)) {
+    return { ok: false, error: "You do not have permission to end this meeting." };
+  }
 
   // Fetch any un-responded ringing signals for notification
   const { data: remainingSignals } = await supabase
@@ -960,7 +979,7 @@ export async function joinMeeting(
 
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, org_id, room_id, meeting_type, team_id, host_id, status")
+    .select("id, org_id, room_id, meeting_type, team_id, host_id, status, ended_at")
     .eq("id", parsedId.data)
     .single();
 
@@ -976,6 +995,7 @@ export async function joinMeeting(
     team_id: string | null;
     host_id: string;
     status: string;
+    ended_at: string | null;
   };
 
   // Org isolation
@@ -984,41 +1004,13 @@ export async function joinMeeting(
   }
 
   // Status check
-  const closedStatuses = ["ended", "declined", "missed"];
-  if (closedStatuses.includes(m.status)) {
+  const closedStatuses = ["ended", "declined", "missed", "cancelled"];
+  if (closedStatuses.includes(m.status) || m.ended_at) {
     return { ok: false, error: "This meeting has already ended." };
   }
 
-  // Type-specific authorization
-  if (m.meeting_type === "call") {
-    // For person-to-person calls, only the caller and callee may join
-    const { data: signal } = await supabase
-      .from("call_signals")
-      .select("id")
-      .eq("meeting_id", parsedId.data)
-      .or(`caller_id.eq.${viewer.userId},callee_id.eq.${viewer.userId}`)
-      .single();
-
-    if (!signal && m.host_id !== viewer.userId) {
-      return { ok: false, error: "You are not a participant in this call." };
-    }
-  } else if (m.meeting_type === "team_meeting" && m.team_id) {
-    // For team meetings, only active team members may join
-    const { data: teamMembership } = await supabase
-      .from("team_members")
-      .select("id")
-      .eq("team_id", m.team_id)
-      .eq("user_id", viewer.userId)
-      .is("removed_at", null)
-      .single();
-
-
-    if (!teamMembership && m.host_id !== viewer.userId) {
-      return {
-        ok: false,
-        error: "You are not an active member of this team.",
-      };
-    }
+  if (!await canAccessMeeting(supabase, m, viewer, membership)) {
+    return { ok: false, error: "You do not have access to this meeting." };
   }
   // 'instant' — any org member may join; org isolation check above already covers it.
 
@@ -1059,7 +1051,7 @@ export async function updateMeetingStatus(
   // Basic org isolation and permissions check - Admin or Team Leader can update
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("org_id, team_id")
+    .select("id, org_id, team_id, host_id, meeting_type, status, ended_at")
     .eq("id", parsedId.data)
     .single();
 
@@ -1071,11 +1063,14 @@ export async function updateMeetingStatus(
     return { ok: false, error: "You do not have access to this meeting." };
   }
 
-  // Need admin or team leader to admit a client
-  if (status === "in_progress") {
-    if (access.membership.role === "team_member") {
-      return { ok: false, error: "Only Team Leaders or Admins can admit clients." };
-    }
+  if (!await canManageMeeting(supabase, meeting, access.viewer, access.membership)) {
+    return { ok: false, error: "You do not have permission to update this meeting." };
+  }
+  if (["ended", "cancelled", "declined", "missed"].includes(meeting.status) || meeting.ended_at) {
+    return { ok: false, error: "This meeting has already ended." };
+  }
+  if (status === "ended") {
+    return endMeeting(parsedId.data);
   }
 
   const updates: { status: string; started_at?: string } = { status };

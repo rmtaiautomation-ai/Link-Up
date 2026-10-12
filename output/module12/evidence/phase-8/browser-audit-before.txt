@@ -1,0 +1,21 @@
+[WebServer] (node:1048) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:15308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:17416) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 10 tests using 1 worker
+
+(node:23720) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\e2e\module12-audit.spec.ts:12:5 › anonymous direct URLs cannot reach internal pages (1.4s)
+  ok  2 tests\e2e\module12-audit.spec.ts:19:5 › administrator must enroll in MFA before direct application access (5.8s)
+  ok  3 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 375px light (19.1s)
+  ok  4 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 375px dark (17.8s)
+  ok  5 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 768px light (18.1s)
+  ok  6 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 768px dark (18.2s)
+  ok  7 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 1440px light (17.0s)
+  ok  8 tests\e2e\module12-audit.spec.ts:32:9 › Primary Admin application areas 1440px dark (15.9s)
+  ok  9 tests\e2e\module12-audit.spec.ts:54:5 › Team Member has no Read Aloud controls across application areas (12.1s)
+  x  10 tests\e2e\module12-audit.spec.ts:63:5 › header controls are named and sized for keyboard and touch use (3.2s)

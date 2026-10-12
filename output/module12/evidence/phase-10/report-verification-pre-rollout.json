@@ -1,0 +1,536 @@
+{
+  "reviewDate": "2026-10-12",
+  "timezone": "Asia/Manila",
+  "kind": "Report consistency and local evidence integrity review, not system acceptance or SQL execution",
+  "result": "PASS",
+  "systemResult": "FAIL",
+  "productionReady": "NO",
+  "recordedVitestTotals": {
+    "total": 375,
+    "passed": 371,
+    "failed": 4,
+    "skipped": 0
+  },
+  "recordedBrowserTotals": {
+    "selected": 101,
+    "passed": 100,
+    "failed": 1
+  },
+  "isolatedMfaRetest": {
+    "passed": 1,
+    "failed": 0
+  },
+  "openDefects": {
+    "Critical": 1,
+    "High": 5,
+    "Medium": 0,
+    "Low": 0
+  },
+  "checks": [
+    {
+      "name": "Vitest totals match report exactly",
+      "passed": true
+    },
+    {
+      "name": "Browser totals match report without merging retest",
+      "passed": true
+    },
+    {
+      "name": "MFA retest separately recorded",
+      "passed": true
+    },
+    {
+      "name": "Excluded live uploads explicitly recorded",
+      "passed": true
+    },
+    {
+      "name": "All defect IDs uniquely recorded in final report",
+      "passed": true
+    },
+    {
+      "name": "Defect status reconciliation",
+      "passed": true
+    },
+    {
+      "name": "Critical open count matches register and report",
+      "passed": true
+    },
+    {
+      "name": "High open count matches register and report",
+      "passed": true
+    },
+    {
+      "name": "Medium open count matches register and report",
+      "passed": true
+    },
+    {
+      "name": "Low open count matches register and report",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Executive summary",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Full audit matrix",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Problems found",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Fixes completed",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Retest results",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Security evidence",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Accessibility evidence",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Integration evidence",
+      "passed": true
+    },
+    {
+      "name": "Required report section: Production readiness and review",
+      "passed": true
+    },
+    {
+      "name": "Required report metadata",
+      "passed": true
+    },
+    {
+      "name": "Blocked system is FAIL and Production Ready NO",
+      "passed": true
+    },
+    {
+      "name": "Primary Admin approval remains blank at bottom",
+      "passed": true
+    },
+    {
+      "name": "Builder signature is not forged",
+      "passed": true
+    },
+    {
+      "name": "Fresh Phase 10 typecheck-review.txt exit code 0",
+      "passed": true
+    },
+    {
+      "name": "Fresh Phase 10 lint-review.txt exit code 0",
+      "passed": true
+    },
+    {
+      "name": "Recorded client-secret scan result and scope agree",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: MODULE_12_AUDIT_REPORT.md -> DEFECT_LOG.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: MODULE_12_AUDIT_REPORT.md -> PHASE_10_REVIEW.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: MODULE_12_AUDIT_REPORT.md -> EVIDENCE_INDEX.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/vitest-final.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/browser-final.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/mfa-browser-retest.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/mfa-browser-timeout.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/typecheck.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/lint.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/build.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-10/typecheck-review.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-10/lint-review.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/client-secret-audit.json",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/deployed-schema.json",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/current-role-inventory.json",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/mfa-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/mfa-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/meeting-access-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/meeting-access-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/jaas-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-2/security-targeted-retest.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-5/host-leave-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-5/lifecycle-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-5/end-for-all-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/webhook-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/webhook-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/guest-end-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/guest-end-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/crm-before.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-6/crm-after-and-regression.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-9/browser-final.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-375-light.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-375-dark.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-768-light.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-768-dark.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-1440-light.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/dashboard-1440-dark.png",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-8/pwa-manifest.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-1/starting-git-status.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> evidence/phase-1/starting-diff-stat.txt",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> APPLY_MODULE12_FIXES.sql",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> PHASE_10_REVIEW.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> MANUAL_QA_CHECKLIST.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> REAL_WORLD_JOURNEY_RECORD.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> DEFECT_LOG.md",
+      "passed": true
+    },
+    {
+      "name": "Local evidence link: EVIDENCE_INDEX.md -> MODULE_12_AUDIT_REPORT.md",
+      "passed": true
+    }
+  ],
+  "evidenceManifest": [
+    {
+      "path": "APPLY_MODULE12_FIXES.sql",
+      "bytes": 26366,
+      "sha256": "9ce8b7440b246067027a811b8d5b60dc9d823a9405468e65962a94b9186b085b"
+    },
+    {
+      "path": "DEFECT_LOG.md",
+      "bytes": 9445,
+      "sha256": "c0b4e272e16c203583c9470be40f4c5e2ddfdf7b527678c89f4847a7b798967b"
+    },
+    {
+      "path": "EVIDENCE_INDEX.md",
+      "bytes": 4957,
+      "sha256": "e06cec7318c56a6e8714dcdd1564b1a9e8278a5d41e18db521130db15b929d7b"
+    },
+    {
+      "path": "MANUAL_QA_CHECKLIST.md",
+      "bytes": 6907,
+      "sha256": "eb40429dc5da9dd614385a40324da0928c50b79e3cf9bf992c28d299394ea4aa"
+    },
+    {
+      "path": "MODULE_12_AUDIT_REPORT.md",
+      "bytes": 14542,
+      "sha256": "bea467596cc756e73e7c20cc8a0f08fdc0065a26a11510501dd38a1437ba28a3"
+    },
+    {
+      "path": "PHASE_10_REVIEW.md",
+      "bytes": 4788,
+      "sha256": "4a2dc0109f3781316622208650b75368620d27ce5e6d63721ef65e40c89a77ea"
+    },
+    {
+      "path": "REAL_WORLD_JOURNEY_RECORD.md",
+      "bytes": 3300,
+      "sha256": "60843fdf0980c2cf70896b71097f3dea8c7699d0b531bdc82128aaac98ee774e"
+    },
+    {
+      "path": "evidence/phase-10/lint-review.txt",
+      "bytes": 86,
+      "sha256": "1d67f12e89d7fd48585f116e6ba39dbc7bbb4c24051a19aabff0769e42106627"
+    },
+    {
+      "path": "evidence/phase-10/typecheck-review.txt",
+      "bytes": 78,
+      "sha256": "0bd965d1a6ebd1ac144ef21f27be872341c73bd2301586df178dba46c61904f2"
+    },
+    {
+      "path": "evidence/phase-1/starting-diff-stat.txt",
+      "bytes": 1636,
+      "sha256": "ebb5230185944db0897f25d9ba4a0ef3d9798cb88b8280fa9be7ab3afb0f3b48"
+    },
+    {
+      "path": "evidence/phase-1/starting-git-status.txt",
+      "bytes": 1092,
+      "sha256": "7b3c8fac0d76f3e443bdebefa3507757758b24edcbc7fc167fd7a655ec3d0297"
+    },
+    {
+      "path": "evidence/phase-2/current-role-inventory.json",
+      "bytes": 5443,
+      "sha256": "fc8607da5007c2219be3db014f8c036a4b76039f798a6d37662b188d26fd4869"
+    },
+    {
+      "path": "evidence/phase-2/deployed-schema.json",
+      "bytes": 1864,
+      "sha256": "9ef8f62d29fce3f5f8e73689b5b2c995dc3cc8dfccb9a212c3d0837206c11dc3"
+    },
+    {
+      "path": "evidence/phase-2/jaas-before.txt",
+      "bytes": 1722,
+      "sha256": "6cf5adb32dc2d2305f5a3c314bab6d4089bcdcfc23a617222e91c33b5db87d79"
+    },
+    {
+      "path": "evidence/phase-2/meeting-access-after-and-regression.txt",
+      "bytes": 638,
+      "sha256": "bf38965f3cccbba0f60131ff650d62a0e48c7fb65f942be1b3693444034b2a0e"
+    },
+    {
+      "path": "evidence/phase-2/meeting-access-before.txt",
+      "bytes": 8045,
+      "sha256": "19ae4a20d70a4998e8d30781b95b2795d7080075eadf17165a98542aaad82383"
+    },
+    {
+      "path": "evidence/phase-2/mfa-after-and-regression.txt",
+      "bytes": 640,
+      "sha256": "94f55af30238c5a058dd290ecc210767ba442355d19a621ed9843cead4c17aab"
+    },
+    {
+      "path": "evidence/phase-2/mfa-before.txt",
+      "bytes": 4087,
+      "sha256": "a4834818db72b4e842e14b37d687e4f56c9614861c489c51e1fdab66d412492a"
+    },
+    {
+      "path": "evidence/phase-2/security-targeted-retest.txt",
+      "bytes": 638,
+      "sha256": "7fc9b756ae96d7768611a52abfc5a0f8c3a963eda22767febb59374d5242c20f"
+    },
+    {
+      "path": "evidence/phase-5/end-for-all-after-and-regression.txt",
+      "bytes": 641,
+      "sha256": "2490760a49705f955b7cbe7cf73bcdc537059299326fe383c405400fece3b192"
+    },
+    {
+      "path": "evidence/phase-5/host-leave-after-and-regression.txt",
+      "bytes": 639,
+      "sha256": "4f88c3757938409f11a5e7fa576621b422536a560940d0d6c81aee9bf9366338"
+    },
+    {
+      "path": "evidence/phase-5/lifecycle-after-and-regression.txt",
+      "bytes": 641,
+      "sha256": "8cf107f9e09cf6325575266cc62275857182c6d2f1653255d092241c0ebf1a1d"
+    },
+    {
+      "path": "evidence/phase-6/crm-after-and-regression.txt",
+      "bytes": 633,
+      "sha256": "8dbd6c09ff4b32039e0eb3ea23bf92a18d2e293b36ec8c7176031fb6477d6f8d"
+    },
+    {
+      "path": "evidence/phase-6/crm-before.txt",
+      "bytes": 2531,
+      "sha256": "6444707bebc4d1dc9c6a5d13a08147e47bba9418c38dc8b66e04c0236060fc11"
+    },
+    {
+      "path": "evidence/phase-6/guest-end-after-and-regression.txt",
+      "bytes": 637,
+      "sha256": "41f5db8c89bb5431bc06c57fa4e35bcaa183879553a9e4d0fefdb2b4fc02ccda"
+    },
+    {
+      "path": "evidence/phase-6/guest-end-before.txt",
+      "bytes": 1723,
+      "sha256": "b4b12ea8d2f5db331051d93631f862d0627baddc4d868e6f95851ffde97cb053"
+    },
+    {
+      "path": "evidence/phase-6/webhook-after-and-regression.txt",
+      "bytes": 638,
+      "sha256": "60cfdfbb293faa43e6481488f24859c43ad7204fff145014d082ac8c41abf404"
+    },
+    {
+      "path": "evidence/phase-6/webhook-before.txt",
+      "bytes": 4094,
+      "sha256": "eaba84fbaa69542aca003e91c9e90415cb9b73a8dd60232754b064a8e2dd7053"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-1440-dark.png",
+      "bytes": 60289,
+      "sha256": "cd3b83bcdbd745e34fa1f5253d2e52169e906c16e0c7fe8cd0cc1748ab8bc706"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-1440-light.png",
+      "bytes": 73522,
+      "sha256": "1d4a779074c7b2c911f8e673d5516f3ce78e33110bc91d92022ed5af119dc85b"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-375-dark.png",
+      "bytes": 41037,
+      "sha256": "15dbb5c00678838294116f8901b65ab3093f5069ffd386217498d4c76137cb3d"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-375-light.png",
+      "bytes": 47713,
+      "sha256": "b69ea4eed589f2b5db6922bdc0428c5e10f6f87521750001b612d4fe8f5316d6"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-768-dark.png",
+      "bytes": 60031,
+      "sha256": "a3f42a1d8dbee0e95e1fa7b985e2b7a18cced168dbc61dc3f8d6ae51a06ce3ec"
+    },
+    {
+      "path": "evidence/phase-8/dashboard-768-light.png",
+      "bytes": 73776,
+      "sha256": "fd5a350e52a81085f399c4c706924b34a65e15dc5080b19cc034296defe77c68"
+    },
+    {
+      "path": "evidence/phase-8/pwa-manifest.txt",
+      "bytes": 235,
+      "sha256": "8da7eb7f6ffe7cc63fa856c679a089ea97fcaa907dd4c0f4336c907b311eed5c"
+    },
+    {
+      "path": "evidence/phase-9/browser-final.txt",
+      "bytes": 15713,
+      "sha256": "c3963235e174fef0b4df312cbbf67253247299e36201b4f55a64fe8ac70e2b8f"
+    },
+    {
+      "path": "evidence/phase-9/build.txt",
+      "bytes": 1455,
+      "sha256": "689cb04a6510dbde31ae41a5db9bb350e7709e4cac0bb81938260adb420fd3a4"
+    },
+    {
+      "path": "evidence/phase-9/client-secret-audit.json",
+      "bytes": 357,
+      "sha256": "14bf0b3ced689af42f2d75075a9dcb4d138ad12f985b154038efb17c0addb97b"
+    },
+    {
+      "path": "evidence/phase-9/lint.txt",
+      "bytes": 61,
+      "sha256": "1ab078cf534809cf576ac187692c0398a6922e42fb53c5f4e210753bd2be5dc0"
+    },
+    {
+      "path": "evidence/phase-9/mfa-browser-retest.txt",
+      "bytes": 467,
+      "sha256": "7135dea0d2f246fbfa5dfc4ff333002e2a05b9795fedc89f0e91d007ab5885fe"
+    },
+    {
+      "path": "evidence/phase-9/mfa-browser-timeout.txt",
+      "bytes": 7520,
+      "sha256": "bf6f3e644cff54f6dad5c9f5d6d59b74999d8b99b18c109a82518d6a2ab397f6"
+    },
+    {
+      "path": "evidence/phase-9/typecheck.txt",
+      "bytes": 53,
+      "sha256": "2d8ea316df18b577a022969051695e3550836fee8bc1ceda9deba20ece9db805"
+    },
+    {
+      "path": "evidence/phase-9/vitest-final.txt",
+      "bytes": 4151,
+      "sha256": "ff52104906455e3ef80041d372d2f3f382104b6f75040bcb29a22c3d9aececa0"
+    }
+  ]
+}

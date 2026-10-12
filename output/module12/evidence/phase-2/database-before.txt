@@ -1,0 +1,66 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-database.test.ts
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (12) from .env.local // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/policy/module12-database.test.ts (3 tests | 3 failed) 6222ms
+     × anonymous callers cannot enumerate active invitations 193ms
+     × an unrelated organization member cannot retrieve a private call room 458ms
+     × a call signal cannot target a member of another organization 170ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > anonymous callers cannot enumerate active invitations
+Error: Invitation fixture unavailable (PGRST205).
+ ❯ tests/policy/module12-database.test.ts:27:43
+     25|       expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+     26|     }).select("id").single();
+     27|     if (inviteError || !invitation) throw new Error(`Invitation fixtur…
+       |                                           ^
+     28|     // Read only the disposable row's ID; never record invitation toke…
+     29|     const { data } = await anon.from("invitations").select("id").eq("i…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > an unrelated organization member cannot retrieve a private call room
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/policy/module12-database.test.ts:35:24
+     33|     const { data, error } = await world.teamMember.client.from("meetin…
+     34|     expect(error).toBeNull();
+     35|     expect(data ?? []).toHaveLength(0);
+       |                        ^
+     36|   });
+     37|   test("a call signal cannot target a member of another organization",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > a call signal cannot target a member of another organization
+AssertionError: expected null not to be null
+ ❯ tests/policy/module12-database.test.ts:42:23
+     40|       callee_id: world.orgBMember.userId, status: "ringing",
+     41|     });
+     42|     expect(error).not.toBeNull();
+       |                       ^
+     43|   });
+     44| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  17:01:35
+   Duration  6.69s (transform 33ms, setup 31ms, import 78ms, tests 6.22s, environment 0ms)
+

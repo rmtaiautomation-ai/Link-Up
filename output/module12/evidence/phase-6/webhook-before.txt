@@ -1,0 +1,87 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stderr | tests/policy/module12-webhook.test.ts > Module 12 Cal.com webhook boundary > signed invalid payload null returns a useful 400
+Webhook error: TypeError: Cannot destructure property 'triggerEvent' of 'event' as it is null.
+    at Module.POST (C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper/app/api/webhooks/calcom/route.ts:33:13)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper/tests/policy/module12-webhook.test.ts:57:13
+    at file:///C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
+
+stdout | tests/policy/module12-webhook.test.ts
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/policy/module12-webhook.test.ts (9 tests | 3 failed) 16ms
+     × missing server secret fails closed even for PING 9ms
+     × signed invalid payload null returns a useful 400 2ms
+     × multiple organizations cannot silently route a booking to the first organization 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-webhook.test.ts > Module 12 Cal.com webhook boundary > missing server secret fails closed even for PING
+AssertionError: expected 200 to be 503 // Object.is equality
+
+- Expected
++ Received
+
+- 503
++ 200
+
+ ❯ tests/policy/module12-webhook.test.ts:41:69
+     39|   test("missing server secret fails closed even for PING", async () =>…
+     40|     state.secret = undefined;
+     41|     expect((await POST(request('{"triggerEvent":"PING"}'))).status).to…
+       |                                                                     ^
+     42|     expect(state.adminCalls).toBe(0);
+     43|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/policy/module12-webhook.test.ts > Module 12 Cal.com webhook boundary > signed invalid payload null returns a useful 400
+AssertionError: expected 500 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 500
+
+ ❯ tests/policy/module12-webhook.test.ts:57:60
+     55|   });
+     56|   test.each(["null", "[]", '"text"', "{"])("signed invalid payload %s …
+     57|     expect((await POST(request(body, sign(body)))).status).toBe(400);
+       |                                                            ^
+     58|   });
+     59|   test("multiple organizations cannot silently route a booking to the …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/policy/module12-webhook.test.ts > Module 12 Cal.com webhook boundary > multiple organizations cannot silently route a booking to the first organization
+AssertionError: expected 200 to be 503 // Object.is equality
+
+- Expected
++ Received
+
+- 503
++ 200
+
+ ❯ tests/policy/module12-webhook.test.ts:62:60
+     60|     state.orgs = [{ id: "org-a" }, { id: "org-b" }];
+     61|     const body = JSON.stringify({ triggerEvent: "BOOKING_CREATED", pay…
+     62|     expect((await POST(request(body, sign(body)))).status).toBe(503);
+       |                                                            ^
+     63|   });
+     64| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 passed (9)
+   Start at  16:43:13
+   Duration  293ms (transform 40ms, setup 30ms, import 81ms, tests 16ms, environment 0ms)
+

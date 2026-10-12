@@ -20,14 +20,14 @@ export function AttachmentCard({ attachment, url }: { attachment: MessageAttachm
       target="_blank"
       rel="noreferrer"
       aria-disabled={!url}
-      className="flex min-h-12 items-center gap-3 rounded-2xl bg-chat-surface-fg/10 px-4 py-2 text-[15px] hover:bg-chat-surface-fg/20 transition-colors"
+      className="flex min-h-12 items-center gap-3 rounded-2xl bg-chat-surface-fg/10 px-4 py-2 text-base hover:bg-chat-surface-fg/20 transition-colors"
     >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10">
         <PaperclipIcon aria-hidden="true" />
       </div>
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{attachment.fileName}</span>
-        <span className="text-[13px] opacity-80">{formatFileSize(attachment.byteSize)}</span>
+        <span className="text-base opacity-80">{formatFileSize(attachment.byteSize)}</span>
       </span>
     </a>
   );
@@ -38,24 +38,24 @@ export function AttachmentCard({ attachment, url }: { attachment: MessageAttachm
 export function VoicePlayer({ voice, url }: { voice: VoiceMessageInfo; url: string | undefined }) {
   return (
     <div className="flex flex-col gap-2 min-w-[200px]">
-      <div className="flex items-center gap-2 text-[15px] font-medium">
+      <div className="flex items-center gap-2 text-base font-medium">
         <span aria-hidden="true">🎤</span>
         <span>Voice Message</span>
-        <span className="opacity-80 text-[13px] ml-auto">{formatDuration(voice.durationSeconds)}</span>
+        <span className="opacity-80 text-base ml-auto">{formatDuration(voice.durationSeconds)}</span>
       </div>
       {url ? (
         <audio controls src={url} className="h-10 w-full rounded-full" />
       ) : (
-        <p className="text-[13px] opacity-80">Loading audio…</p>
+        <p className="text-base opacity-80">Loading audio…</p>
       )}
       {voice.transcriptStatus === "ready" && voice.transcript && (
-        <p className="max-w-sm text-[15px] opacity-90 italic">&ldquo;{voice.transcript}&rdquo;</p>
+        <p className="max-w-sm text-base opacity-90 italic">&ldquo;{voice.transcript}&rdquo;</p>
       )}
       {voice.transcriptStatus === "unsupported" && (
-        <p className="text-[13px] opacity-80">Transcript unavailable.</p>
+        <p className="text-base opacity-80">Transcript unavailable.</p>
       )}
       {voice.transcriptStatus === "failed" && (
-        <p className="text-[13px] opacity-80">Transcript failed.</p>
+        <p className="text-base opacity-80">Transcript failed.</p>
       )}
     </div>
   );

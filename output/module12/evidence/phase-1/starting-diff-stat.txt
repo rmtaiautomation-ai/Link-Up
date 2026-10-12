@@ -1,0 +1,26 @@
+ app/(app)/chats/ConversationView.tsx               | 17 +-----
+ .../meetings/[meetingId]/MeetingPageClient.tsx     | 33 +++++++-----
+ app/(app)/meetings/page.tsx                        |  3 +-
+ app/(app)/page.tsx                                 |  4 +-
+ app/(app)/people/PermissionModal.tsx               |  2 +-
+ app/api/webhooks/calcom/route.ts                   |  3 +-
+ app/globals.css                                    | 17 +++---
+ app/guest/actions.ts                               |  1 -
+ .../meeting/[bookingUid]/GuestMeetingClient.tsx    |  2 +-
+ app/guest/meeting/[bookingUid]/page.tsx            |  1 -
+ components/TopNav.tsx                              | 62 +++++++++-------------
+ components/clients/ClientsListClient.tsx           |  2 -
+ components/clients/PipelineView.tsx                |  2 -
+ components/meetings/CallingOverlay.tsx             | 15 +++---
+ components/meetings/InternalMeetingList.tsx        |  3 --
+ components/notifications/NotificationDropdown.tsx  |  1 -
+ components/notifications/NotificationList.tsx      | 11 +---
+ lib/invitations/actions.ts                         |  2 +-
+ lib/meetings/jaas-jwt.ts                           |  2 +-
+ lib/meetings/queries.ts                            |  2 -
+ lib/notifications/queries.ts                       |  3 +-
+ playwright.config.ts                               | 10 ++--
+ supabase/seed/dev_teardown_helper.sql              | 46 ++++++++++++----
+ tests/e2e/module11-read-aloud.spec.ts              |  7 +++
+ tests/policy/team-meeting-flow.test.ts             |  4 +-
+ 25 files changed, 123 insertions(+), 132 deletions(-)

@@ -25,6 +25,7 @@ import {
   PhoneIcon,
 } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { useOnlineStatus } from "@/lib/use-online-status";
 
 type Props = {
   initialNotifications: NotificationItem[];
@@ -44,24 +45,16 @@ export function NotificationList({
   const [pending, startTransition] = useTransition();
 
   // Offline detection & reconnect state (spec §15)
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator === "undefined" ? true : navigator.onLine,
-  );
+  const isOnline = useOnlineStatus();
 
   useEffect(() => {
     function handleOnline() {
-      setIsOnline(true);
       router.refresh();
-    }
-    function handleOffline() {
-      setIsOnline(false);
     }
 
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
     return () => {
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
     };
   }, [router]);
 

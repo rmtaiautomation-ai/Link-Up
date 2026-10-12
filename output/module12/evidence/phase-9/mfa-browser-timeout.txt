@@ -1,0 +1,155 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: module12-audit.spec.ts >> administrator must enroll in MFA before direct application access
+- Location: tests\e2e\module12-audit.spec.ts:29:5
+
+# Error details
+
+```
+Error: expect(page).toHaveURL(expected) failed
+
+Expected pattern: /\/mfa-setup$/
+Received string:  "http://localhost:3000/login"
+Timeout: 5000ms
+
+Call log:
+  - Expect "toHaveURL" with timeout 5000ms
+    14 × locator resolved to <html lang="en" data-theme="dark" class="atkinson_hyperlegible_c700db44-module__apSq_G__variable">…</html>
+       - unexpected value "http://localhost:3000/login"
+
+```
+
+```yaml
+- link "Skip to content":
+  - /url: "#main"
+- 'button "Dark mode: switch to light" [pressed]'
+- main:
+  - heading "Robots Helper" [level=1]
+  - paragraph: Sign in to continue.
+  - button "Continue with Google"
+  - text: or Email address
+  - textbox "Email address": rh-test-m12-unenrolled-90cznuv5@example.com
+  - text: Password
+  - textbox "Password": TestPassw0rd!never-used-in-production
+  - button "Signing in…" [disabled]
+  - paragraph: Accounts are created by an administrator. If you need access, ask your team lead.
+- alert
+```
+
+# Test source
+
+```ts
+  1   | import { expect, test } from "@playwright/test";
+  2   | import { admin, buildWorld, tearDownWorld, type World } from "../policy/fixtures";
+  3   | import { signInQa } from "./qa-auth";
+  4   | 
+  5   | const PASSWORD = "TestPassw0rd!never-used-in-production";
+  6   | let world: World;
+  7   | let unenrolledEmail = "";
+  8   | const routes = ["/", "/people", "/teams", "/chats", "/meetings", "/meetings/clients", "/notifications", "/settings", "/settings/audit", "/settings/integrations"];
+  9   | test.use({ screenshot: "off" });
+  10  | 
+  11  | test.beforeAll(async () => {
+  12  |   world = await buildWorld();
+  13  |   unenrolledEmail = `rh-test-m12-unenrolled-${world.runId}@example.com`;
+  14  |   const { data, error } = await admin.auth.admin.createUser({ email: unenrolledEmail, password: PASSWORD, email_confirm: true });
+  15  |   if (error || !data.user) throw new Error("Could not create the dedicated unenrolled QA administrator.");
+  16  |   const { error: membershipError } = await admin.from("org_members")
+  17  |     .insert({ org_id: world.orgAId, user_id: data.user.id, role: "administrator", status: "active" });
+  18  |   if (membershipError) throw new Error("Could not create the unenrolled QA membership.");
+  19  | });
+  20  | test.afterAll(async () => { if (world) await tearDownWorld(); });
+  21  | 
+  22  | test("anonymous direct URLs cannot reach internal pages", async ({ page }) => {
+  23  |   for (const route of routes) {
+  24  |     await page.goto(route);
+  25  |     await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  26  |   }
+  27  | });
+  28  | 
+  29  | test("administrator must enroll in MFA before direct application access", async ({ page }) => {
+  30  |   await page.goto("/login");
+  31  |   await page.getByLabel("Email address").fill(unenrolledEmail);
+  32  |   await page.getByLabel("Password").fill(PASSWORD);
+  33  |   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+> 34  |   await expect(page).toHaveURL(/\/mfa-setup$/);
+      |                      ^ Error: expect(page).toHaveURL(expected) failed
+  35  |   await page.goto("/people");
+  36  |   await expect(page).toHaveURL(/\/mfa-setup$/);
+  37  |   await page.getByRole("button", { name: "Sign out for now" }).click();
+  38  |   await expect(page).toHaveURL(/\/login$/);
+  39  |   await page.goto("/people");
+  40  |   await expect(page).toHaveURL(/\/login/);
+  41  |   // No QR code, TOTP secret, session, or credential screenshots are recorded.
+  42  | });
+  43  | 
+  44  | for (const width of [375, 768, 1440]) {
+  45  |   for (const theme of ["light", "dark"] as const) {
+  46  |     test(`Primary Admin application areas ${width}px ${theme}`, async ({ page }) => {
+  47  |       test.setTimeout(180_000);
+  48  |       await page.setViewportSize({ width, height: 1000 });
+  49  |       await page.addInitScript((value) => localStorage.setItem("rh-theme", value), theme);
+  50  |       const browserErrors: string[] = [];
+  51  |       page.on("pageerror", (error) => browserErrors.push(error.message));
+  52  |       await signInQa(page, world.primaryAdmin.email, PASSWORD);
+  53  |       for (const route of routes) {
+  54  |         const response = await page.goto(route);
+  55  |         expect(response?.status(), route).toBeLessThan(400);
+  56  |         await expect(page.locator("main")).toBeVisible();
+  57  |         await expect(page.locator("main h1").first()).toBeVisible({ timeout: 30_000 });
+  58  |         await expect(page).toHaveURL(new RegExp(`${route === "/" ? "/" : route}$`));
+  59  |         const overflow = await page.evaluate(() => ({ width: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
+  60  |         expect(overflow.content, `${route} horizontal overflow`).toBeLessThanOrEqual(overflow.width + 1);
+  61  |       }
+  62  |       expect(browserErrors).toEqual([]);
+  63  |       await page.goto("/");
+  64  |       await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  65  |       await page.screenshot({ path: `output/module12/evidence/phase-8/dashboard-${width}-${theme}.png`, fullPage: true });
+  66  |     });
+  67  |   }
+  68  | }
+  69  | 
+  70  | test("Team Member has no Read Aloud controls across application areas", async ({ page }) => {
+  71  |   test.setTimeout(120_000);
+  72  |   await signInQa(page, world.teamMember.email, PASSWORD);
+  73  |   for (const route of routes.filter((route) => !route.startsWith("/settings/"))) {
+  74  |     await page.goto(route);
+  75  |     await expect(page.locator("[data-read-aloud-control]")).toHaveCount(0);
+  76  |   }
+  77  | });
+  78  | 
+  79  | test("header controls are named and sized for keyboard and touch use", async ({ page }) => {
+  80  |   await signInQa(page, world.primaryAdmin.email, PASSWORD);
+  81  |   const controls = page.locator("#top-bar button, #top-bar a");
+  82  |   for (const control of await controls.all()) {
+  83  |     const box = await control.boundingBox();
+  84  |     expect(box?.height).toBeGreaterThanOrEqual(44);
+  85  |     expect(box?.width).toBeGreaterThanOrEqual(44);
+  86  |     const name = await control.getAttribute("aria-label") ?? await control.innerText();
+  87  |     expect(name.trim().length).toBeGreaterThan(0);
+  88  |   }
+  89  |   await page.setViewportSize({ width: 375, height: 900 });
+  90  |   for (const control of await controls.all()) {
+  91  |     const box = await control.boundingBox();
+  92  |     expect(box!.x).toBeGreaterThanOrEqual(0);
+  93  |     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+  94  |   }
+  95  |   await page.getByRole("button", { name: /^Notifications/ }).click();
+  96  |   const dialog = page.getByRole("dialog", { name: "Notifications", exact: true });
+  97  |   await expect(dialog).toBeVisible();
+  98  |   const box = await dialog.boundingBox();
+  99  |   expect(box!.x).toBeGreaterThanOrEqual(0);
+  100 |   expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+  101 |   await page.keyboard.press("Escape");
+  102 |   await expect(dialog).toHaveCount(0);
+  103 |   await expect(page.getByRole("button", { name: /^Notifications/ })).toBeFocused();
+  104 | });
+  105 | 
+  106 | 
+```

@@ -1,22 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
 const DEMO_PASSWORD = "RobotsHelper!2026";
 
 async function signIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(DEMO_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, DEMO_PASSWORD);
 }
 
 test.describe("Module 5: Notifications Screen & User Experience", () => {
   test.beforeEach(async ({ page }) => {
     // Sign in as demo admin
-    await signIn(page, "admin@robotshelper.local");
+    await signIn(page, "demo.admin@example.com");
   });
 
   test("Dashboard Notifications card links to /notifications", async ({ page }) => {
@@ -28,12 +25,12 @@ test.describe("Module 5: Notifications Screen & User Experience", () => {
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
   });
 
-  test("SideNav contains notifications bell icon", async ({ page }) => {
+  test("top bar notification bell opens the notifications dropdown", async ({ page }) => {
     await page.goto("/");
-    const bellLink = page.locator("#side-nav-notifications");
+    const bellLink = page.locator("#top-nav-notifications");
     await expect(bellLink).toBeVisible();
     await bellLink.click();
-    await page.waitForURL("/notifications");
+    await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
   });
 
   test("Notifications page displays filter tabs and preferences toggle", async ({ page }) => {
@@ -105,22 +102,15 @@ test.describe("Module 5: Notifications Screen & User Experience", () => {
   test("Theme toggle: supports light and dark modes without broken styles", async ({ page }) => {
     await page.goto("/notifications");
 
-    const themeToggle = page.locator("#theme-toggle");
+    const themeToggle = page.getByRole("button", { name: /switch to (light|dark)/i });
     await expect(themeToggle).toBeVisible();
 
-    // Check dark mode
+    const originalTheme = await page.locator("html").getAttribute("data-theme");
     await themeToggle.click();
-    const isDark = await page.evaluate(() =>
-      document.documentElement.classList.contains("dark"),
-    );
+    await expect(page.locator("html")).toHaveAttribute("data-theme", originalTheme === "dark" ? "light" : "dark");
 
     // Switch back
     await themeToggle.click();
-    const isLight = await page.evaluate(
-      () => !document.documentElement.classList.contains("dark"),
-    );
-
-    expect(typeof isDark).toBe("boolean");
-    expect(typeof isLight).toBe("boolean");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", originalTheme!);
   });
 });

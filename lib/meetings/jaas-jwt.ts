@@ -65,7 +65,7 @@ export function generateJaasJwt({
       aud: "jitsi",
       iss: "chat",
       sub: appId,
-      room: "*", // or roomId
+      room: roomId,
       exp,
       nbf: now - 10,
       context: {
@@ -74,7 +74,7 @@ export function generateJaasJwt({
           name: user.name,
           email: user.email,
           avatar: user.avatar || "",
-          moderator: user.isModerator ?? true,
+          moderator: user.isModerator ?? false,
         },
         features: {
           recording: "true",

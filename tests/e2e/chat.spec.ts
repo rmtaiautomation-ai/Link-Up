@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -35,16 +36,12 @@ test.use({
 });
 
 async function signIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(DEMO_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, DEMO_PASSWORD);
 }
 
 async function openDirectChat(page: Page, otherName: RegExp) {
   await page.goto("/chats");
-  await page.getByRole("link", { name: otherName }).click();
+  await page.getByRole("button", { name: otherName }).click();
   await page.waitForURL(/\/chats\?c=/);
   await page.getByLabel("Type your message").waitFor({ state: "visible" });
   // The Realtime WebSocket subscription in ConversationView's effect needs a brief
@@ -70,9 +67,6 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page, "demo.admin@example.com");
   await openDirectChat(page, /Alan Turing/i);
-  await openDirectChat(page, /Construction Matchmaking/i).catch(() => {
-    // A team conversation may not exist yet for this account; not fatal to warm-up.
-  });
   await page.close();
 });
 
@@ -139,12 +133,12 @@ test.describe("Realtime messaging (spec §24, §25)", () => {
     const fromA = `e2e-${runId}-from-admin-${Date.now()}`;
     await pageA.getByLabel("Type your message").fill(fromA);
     await pageA.getByLabel("Type your message").press("Enter");
-    await expect(pageB.getByText(fromA)).toBeVisible({ timeout: 10_000 });
+    await expect(pageB.getByText(fromA, { exact: true })).toBeVisible({ timeout: 10_000 });
 
     const fromB = `e2e-${runId}-from-member-${Date.now()}`;
     await pageB.getByLabel("Type your message").fill(fromB);
     await pageB.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(fromB)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(fromB, { exact: true })).toBeVisible({ timeout: 10_000 });
   });
 
   test("Shift+Enter inserts a newline instead of sending", async () => {
@@ -160,8 +154,9 @@ test.describe("Realtime messaging (spec §24, §25)", () => {
     const text = `e2e-${runId}-delivery-${Date.now()}`;
     await pageA.getByLabel("Type your message").fill(text);
     await pageA.getByLabel("Type your message").press("Enter");
-    await expect(pageB.getByText(text)).toBeVisible({ timeout: 10_000 });
-    await expect(pageA.getByText("Delivered").last()).toBeVisible({ timeout: 10_000 });
+    await expect(pageB.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
+    const message = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+    await expect(message.getByRole("img", { name: "Delivered", exact: true })).toBeVisible({ timeout: 10_000 });
   });
 });
 
@@ -192,12 +187,11 @@ test.describe("Message actions (spec §13, §14, §15, §20, §21, §22)", () =>
     const text = `e2e-${runId}-react-${Date.now()}`;
     await pageB.getByLabel("Type your message").fill(text);
     await pageB.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(text)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    const bubble = pageA.locator("div", { hasText: text }).last();
-    await bubble.getByRole("button", { name: "Message actions" }).click();
-    await pageA.getByRole("menuitem", { name: "React" }).click();
-    await pageA.getByRole("button", { name: "Like" }).click();
+    const bubble = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+    await bubble.hover();
+    await bubble.getByRole("button", { name: "Like", exact: true }).click();
 
     await expect(pageB.getByText("1", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
   });
@@ -206,27 +200,27 @@ test.describe("Message actions (spec §13, §14, §15, §20, §21, §22)", () =>
     const original = `e2e-${runId}-edit-${Date.now()}`;
     await pageB.getByLabel("Type your message").fill(original);
     await pageB.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(original)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(original, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    await pageB.getByRole("button", { name: "Message actions" }).last().click();
+    await pageB.getByRole("button", { name: "Message options" }).last().click();
     await pageB.getByRole("menuitem", { name: "Edit" }).click();
     const edited = `${original}-edited`;
     const editBox = pageB.locator("textarea").last();
     await editBox.fill(edited);
     await editBox.press("Enter");
 
-    await expect(pageA.getByText(edited)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(edited, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(pageA.getByText("Edited", { exact: true })).toHaveCount(0);
   });
 
-  test("a participant cannot delete somebody else's message from the UI", async () => {
+  test("an Administrator with delete_any can access Delete for another participant's message", async () => {
     const text = `e2e-${runId}-notyours-${Date.now()}`;
     await pageB.getByLabel("Type your message").fill(text);
     await pageB.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(text)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    const bubbleOnA = pageA.locator("div", { hasText: text }).last();
-    await bubbleOnA.getByRole("button", { name: "Message actions" }).click();
+    const bubbleOnA = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+    await bubbleOnA.getByRole("button", { name: "Message options" }).click();
     // demo.admin holds messages.delete_any, so Delete IS present here — this proves
     // the grant, not its absence. The negative case (no permission at all) is proven
     // directly against the backend in tests/policy/chat.test.ts, with a token that
@@ -234,16 +228,18 @@ test.describe("Message actions (spec §13, §14, §15, §20, §21, §22)", () =>
     // grants sharing a conversation, which is exactly what tests/policy already covers
     // more precisely than a browser test could.
     await expect(pageA.getByRole("menuitem", { name: "Delete" }).last()).toBeVisible();
+    await bubbleOnA.getByRole("button", { name: "Message options" }).click();
+    await expect(pageA.getByRole("menu", { name: "Message options" })).toHaveCount(0);
   });
 
   test("the Primary-Admin-equivalent grant deletes another's message live for both sides (spec §22)", async () => {
     const text = `e2e-${runId}-admindelete-${Date.now()}`;
     await pageB.getByLabel("Type your message").fill(text);
     await pageB.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(text)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    const bubbleOnA = pageA.locator("div", { hasText: text }).last();
-    await bubbleOnA.getByRole("button", { name: "Message actions" }).click();
+    const bubbleOnA = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+    await bubbleOnA.getByRole("button", { name: "Message options" }).click();
     await pageA.getByRole("menuitem", { name: "Delete" }).last().click();
 
     // Scoped to the conversation region, not the whole page: the People rail's own
@@ -251,10 +247,10 @@ test.describe("Message actions (spec §13, §14, §15, §20, §21, §22)", () =>
     // from the page's initial load and does not live-update on a delete it wasn't
     // subscribed to — a separate, acceptable characteristic, not what spec §21's
     // "disappears completely" is actually asking this test to prove.
-    await expect(pageA.getByRole("region", { name: /Alan Turing/i }).getByText(text)).toHaveCount(0, {
+    await expect(pageA.getByRole("region", { name: /Alan Turing/i }).getByText(text, { exact: true })).toHaveCount(0, {
       timeout: 10_000,
     });
-    await expect(pageB.getByRole("region", { name: /Ada Lovelace/i }).getByText(text)).toHaveCount(0, {
+    await expect(pageB.getByRole("region", { name: /Ada Lovelace/i }).getByText(text, { exact: true })).toHaveCount(0, {
       timeout: 10_000,
     });
   });
@@ -263,16 +259,15 @@ test.describe("Message actions (spec §13, §14, §15, §20, §21, §22)", () =>
     const text = `e2e-${runId}-readaloud-${Date.now()}`;
     await pageA.getByLabel("Type your message").fill(text);
     await pageA.getByLabel("Type your message").press("Enter");
-    await expect(pageA.getByText(text)).toBeVisible({ timeout: 10_000 });
-    await expect(pageB.getByText(text)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(pageB.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    const bubbleOnB = pageB.locator("div", { hasText: text }).last();
-    await bubbleOnB.getByRole("button", { name: "Message actions" }).click();
-    await expect(pageB.getByRole("menuitem", { name: "Read Aloud" })).toHaveCount(0);
+    const bubbleOnB = pageB.locator("div.group").filter({ has: pageB.getByText(text, { exact: true }) });
+    await expect(bubbleOnB.getByRole("button", { name: "Read Aloud", exact: true })).toHaveCount(0);
 
-    const bubbleOnA = pageA.locator("div", { hasText: text }).last();
-    await bubbleOnA.getByRole("button", { name: "Message actions" }).click();
-    await expect(pageA.getByRole("menuitem", { name: "Read Aloud" }).last()).toBeVisible();
+    const bubbleOnA = pageA.locator("div.group").filter({ has: pageA.getByText(text, { exact: true }) });
+    await bubbleOnA.hover();
+    await expect(bubbleOnA.getByRole("button", { name: "Read Aloud", exact: true }).filter({ visible: true })).toBeVisible();
   });
 });
 
@@ -295,8 +290,8 @@ test.describe("Attachments (spec §11, §12)", () => {
       buffer: Buffer.from("attachment content for the e2e suite"),
     });
 
-    await expect(pageA.getByText(fileName)).toBeVisible({ timeout: 10_000 });
-    await expect(pageB.getByText(fileName)).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText(fileName, { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(pageB.getByText(fileName, { exact: true })).toBeVisible({ timeout: 10_000 });
 
     await ctxA.close();
     await ctxB.close();
@@ -306,9 +301,8 @@ test.describe("Attachments (spec §11, §12)", () => {
     await signIn(page, "demo.admin@example.com");
     await openDirectChat(page, /Alan Turing/i);
 
-    const bigPath = `/tmp/e2e-${runId}-huge.bin`;
+    const bigPath = test.info().outputPath(`e2e-${runId}-huge.bin`);
     writeFileSync(bigPath, Buffer.alloc(51 * 1024 * 1024, 1));
-
     await page.locator('input[type="file"]').setInputFiles(bigPath);
     await expect(page.getByText(/larger than/i)).toBeVisible({ timeout: 10_000 });
   });
@@ -396,7 +390,7 @@ test.describe("Offline behaviour (spec §39, §40)", () => {
     await expect(pageB.getByText(/could not be sent/i)).toBeVisible({ timeout: 5_000 });
 
     await ctxB.setOffline(false);
-    await expect(pageA.getByText(text)).toBeVisible({ timeout: 20_000 });
+    await expect(pageA.getByText(text, { exact: true })).toBeVisible({ timeout: 20_000 });
 
     await ctxA.close();
     await ctxB.close();
@@ -487,6 +481,6 @@ test.describe("Accessibility (spec §37, §38)", () => {
     const text = `e2e-${runId}-kbd-${Date.now()}`;
     await composer.fill(text);
     await composer.press("Enter");
-    await expect(page.getByText(text)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
   });
 });

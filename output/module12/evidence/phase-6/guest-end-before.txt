@@ -1,0 +1,33 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-guest.test.tsx
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (12) from .env.local // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/policy/module12-guest.test.tsx (1 test | 1 failed) 90ms
+   × an admitted guest keeps checking for the host ending the meeting 89ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-guest.test.tsx > an admitted guest keeps checking for the host ending the meeting
+AssertionError: expected null not to be null
+ ❯ tests/policy/module12-guest.test.tsx:14:72
+     12|   render(<GuestMeetingClient bookingUid="qa-booking" meeting={{ status…
+     13|   await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+     14|   expect(screen.queryByRole("heading", { name: "Meeting Ended" })).not…
+       |                                                                        ^
+     15| });
+     16|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  17:29:04
+   Duration  1.27s (transform 43ms, setup 28ms, import 163ms, tests 90ms, environment 831ms)
+

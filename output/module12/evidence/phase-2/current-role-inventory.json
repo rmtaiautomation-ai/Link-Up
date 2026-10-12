@@ -1,0 +1,174 @@
+{
+  "organization": "Robots Helper",
+  "configuredPrimaryAdminEmail": "robotshelper@gmail.com",
+  "activePrimaryAdminCount": 1,
+  "members": [
+    {
+      "memberId": "66cf136e-7fe3-471b-8a0b-490a7d113285",
+      "userId": "5e2f710b-572c-48b6-bd73-65ceeebfefb6",
+      "name": "Horace White",
+      "email": "robotshelper@gmail.com",
+      "role": "primary_admin",
+      "status": "active",
+      "explicitPermissions": []
+    },
+    {
+      "memberId": "ac33b176-7c2f-42d8-9ae6-1a2e3782a20c",
+      "userId": "eb1edb61-e003-44b6-9958-2e0414fd6ea7",
+      "name": "Ada Lovelace",
+      "email": "demo.admin@example.com",
+      "role": "administrator",
+      "status": "active",
+      "explicitPermissions": [
+        {
+          "granted": true,
+          "granted_at": "2026-10-12T08:45:58.074744+00:00",
+          "permission_key": "accessibility.read_aloud"
+        },
+        {
+          "granted": true,
+          "granted_at": "2026-10-12T08:45:58.260114+00:00",
+          "permission_key": "messages.delete_any"
+        }
+      ]
+    },
+    {
+      "memberId": "5be2dd40-18ef-49e5-b832-437799d2d13c",
+      "userId": "676ce2df-15c2-4b5f-9c38-85fc557a3e4c",
+      "name": "Rommel Tima",
+      "email": "rommeltima07@gmail.com",
+      "role": "administrator",
+      "status": "active",
+      "explicitPermissions": [
+        {
+          "granted": true,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "chat.save_to_drive"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.archive"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.create"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.manage_clients"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.manage_follow_ups"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.manage_members"
+        },
+        {
+          "granted": true,
+          "granted_at": "2026-10-07T13:55:00.513+00:00",
+          "permission_key": "accessibility.read_aloud"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-02T15:19:45.432+00:00",
+          "permission_key": "teams.rename"
+        }
+      ]
+    },
+    {
+      "memberId": "3856e981-fcf2-4fc7-bd0c-1a44dfdee64f",
+      "userId": "6ef5c000-c931-497a-9a41-ca81cba6855a",
+      "name": "Mike",
+      "email": "mike.robotshelper@gmail.com",
+      "role": "administrator",
+      "status": "active",
+      "explicitPermissions": [
+        {
+          "granted": true,
+          "granted_at": "2026-10-07T13:55:00.512+00:00",
+          "permission_key": "accessibility.read_aloud"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.manage_members"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.create"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.rename"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.archive"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.manage_clients"
+        },
+        {
+          "granted": false,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "teams.manage_follow_ups"
+        },
+        {
+          "granted": true,
+          "granted_at": "2026-10-05T15:20:27.82+00:00",
+          "permission_key": "chat.save_to_drive"
+        }
+      ]
+    },
+    {
+      "memberId": "5b1a454e-6780-4c17-a5d9-59c87e6c4713",
+      "userId": "57e579b4-7470-42e3-a69b-5ad8f47a0c41",
+      "name": "Grace Hopper",
+      "email": "demo.leader@example.com",
+      "role": "team_leader",
+      "status": "active",
+      "explicitPermissions": [
+        {
+          "granted": true,
+          "granted_at": "2026-10-12T08:45:58.863191+00:00",
+          "permission_key": "teams.manage_members"
+        },
+        {
+          "granted": true,
+          "granted_at": "2026-10-12T08:45:59.049479+00:00",
+          "permission_key": "members.invite"
+        }
+      ]
+    },
+    {
+      "memberId": "4ca9de73-2baa-42bb-b1cc-f89cf9a23e47",
+      "userId": "206859f5-4bc8-4b6d-a4fb-ea8264c04ddb",
+      "name": "Ivan Kent",
+      "email": "ivankent200417@gmail.com",
+      "role": "team_leader",
+      "status": "active",
+      "explicitPermissions": []
+    },
+    {
+      "memberId": "17868aca-2347-4c0f-a837-9eb51dd138a6",
+      "userId": "c4bfa84e-6ef8-4bdf-906f-73a3558d74f6",
+      "name": "Alan Turing",
+      "email": "demo.member@example.com",
+      "role": "team_member",
+      "status": "active",
+      "explicitPermissions": []
+    }
+  ]
+}

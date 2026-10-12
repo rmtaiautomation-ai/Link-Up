@@ -31,55 +31,53 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
   // Live unread notification count & realtime subscription
   useEffect(() => {
     const supabase = createClient();
-    let cleanupFn: (() => void) | undefined;
+    let cancelled = false;
 
-    async function setupNotifications() {
-      // Initial count
+    async function refreshUnreadCount() {
       const { count } = await supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
         .eq("user_id", viewer.userId)
         .is("read_at", null);
-
-      setUnreadCount(count ?? 0);
-
-      // Realtime subscription on notifications table
-      const channel = supabase
-        .channel(`topnav_notifications:${viewer.userId}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "notifications",
-            filter: `user_id=eq.${viewer.userId}`,
-          },
-          async (payload) => {
-            const { count: newCount } = await supabase
-              .from("notifications")
-              .select("id", { count: "exact", head: true })
-              .eq("user_id", viewer.userId)
-              .is("read_at", null);
-            setUnreadCount(newCount ?? 0);
-            
-            if (payload.eventType === "INSERT") {
-              playReceiveSound();
-            }
-          },
-        )
-        .subscribe();
-
-      cleanupFn = () => {
-        void supabase.removeChannel(channel);
-      };
+      if (!cancelled) setUnreadCount(count ?? 0);
     }
 
-    void setupNotifications();
+    const channel = supabase
+      .channel(`topnav_notifications:${viewer.userId}:${crypto.randomUUID()}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${viewer.userId}`,
+        },
+        (payload) => {
+          void refreshUnreadCount();
+          if (payload.eventType === "INSERT") playReceiveSound();
+        },
+      )
+      .subscribe();
+
+    void refreshUnreadCount();
 
     return () => {
-      cleanupFn?.();
+      cancelled = true;
+      void supabase.removeChannel(channel);
     };
-  }, [pathname, viewer.userId]);
+  }, [viewer.userId]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDropdownOpen(false);
+        document.getElementById("top-nav-notifications")?.focus();
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [dropdownOpen]);
 
   // Hide topnav in actual meeting rooms (e.g. /meetings/12345) but NOT on /meetings/clients pages
   if (pathname?.startsWith("/meetings/") && !pathname.startsWith("/meetings/clients")) return null;
@@ -89,20 +87,22 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
       id="top-bar"
       className="shrink-0 z-40 h-16 w-full border-b border-border bg-surface-raised shadow-[var(--shadow-card)]"
     >
-      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-6">
+      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Left Side */}
-        <Link href="/" className="flex items-center gap-4 hover:opacity-80 transition-opacity">
+        <Link href="/" aria-label="Team Dashboard" className="flex min-h-11 min-w-11 items-center gap-4 hover:opacity-80 transition-opacity">
           <Logo size={36} />
-          <span className="text-xl font-semibold text-text">Team Dashboard</span>
+          <span className="hidden sm:inline text-xl font-semibold text-text">Team Dashboard</span>
         </Link>
 
         {/* Right Side */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
           
           <div className="relative">
             <button
               id="top-nav-notifications"
+              aria-expanded={dropdownOpen}
+              aria-haspopup="dialog"
               aria-label={
                 unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
               }
@@ -113,7 +113,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
               {unreadCount > 0 && (
                 <span
                   id="top-nav-unread-count"
-                  className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white shadow-xs"
+                  className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1 text-base font-bold text-white shadow-xs"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
@@ -126,7 +126,7 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
                   className="fixed inset-0 z-40" 
                   onClick={() => setDropdownOpen(false)} 
                 />
-                <div className="absolute right-0 top-14 w-[360px] z-50">
+                <div role="dialog" aria-label="Notifications" className="fixed inset-x-4 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-[360px]">
                   <NotificationDropdown 
                     viewerId={viewer.userId} 
                     onClose={() => setDropdownOpen(false)} 

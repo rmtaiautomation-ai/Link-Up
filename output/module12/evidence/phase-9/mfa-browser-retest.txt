@@ -1,0 +1,12 @@
+
+> robots-helper@0.1.0 test:e2e
+> playwright test tests/e2e/module12-audit.spec.ts --grep administrator must enroll
+
+
+Running 1 test using 1 worker
+
+(node:26480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\module12-audit.spec.ts:29:5 › administrator must enroll in MFA before direct application access (4.4s)
+
+  1 passed (14.1s)

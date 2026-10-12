@@ -1,0 +1,91 @@
+{
+  "date": "2026-10-12",
+  "kind": "Read-only deployed schema availability; only identifier columns requested and no row content recorded",
+  "results": [
+    {
+      "table": "organizations",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "profiles",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "org_members",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "teams",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "team_members",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "meetings",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "call_signals",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "clients",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "client_follow_ups",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "client_notes",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "client_activities",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "invitations",
+      "available": false,
+      "errorCode": "PGRST205"
+    },
+    {
+      "table": "user_preferences",
+      "available": false,
+      "errorCode": "PGRST205"
+    },
+    {
+      "table": "org_integrations",
+      "available": false,
+      "errorCode": "PGRST205"
+    },
+    {
+      "table": "chat_saved_drive_docs",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "drive_routing_rules",
+      "available": true,
+      "errorCode": null
+    },
+    {
+      "table": "audit_log",
+      "available": true,
+      "errorCode": null
+    }
+  ]
+}

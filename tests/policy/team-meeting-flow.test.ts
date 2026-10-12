@@ -1,5 +1,6 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { getNotificationTargetHref } from "@/lib/notifications/types";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
 const TEAM_ID = "123e4567-e89b-12d3-a456-426614174000";
 const HOST_ID = "user-host-1";
@@ -20,7 +21,7 @@ let mockViewer = {
   fullName: "Host User",
 };
 
-let mockMembership = {
+const mockMembership = {
   orgId: "org-1",
   role: "member",
 };
@@ -111,7 +112,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         }
         return Promise.resolve({ data: payload, error: null });
       }),
-      select: vi.fn((cols: string) => ({
+      select: vi.fn(() => ({
         eq: vi.fn((col: string, val: any) => ({
           single: vi.fn(() => {
             if (table === "profiles") {
@@ -198,6 +199,14 @@ import {
 } from "@/lib/meetings/actions";
 
 describe("Team Meeting & Notification Flow Verification", () => {
+  test("repeating Start Meeting reuses the current team room", async () => {
+    const first = await createTeamMeeting(TEAM_ID);
+    const second = await createTeamMeeting(TEAM_ID);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect(second.data?.meetingId).toBe(first.data?.meetingId);
+    expect(mockMeetings.size).toBe(1);
+  });
   beforeEach(() => {
     mockNotifications.length = 0;
     mockMeetings.clear();
@@ -268,7 +277,7 @@ describe("Team Meeting & Notification Flow Verification", () => {
     // CRITICAL: Team meeting must NOT be ended by one member missing it
     const meetingAfterMiss = mockMeetings.get(meetingId);
     expect(meetingAfterMiss.status).toBe("active");
-    expect(meetingAfterMiss.ended_at).toBeUndefined();
+    expect(meetingAfterMiss.ended_at).toBeNull();
 
     // Verify Member 3 received a missed call notification
     const m3Notification = mockNotifications.find((n) => n.user_id === MEMBER_3_ID);
@@ -378,52 +387,19 @@ describe("Team Meeting & Notification Flow Verification", () => {
     }
   });
 
-  test("6. Meetings older than 2 hours are marked past and inactive", () => {
+  test("6. A scheduled meeting past its actual scheduled end is marked past", () => {
     const now = Date.now();
-    const meetingTime = now - (3 * 60 * 60 * 1000); // 3 hours ago
-
-    const m = {
-      id: "long-meeting-1",
-      status: "active" as string,
-      startsAt: new Date(meetingTime).toISOString(),
-      createdAt: new Date(meetingTime).toISOString(),
-      endedAt: null,
-    };
-
-    const isEnded = m.status === "ended";
-    const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-    const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
-    const isPast = !isEnded && !isMissed && isStale;
-    const isInactive = isEnded || isMissed || isPast;
-    const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;
-
-    // A meeting created/running > 2 hours ago is past and inactive
-    expect(isPast).toBe(true);
-    expect(isInactive).toBe(true);
-    expect(isActive).toBe(false);
+    expect(getMeetingDisplayStatus({
+      status: "scheduled", endsAt: new Date(now - 600_000).toISOString(),
+      startsAt: new Date(now - 2_400_000).toISOString(),
+    }, now)).toBe("past");
   });
 
-  test("7. Meetings within 2 hours remain active and joinable", () => {
+  test("7. A live meeting remains active beyond the old two-hour cutoff", () => {
     const now = Date.now();
-    const meetingTime = now - (30 * 60 * 1000); // 30 minutes ago
-
-    const m = {
-      id: "recent-meeting-1",
-      status: "active" as string,
-      startsAt: new Date(meetingTime).toISOString(),
-      createdAt: new Date(meetingTime).toISOString(),
-      endedAt: null,
-    };
-
-    const isEnded = m.status === "ended";
-    const isMissed = m.status === "missed" || m.status === "declined" || m.status === "cancelled";
-    const isStale = now - meetingTime > 2 * 60 * 60 * 1000;
-    const isPast = !isEnded && !isMissed && isStale;
-    const isInactive = isEnded || isMissed || isPast;
-    const isActive = (m.status === "active" || m.status === "ringing") && !isInactive;
-
-    expect(isPast).toBe(false);
-    expect(isInactive).toBe(false);
-    expect(isActive).toBe(true);
+    expect(getMeetingDisplayStatus({
+      status: "active", endedAt: null, endsAt: new Date(now - 7_200_000).toISOString(),
+      startsAt: new Date(now - 10_800_000).toISOString(),
+    }, now)).toBe("active");
   });
 });

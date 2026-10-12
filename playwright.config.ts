@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const requestedPort = process.env.PLAYWRIGHT_PORT ?? "3000";
+const playwrightPort = /^\d+$/.test(requestedPort) ? requestedPort : "3000";
+const baseURL = `http://localhost:${playwrightPort}`;
+
 /**
  * End-to-end and visual evidence.
  *
@@ -14,13 +18,13 @@ export default defineConfig({
   reporter: [["list"]],
   timeout: 60_000,
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL,
     ...devices["Desktop Chrome"],
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000/login",
+    command: `npm run dev -- --port ${playwrightPort}`,
+    url: `${baseURL}/login`,
     reuseExistingServer: true,
     timeout: 120_000,
   },

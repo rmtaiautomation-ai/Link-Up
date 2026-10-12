@@ -1,0 +1,40 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-jaas.test.ts
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (12) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/policy/module12-jaas.test.ts (2 tests | 1 failed) 50ms
+   × JaaS users are not moderators unless explicitly authorized 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-jaas.test.ts > JaaS users are not moderators unless explicitly authorized
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/policy/module12-jaas.test.ts:16:41
+     14|   expect(token).toBeTruthy();
+     15|   const claims = JSON.parse(Buffer.from(token!.split(".")[1]!, "base64…
+     16|   expect(claims.context.user.moderator).toBe(false);
+       |                                         ^
+     17|   expect(claims.room).toBe("qa-room");
+     18| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  17:08:14
+   Duration  263ms (transform 30ms, setup 33ms, import 23ms, tests 50ms, environment 0ms)
+

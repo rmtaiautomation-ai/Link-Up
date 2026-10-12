@@ -1,0 +1,2 @@
+Supabase read-only preflight HTTP 200
+Reachable: true

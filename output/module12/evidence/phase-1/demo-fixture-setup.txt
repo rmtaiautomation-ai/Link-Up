@@ -1,0 +1,12 @@
+
+> robots-helper@0.1.0 seed:demo
+> node scripts/seed-demo-users.mjs
+
+  demo.admin@example.com         administrator/active
+  demo.leader@example.com        team_leader/active
+  demo.member@example.com        team_member/active
+  demo.suspended@example.com     administrator/suspended
+  demo.invited@example.com       team_member/invited
+  demo.outsider@example.com      (no membership)
+
+Organization: Robots Helper

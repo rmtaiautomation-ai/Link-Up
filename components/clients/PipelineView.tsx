@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
-import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
@@ -30,7 +29,6 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
 };
 
 export function PipelineView({ clients }: { clients: Client[] }) {
-  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);

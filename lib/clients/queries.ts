@@ -83,17 +83,17 @@ export async function getClientById(clientId: string) {
       .single(),
     supabase
       .from("client_follow_ups")
-      .select("*, auth_users!assigned_to_id(full_name, email)")
+      .select("*")
       .eq("client_id", clientId)
       .order("due_date", { ascending: true }),
     supabase
       .from("client_notes")
-      .select("*, auth_users!author_id(full_name, email)")
+      .select("*")
       .eq("client_id", clientId)
       .order("created_at", { ascending: false }),
     supabase
       .from("client_activities")
-      .select("*, auth_users!author_id(full_name, email)")
+      .select("*")
       .eq("client_id", clientId)
       .order("created_at", { ascending: false }),
     supabase
@@ -106,6 +106,18 @@ export async function getClientById(clientId: string) {
   if (clientError || !clientData) {
     return { client: null, followUps: [], notes: [], activities: [], meetings: [] };
   }
+
+  // These ownership columns reference auth.users, which is not a public REST
+  // relationship. Resolve names through the same-ID public profiles under RLS.
+  const profileIds = [...new Set([
+    ...(followUpsData ?? []).map((row) => row.assigned_to_id),
+    ...(notesData ?? []).map((row) => row.author_id),
+    ...(activitiesData ?? []).map((row) => row.author_id),
+  ].filter((id): id is string => typeof id === "string"))];
+  const { data: profiles } = profileIds.length
+    ? await supabase.from("profiles").select("id, full_name, email").in("id", profileIds)
+    : { data: [] };
+  const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name ?? profile.email]));
 
   const client = {
     id: clientData.id,
@@ -133,7 +145,7 @@ export async function getClientById(clientId: string) {
     notes: r.notes,
     createdAt: r.created_at,
     completedAt: r.completed_at,
-    assignedToName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+    assignedToName: names.get(r.assigned_to_id) ?? null,
   })) as import("./types").ClientFollowUp[];
 
   const notes = (notesData || []).map((r: any) => ({
@@ -142,7 +154,7 @@ export async function getClientById(clientId: string) {
     authorId: r.author_id,
     text: r.text,
     createdAt: r.created_at,
-    authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+    authorName: names.get(r.author_id) ?? null,
   })) as import("./types").ClientNote[];
 
   const activities = (activitiesData || []).map((r: any) => ({
@@ -152,7 +164,7 @@ export async function getClientById(clientId: string) {
     type: r.type,
     details: r.details,
     createdAt: r.created_at,
-    authorName: r.auth_users?.full_name ?? r.auth_users?.email ?? null,
+    authorName: names.get(r.author_id) ?? null,
   })) as import("./types").ClientActivity[];
 
   const meetings = meetingsData || [];
@@ -174,18 +186,19 @@ export async function getOrgMembers() {
 
   const { data } = await supabase
     .from("org_members")
-    .select("user_id, auth_users!inner(full_name, email)")
+    .select("user_id, profiles!inner(full_name, email)")
     .eq("org_id", access.membership.orgId)
+    .eq("status", "active")
     .is("removed_at", null);
 
   return (data || []).map((row: any) => {
     // Determine the name
     let name = "Unknown";
-    if (row.auth_users) {
-      if (Array.isArray(row.auth_users)) {
-        name = row.auth_users[0]?.full_name || row.auth_users[0]?.email || "Unknown";
+    if (row.profiles) {
+      if (Array.isArray(row.profiles)) {
+        name = row.profiles[0]?.full_name || row.profiles[0]?.email || "Unknown";
       } else {
-        name = row.auth_users.full_name || row.auth_users.email || "Unknown";
+        name = row.profiles.full_name || row.profiles.email || "Unknown";
       }
     }
     return {

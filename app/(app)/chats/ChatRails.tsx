@@ -56,7 +56,8 @@ export function ChatRails({
               placeholder="Search Messenger"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-full border-none bg-chat-surface-fg/10 py-1.5 pl-9 pr-3 text-sm text-chat-sidebar-fg placeholder:text-chat-sidebar-muted focus:outline-none focus:ring-2 focus:ring-accent"
+              aria-label="Search Messenger"
+              className="min-h-11 w-full rounded-full border-none bg-chat-surface-fg/10 py-1.5 pl-9 pr-3 text-base text-chat-sidebar-fg placeholder:text-chat-sidebar-muted focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
         </div>
@@ -65,7 +66,7 @@ export function ChatRails({
         <div className="flex gap-2">
           <button
             onClick={() => setActiveTab("people")}
-            className={`rounded-full px-4 py-1.5 text-base font-medium transition-colors ${
+            className={`min-h-11 min-w-11 rounded-full px-4 py-1.5 text-base font-medium transition-colors ${
               activeTab === "people" 
                 ? "bg-chat-surface-fg/15 text-chat-surface-fg" 
                 : "text-chat-surface-muted hover:bg-chat-surface-fg/10"
@@ -75,7 +76,7 @@ export function ChatRails({
           </button>
           <button
             onClick={() => setActiveTab("teams")}
-            className={`rounded-full px-4 py-1.5 text-base font-medium transition-colors ${
+            className={`min-h-11 min-w-11 rounded-full px-4 py-1.5 text-base font-medium transition-colors ${
               activeTab === "teams" 
                 ? "bg-chat-surface-fg/15 text-chat-surface-fg" 
                 : "text-chat-surface-muted hover:bg-chat-surface-fg/10"

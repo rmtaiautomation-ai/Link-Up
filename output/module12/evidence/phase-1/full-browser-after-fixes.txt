@@ -1,0 +1,178 @@
+
+> robots-helper@0.1.0 test:e2e
+> playwright test --max-failures=8
+
+[WebServer] (node:23588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24732) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25364) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 103 tests using 1 worker
+
+(node:24000) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok   1 tests\e2e\auth-flow.spec.ts:46:5 › sign out clears the session and blocks further access — including the old token (4.4s)
+[WebServer] (node:2900) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25284) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24896) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12420) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] ⨯ Error: The destination stream closed early.
+[WebServer]     at ignore-listed frames {
+[WebServer]   digest: '3354731464'
+[WebServer] }
+  ok   2 tests\e2e\clients.spec.ts:44:5 › Follow-up automatically assigns, can be reassigned, and persists after refresh (11.5s)
+  ok   3 tests\e2e\dashboard.spec.ts:37:5 › the six home cards exist, in order (2.7s)
+  ok   4 tests\e2e\dashboard.spec.ts:49:5 › the home page has the top bar and the title, and no nav links at all (2.9s)
+  ok   5 tests\e2e\dashboard.spec.ts:62:7 › layout — two columns on desktop/tablet, one on phone › 1440px: the second card sits beside the first, not below it (3.4s)
+  ok   6 tests\e2e\dashboard.spec.ts:76:7 › layout — two columns on desktop/tablet, one on phone › 768px: still two columns (2.6s)
+  ok   7 tests\e2e\dashboard.spec.ts:87:7 › layout — two columns on desktop/tablet, one on phone › 375px: one column — the second card is below the first, not beside it (2.8s)
+  ok   8 tests\e2e\dashboard.spec.ts:101:5 › the four cards with a real page are one whole clickable link, the other two are not (2.6s)
+[WebServer] ⨯ Error: The destination stream closed early.
+[WebServer]     at ignore-listed frames {
+[WebServer]   digest: '3354731464'
+[WebServer] }
+  ok   9 tests\e2e\dashboard.spec.ts:129:5 › clicking the Teams card opens the Teams page (3.1s)
+  ok  10 tests\e2e\dashboard.spec.ts:136:5 › Quotes has four sample rows and live cards show at most four records (3.0s)
+  ok  11 tests\e2e\dashboard.spec.ts:160:5 › the Settings icon in the top bar opens the Settings page (3.6s)
+  ok  12 tests\e2e\dashboard.spec.ts:177:5 › the Chats card opens the real chat screen, which links back to the home grid (5.7s)
+  ok  13 tests\e2e\dashboard.spec.ts:191:7 › accessibility — keyboard and target size › every enabled button and link has a real accessible name (3.2s)
+  ok  14 tests\e2e\dashboard.spec.ts:203:7 › accessibility — keyboard and target size › every enabled interactive control clears the 44x44 target size (2.6s)
+  ok  15 tests\e2e\dashboard.spec.ts:214:7 › accessibility — keyboard and target size › the top bar's theme toggle and Settings link are named and sized correctly (2.6s)
+  ok  16 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — phone 375px — light (2.6s)
+  ok  17 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — tablet 768px — light (2.8s)
+  ok  18 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — desktop 1440px — light (2.6s)
+  ok  19 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — phone 375px — dark (3.0s)
+  ok  20 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — tablet 768px — dark (3.4s)
+  ok  21 tests\e2e\evidence.spec.ts:43:9 › dashboard evidence — desktop 1440px — dark (2.6s)
+  ok  22 tests\e2e\module11-read-aloud.spec.ts:248:7 › Module 11 real-browser authorization matrix › the database Primary Admin receives automatic access (4.6s)
+  ok  23 tests\e2e\module11-read-aloud.spec.ts:254:7 › Module 11 real-browser authorization matrix › an Administrator with the explicit grant receives access (4.0s)
+  ok  24 tests\e2e\module11-read-aloud.spec.ts:260:7 › Module 11 real-browser authorization matrix › removing the Administrator grant removes every control (5.6s)
+  ok  25 tests\e2e\module11-read-aloud.spec.ts:282:7 › Module 11 real-browser authorization matrix › an Administrator without the grant receives no control (4.6s)
+  ok  26 tests\e2e\module11-read-aloud.spec.ts:292:9 › Module 11 real-browser authorization matrix › Team Leader receives no control (3.1s)
+  ok  27 tests\e2e\module11-read-aloud.spec.ts:292:9 › Module 11 real-browser authorization matrix › Team Member receives no control (3.3s)
+  ok  28 tests\e2e\module11-read-aloud.spec.ts:299:7 › Module 11 real-browser authorization matrix › guest/client pages contain no Read Aloud control (348ms)
+  x   29 tests\e2e\module11-read-aloud.spec.ts:307:7 › authorized area coverage at 375px mobile (10.8s)
+(node:25372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   30 tests\e2e\module11-read-aloud.spec.ts:307:7 › authorized area coverage at 768px tablet (11.5s)
+(node:3872) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   31 tests\e2e\module11-read-aloud.spec.ts:307:7 › authorized area coverage at 1440px desktop (10.9s)
+(node:24552) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  32 tests\e2e\notifications.spec.ts:19:7 › Module 5: Notifications Screen & User Experience › Dashboard Notifications card links to /notifications (6.2s)
+  ok  33 tests\e2e\notifications.spec.ts:28:7 › Module 5: Notifications Screen & User Experience › top bar notification bell opens the notifications dropdown (4.2s)
+  ok  34 tests\e2e\notifications.spec.ts:36:7 › Module 5: Notifications Screen & User Experience › Notifications page displays filter tabs and preferences toggle (3.8s)
+  ok  35 tests\e2e\notifications.spec.ts:60:7 › Module 5: Notifications Screen & User Experience › Filter tabs toggle view between All and Unread (3.8s)
+  ok  36 tests\e2e\notifications.spec.ts:73:7 › Module 5: Notifications Screen & User Experience › Offline status recovery banner renders when offline (3.8s)
+  ok  37 tests\e2e\notifications.spec.ts:89:7 › Module 5: Notifications Screen & User Experience › Responsive layout: no horizontal overflow across 375, 768, 1440 viewports (6.9s)
+  ok  38 tests\e2e\notifications.spec.ts:102:7 › Module 5: Notifications Screen & User Experience › Theme toggle: supports light and dark modes without broken styles (5.4s)
+  ok  39 tests\e2e\people-teams.spec.ts:82:5 › the People directory shows each person once with role, status, and teams (3.9s)
+  ok  40 tests\e2e\people-teams.spec.ts:107:5 › the Teams list shows name, member count, leader, and Active status (4.7s)
+[WebServer] (node:24236) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2788) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  41 tests\e2e\people-teams.spec.ts:119:5 › an authorized admin can create, rename, archive, and restore a team (16.1s)
+[WebServer] (node:24740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25160) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:22836) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  42 tests\e2e\people-teams.spec.ts:153:5 › adding then removing someone from a team leaves them in People (spec §6/§18) (17.4s)
+[WebServer] (node:25112) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  43 tests\e2e\people-teams.spec.ts:184:5 › someone with no permission sees no admin controls (spec §12/§26) (6.2s)
+  x   44 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › phone 375px — light (4.6s)
+(node:24180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  45 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › tablet 768px — light (12.1s)
+  ok  46 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › desktop 1440px — light (10.8s)
+  x   47 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › phone 375px — dark (4.7s)
+(node:6840) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  48 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › tablet 768px — dark (10.2s)
+  ok  49 tests\e2e\people-teams.spec.ts:210:11 › responsive — People & Teams at 375 / 768 / 1440, both themes › desktop 1440px — dark (11.4s)
+[WebServer] (node:276) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23964) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2168) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:17444) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  50 tests\e2e\people-teams.spec.ts:252:5 › evidence — team detail with a leader, and the archived section (15.9s)
+  x   51 tests\e2e\people-teams.spec.ts:280:5 › accessibility — every enabled control has a name and clears 44x44 (5.4s)
+(node:12676) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  52 tests\e2e\responsive.spec.ts:108:9 › login — phone 375px — light (379ms)
+  ok  53 tests\e2e\responsive.spec.ts:122:9 › app shell — phone 375px — light (3.3s)
+  ok  54 tests\e2e\responsive.spec.ts:108:9 › login — tablet 768px — light (342ms)
+  ok  55 tests\e2e\responsive.spec.ts:122:9 › app shell — tablet 768px — light (3.0s)
+  ok  56 tests\e2e\responsive.spec.ts:108:9 › login — desktop 1440px — light (353ms)
+  ok  57 tests\e2e\responsive.spec.ts:122:9 › app shell — desktop 1440px — light (2.6s)
+  ok  58 tests\e2e\responsive.spec.ts:108:9 › login — phone 375px — dark (341ms)
+  ok  59 tests\e2e\responsive.spec.ts:122:9 › app shell — phone 375px — dark (2.6s)
+  ok  60 tests\e2e\responsive.spec.ts:108:9 › login — tablet 768px — dark (359ms)
+  ok  61 tests\e2e\responsive.spec.ts:122:9 › app shell — tablet 768px — dark (3.2s)
+  ok  62 tests\e2e\responsive.spec.ts:108:9 › login — desktop 1440px — dark (339ms)
+  ok  63 tests\e2e\responsive.spec.ts:122:9 › app shell — desktop 1440px — dark (2.6s)
+  ok  64 tests\e2e\responsive.spec.ts:142:5 › the theme toggle actually switches the rendered colours (453ms)
+  ok  65 tests\e2e\responsive.spec.ts:165:5 › an explicit theme choice survives a reload without flashing (441ms)
+  ok  66 tests\e2e\responsive.spec.ts:173:5 › with no stored preference, the app defaults to dark (294ms)
+  ok  67 tests\e2e\responsive.spec.ts:186:5 › keyboard users can reach and use the skip link (310ms)
+  ok  68 tests\e2e\topnav.spec.ts:34:5 › visible by default, with the logo, theme toggle, and Settings — no nav links (3.2s)
+  ok  69 tests\e2e\topnav.spec.ts:47:5 › header controls remain available while main content scrolls (3.0s)
+  ok  70 tests\e2e\topnav.spec.ts:60:5 › stays visible near the top of the page even while scrolling down (2.9s)
+  ok  71 tests\e2e\topnav.spec.ts:74:5 › header stays available after scrolling and navigating to a new page (2.8s)
+[WebServer] ⨯ Error: The destination stream closed early.
+[WebServer]     at ignore-listed frames {
+[WebServer]   digest: '3354731464'
+[WebServer] }
+(node:16496) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   72 tests\e2e\chat.spec.ts:135:7 › Realtime messaging (spec §24, §25) › a message sent by one party appears live for the other, no reload, both directions (0ms)
+  -   73 tests\e2e\chat.spec.ts:147:7 › Realtime messaging (spec §24, §25) › Shift+Enter inserts a newline instead of sending
+  -   74 tests\e2e\chat.spec.ts:156:7 › Realtime messaging (spec §24, §25) › delivery status shows Sent then Delivered, driven by the recipient's own device
+  -   75 tests\e2e\chat.spec.ts:188:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › a reaction posted by one party appears live for the other (spec §13)
+  -   76 tests\e2e\chat.spec.ts:202:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › editing a message updates it live for the other party with no 'Edited' label (spec §20)
+  -   77 tests\e2e\chat.spec.ts:219:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › a participant cannot delete somebody else's message from the UI
+  -   78 tests\e2e\chat.spec.ts:236:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › the Primary-Admin-equivalent grant deletes another's message live for both sides (spec §22)
+  -   79 tests\e2e\chat.spec.ts:259:7 › Message actions (spec §13, §14, §15, §20, §21, §22) › Read Aloud is absent for a non-holder and present for the permission holder (spec §15)
+  -   80 tests\e2e\chat.spec.ts:278:7 › Attachments (spec §11, §12) › a real file attaches and appears live for the other party
+  -   81 tests\e2e\chat.spec.ts:302:7 › Attachments (spec §11, §12) › a file over the size cap is rejected with a plain-language error
+  -   82 tests\e2e\chat.spec.ts:313:7 › Attachments (spec §11, §12) › a disguised executable is rejected by its actual bytes, not its extension
+  -   83 tests\e2e\chat.spec.ts:331:7 › Voice messages (spec §17, §18, §19) › record, preview, send, and play back — both sides see it live
+  -   84 tests\e2e\chat.spec.ts:358:7 › Voice messages (spec §17, §18, §19) › discarding a recording sends nothing
+  -   85 tests\e2e\chat.spec.ts:377:7 › Offline behaviour (spec §39, §40) › a message typed offline is queued, not lost, and sends automatically on reconnect
+  -   86 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › phone 375px — light
+  -   87 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › tablet 768px — light
+  -   88 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — light
+  -   89 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › phone 375px — dark
+  -   90 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › tablet 768px — dark
+  -   91 tests\e2e\chat.spec.ts:411:11 › Responsive — Chats at 375 / 768 / 1440, both themes › desktop 1440px — dark
+  -   92 tests\e2e\chat.spec.ts:457:7 › Accessibility (spec §37, §38) › every enabled control on /chats has an accessible name and clears 44×44
+  -   93 tests\e2e\chat.spec.ts:476:7 › Accessibility (spec §37, §38) › the composer and Send are keyboard reachable and usable
+(node:23764) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  94 tests\e2e\module12-audit.spec.ts:13:5 › anonymous direct URLs cannot reach internal pages (1.2s)
+  ok  95 tests\e2e\module12-audit.spec.ts:20:5 › administrator must enroll in MFA before direct application access (4.6s)
+  ok  96 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 375px light (19.0s)
+  ok  97 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 375px dark (19.0s)
+  ok  98 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 768px light (17.3s)
+  ok  99 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 768px dark (16.6s)
+  ok 100 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 1440px light (16.7s)
+  ok 101 tests\e2e\module12-audit.spec.ts:37:9 › Primary Admin application areas 1440px dark (16.9s)
+  ok 102 tests\e2e\module12-audit.spec.ts:61:5 › Team Member has no Read Aloud controls across application areas (11.5s)
+  ok 103 tests\e2e\module12-audit.spec.ts:70:5 › header controls are named and sized for keyboard and touch use (2.8s)

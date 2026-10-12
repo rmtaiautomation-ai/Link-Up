@@ -1,0 +1,44 @@
+
+> robots-helper@0.1.0 test
+> vitest run tests/policy/module12-database.test.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-database.test.ts
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (12) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/policy/module12-database.test.ts (5 tests | 1 failed) 10010ms
+     × an MFA-verified host can create and receive their own meeting row 312ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-database.test.ts > Module 12 direct database security boundaries > an MFA-verified host can create and receive their own meeting row
+AssertionError: Verified host insert/RETURNING must remain authorized: expected '42501' to be null
+
+- Expected:
+null
+
++ Received:
+"42501"
+
+ ❯ tests/policy/module12-database.test.ts:34:90
+     32|       starts_at: new Date().toISOString(), ends_at: new Date(Date.now(…
+     33|     }).select("id").single();
+     34|     expect(error?.code ?? null, "Verified host insert/RETURNING must r…
+       |                                                                                          ^
+     35|     expect(data?.id).toBeTruthy();
+     36|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  21:44:25
+   Duration  10.30s (transform 41ms, setup 33ms, import 92ms, tests 10.01s, environment 0ms)
+

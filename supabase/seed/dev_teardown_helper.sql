@@ -2,7 +2,7 @@
 --
 -- WHY THIS IS NEEDED
 --
--- The Phase 3 tests create throwaway organizations, each with a Primary Admin. Tearing
+-- The database-backed tests create throwaway organizations, each with a Primary Admin. Tearing
 -- them down is blocked by the protection trigger, which refuses to delete a Primary
 -- Admin row no matter who asks — including the service-role key. That refusal is the
 -- feature working correctly, so the fix is not to weaken the trigger but to give the
@@ -42,28 +42,52 @@ begin
   delete from public.member_permissions
   where org_member_id in (select id from public.org_members where org_id = any(v_org_ids));
 
-  -- Conversations go BEFORE teams: Module 4 gave a team conversation a team_id foreign
-  -- key, so deleting a test team while its conversation still exists is a constraint
-  -- violation that would break teardown for the whole suite. Child rows first as always;
-  -- reactions, attachments, voice rows and delivery receipts all cascade from messages.
+  -- Module 10 records point at both organizations and messages, so remove them before
+  -- the chat rows. Message reactions, attachments, voice rows and delivery receipts
+  -- cascade from messages.
+  delete from public.chat_saved_drive_docs where org_id = any(v_org_ids);
+
+  -- Conversations go before teams because team conversations retain a team_id foreign
+  -- key. Deleting the conversations first also removes all message-owned child rows.
   delete from public.messages
   where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
   delete from public.conversation_participants
   where conversation_id in (select id from public.conversations where org_id = any(v_org_ids));
   delete from public.conversations where org_id = any(v_org_ids);
 
-  delete from public.team_members
-  where team_id in (select id from public.teams where org_id = any(v_org_ids));
-
-  delete from public.teams where org_id = any(v_org_ids);
-
+  -- Meetings can reference both a team and a CRM client. Remove every meeting-owned
+  -- row before either parent is removed.
+  delete from public.call_signals
+  where meeting_id in (select id from public.meetings where org_id = any(v_org_ids));
   delete from public.meeting_participants
   where meeting_id in (select id from public.meetings where org_id = any(v_org_ids));
   delete from public.meetings where org_id = any(v_org_ids);
 
   delete from public.client_bookings where org_id = any(v_org_ids);
-  delete from public.client_follow_ups where org_id = any(v_org_ids);
+
+  -- Module 8 removed client_follow_ups.org_id. Follow-ups, notes, and activities now
+  -- inherit organization ownership through client_id -> clients.org_id.
+  delete from public.client_follow_ups
+  where client_id in (select id from public.clients where org_id = any(v_org_ids));
+  delete from public.client_notes
+  where client_id in (select id from public.clients where org_id = any(v_org_ids));
+  delete from public.client_activities
+  where client_id in (select id from public.clients where org_id = any(v_org_ids));
+  delete from public.clients where org_id = any(v_org_ids);
+
+  -- These organization records can retain team or organization foreign keys.
+  delete from public.booking_type_mappings where org_id = any(v_org_ids);
+  delete from public.drive_routing_rules where org_id = any(v_org_ids);
+
+  delete from public.team_members
+  where team_id in (select id from public.teams where org_id = any(v_org_ids));
+  delete from public.teams where org_id = any(v_org_ids);
+
   delete from public.notifications where org_id = any(v_org_ids);
+  delete from public.notification_preferences
+  where user_id in (
+    select id from auth.users where email like 'rh-test-%@example.com'
+  );
 
   delete from public.org_members where org_id = any(v_org_ids);
 

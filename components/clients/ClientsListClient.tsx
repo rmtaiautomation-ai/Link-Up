@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import type { Client, PipelineStage } from "@/lib/clients/types";
 import { formatPipelineStage } from "@/lib/clients/format";
@@ -11,7 +10,6 @@ import { PipelineView } from "./PipelineView";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientsListClient({ initialClients }: { initialClients: Client[] }) {
-  const router = useRouter();
   const [clients, setClients] = useState<Client[]>(initialClients);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived">("active");

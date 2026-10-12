@@ -70,7 +70,7 @@ export function MeetingRoom({
     if (!controls) return;
     setIsEnding(true);
     if (apiRef.current) {
-      apiRef.current.executeCommand("hangup");
+      apiRef.current.executeCommand("endConference");
     }
     await controls.onEndMeeting();
     onLeave();

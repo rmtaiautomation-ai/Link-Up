@@ -40,19 +40,20 @@
   --color-warning: #b54708;
   --color-warning-bg: #fffaeb;
 
-  /* Home-card identity colours */
-  --color-card-meetings: #91a7ff;
-  --color-card-notification: #ff8fa3;
-  --color-card-teams: #66d9e8;
-  --color-card-followups: #ffa94d;
-  --color-card-quotes: #69db7c;
-  --color-card-chats: #e599f7;
+  /* Home-card identity colours. Each clears 5.3:1 against the light page/card
+     surfaces so the borders and icons remain visible for low-vision users. */
+  --color-card-meetings: #3b5bdb;
+  --color-card-notification: #c2255c;
+  --color-card-teams: #0a6e80;
+  --color-card-followups: #b8410a;
+  --color-card-quotes: #1f7a34;
+  --color-card-chats: #9c36b5;
 
   /* Chat */
   --color-chat-surface: #0b0e11;
   --color-chat-surface-fg: #ffffff;
   --color-chat-surface-muted: #9aa8a6;
-  --color-chat-border: #ccd0d5;
+  --color-chat-border: #5c726d;
   --color-chat-app-bg: #f0f2f5;
   --color-chat-bubble-own: #0066CC;
   --color-chat-bubble-own-fg: #ffffff;

@@ -1,0 +1,152 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-meeting-leave.test.tsx
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (12) from .env.local // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/policy/module12-meeting-leave.test.tsx (2 tests | 1 failed) 1117ms
+   × host leaving an internal meeting records the end for all participants 1108ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-meeting-leave.test.tsx > host leaving an internal meeting records the end for all participants
+AssertionError: expected "vi.fn()" to be called with arguments: [ 'qa-meeting' ]
+
+Number of calls: 0
+
+
+Ignored nodes: comments, script, style
+<html>
+  <head />
+  <body>
+    <div>
+      <div
+        class="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white relative overflow-hidden"
+      >
+        <div
+          class="absolute inset-0 bg-radial from-slate-900/60 via-slate-950 to-slate-950 pointer-events-none"
+        />
+        <div
+          class="relative z-10 max-w-md w-full flex flex-col items-center"
+        >
+          <div
+            class="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/10 text-red-400 mb-6 border border-red-500/20 shadow-lg shadow-red-950/30 animate-in zoom-in-95"
+          >
+            <svg
+              aria-hidden="true"
+              class="rotate-[135deg]"
+              fill="none"
+              focusable="false"
+              height="36"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+              width="36"
+            >
+              <path
+                d="M4 5c0-1.1.9-2 2-2h1.5l1.7 4.5-1.9 1.6a12 12 0 0 0 6.6 6.6l1.6-1.9L20 15.5V17c0 1.1-.9 2-2 2h-1C10.4 19 5 13.6 5 7V6Z"
+              />
+            </svg>
+          </div>
+          <h1
+            class="text-3xl font-bold tracking-tight mb-2"
+          >
+            Meeting Ended by Host
+          </h1>
+          <p
+            class="text-slate-400 text-base mb-6 leading-relaxed"
+          >
+            The host has concluded this meeting for all participants.
+          </p>
+          <div
+            class="w-full mb-6 p-4 rounded-xl border border-slate-800 bg-slate-900/80 backdrop-blur-sm text-sm"
+          >
+            <div
+              class="flex items-center justify-between gap-3"
+            >
+              <div
+                class="flex items-center gap-2.5 text-slate-300"
+              >
+                <span
+                  class="relative flex h-2.5 w-2.5"
+                >
+                  <span
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
+                  />
+                  <span
+                    class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"
+                  />
+                </span>
+                <span>
+                  Closing tab in 
+                  <strong
+                    class="text-white font-semibold font-mono"
+                  >
+                    3
+                    s
+                  </strong>
+                  ...
+                </span>
+              </div>
+              <button
+                class="text-xs text-slate-400 hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
+                type="button"
+              >
+                Stay on page
+              </button>
+            </div>
+          </div>
+          <div
+            class="flex flex-col sm:flex-row items-center gap-3 w-full"
+          >
+            <button
+              class="w-full flex-1 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold px-5 py-3 shadow-lg shadow-red-950/40 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+              type="button"
+            >
+              <span>
+                Close Tab
+              </span>
+              <span
+                aria-hidden="true"
+                class="text-xs opacity-75 font-mono"
+              >
+                ✕
+              </span>
+            </button>
+            <button
+              class="w-full flex-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-medium px-5 py-3 border border-slate-800 transition-colors cursor-pointer"
+              type="button"
+            >
+              Return to Dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+ ❯ tests/policy/module12-meeting-leave.test.tsx:22:35
+     20|   render(<MeetingPageClient meetingId="qa-meeting" roomId="qa-room" di…
+     21|   fireEvent.click(screen.getByRole("button", { name: "QA Leave" }));
+     22|   await waitFor(() => expect(end).toHaveBeenCalledWith("qa-meeting"));
+       |                                   ^
+     23| });
+     24| test("a non-host leaving a team meeting does not end it for everyone",…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  17:11:53
+   Duration  2.45s (transform 59ms, setup 28ms, import 180ms, tests 1.12s, environment 939ms)
+

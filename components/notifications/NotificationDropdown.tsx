@@ -66,7 +66,6 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
           void markAllNotificationsRead().catch(() => {});
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const formatted = data.map((row: any) => {
           const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
           return {
@@ -121,7 +120,7 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
          onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <h2 className="text-[24px] font-bold text-[#e4e6eb]">Notifications</h2>
-        <button className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors text-[#b0b3b8]">
+        <button aria-label="Close notifications" onClick={onClose} className="h-11 w-11 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors text-[#b0b3b8]">
           <MoreIcon width={20} height={20} />
         </button>
       </div>
@@ -129,13 +128,13 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
       <div className="flex px-4 gap-2 pb-2">
         <button 
           onClick={() => setFilter("all")}
-          className={`px-3 py-1.5 rounded-full text-[15px] font-semibold transition-colors ${filter === "all" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
+          className={`min-h-11 px-3 py-1.5 rounded-full text-base font-semibold transition-colors ${filter === "all" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
         >
           All
         </button>
         <button 
           onClick={() => setFilter("unread")}
-          className={`px-3 py-1.5 rounded-full text-[15px] font-semibold transition-colors ${filter === "unread" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
+          className={`min-h-11 px-3 py-1.5 rounded-full text-base font-semibold transition-colors ${filter === "unread" ? "bg-[#2d88ff]/20 text-[#2d88ff]" : "hover:bg-white/10 text-[#e4e6eb]"}`}
         >
           Unread
         </button>

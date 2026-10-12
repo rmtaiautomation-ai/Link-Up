@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -27,11 +28,7 @@ config({ path: ".env.local", quiet: true });
 const DEMO_PASSWORD = "RobotsHelper!2026";
 
 async function signIn(page: Page, email = "demo.admin@example.com", password = DEMO_PASSWORD) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, password);
 }
 
 const CARDS = ["Meetings", "Notification", "Teams", "Follow-ups", "Quotes", "Chats"] as const;
@@ -57,7 +54,7 @@ test("the home page has the top bar and the title, and no nav links at all", asy
   await expect(page.getByRole("link", { name: "Meetings", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation")).toHaveCount(0);
 
-  await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -136,20 +133,20 @@ test("clicking the Teams card opens the Teams page", async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-test("the sample-data cards carry four rows so they are one size", async ({ page }) => {
+test("Quotes has four sample rows and live cards show at most four records", async ({ page }) => {
   await signIn(page);
   // Only Notification and Quotes are still hand-written sample rows. Chats moved to the
   // live group in Module 4 (spec §2) — it now reads getRecentChats(), so its row count
   // is however many real conversations the signed-in account actually has (capped at 4),
   // the same as Teams, Meetings and Follow-ups always were.
-  for (const name of ["Notification", "Quotes"]) {
+  for (const name of ["Quotes"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
     await expect(card.locator("li")).toHaveCount(4);
   }
 
-  for (const name of ["Teams", "Meetings", "Follow-ups", "Chats"]) {
+  for (const name of ["Notification", "Teams", "Meetings", "Follow-ups", "Chats"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });
@@ -183,10 +180,10 @@ test("the Chats card opens the real chat screen, which links back to the home gr
   await signIn(page);
   await page.getByRole("link", { name: "Open Chats", exact: true }).click();
   await page.waitForURL("/chats");
-  await expect(page.getByRole("navigation", { name: "Chats" })).toBeVisible();
-  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Team Dashboard", exact: true }).click();
   await page.waitForURL("/");
-  await expect(page.getByRole("heading", { name: "RH TEAM DASHBOARD" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------

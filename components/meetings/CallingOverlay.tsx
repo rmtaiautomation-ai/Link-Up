@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cancelCall, missCall } from "@/lib/meetings/actions";
@@ -111,14 +112,12 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
           if (remaining > 0) {
             timeoutRef.current = setTimeout(() => {
               missCall(data.id);
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-router.replace(returnTo as any);
+              router.replace(returnTo as Route);
             }, remaining);
           } else {
             // Already expired
             missCall(data.id);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-router.replace(returnTo as any);
+            router.replace(returnTo as Route);
           }
         }
       }
@@ -161,8 +160,7 @@ router.replace(returnTo as any);
     if (!signal) return;
     setIsCancelling(true);
     await cancelCall(signal.id);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-router.replace(returnTo as any);
+    router.replace(returnTo as Route);
   };
 
   return (
@@ -192,7 +190,6 @@ router.replace(returnTo as any);
         </button>
       ) : (
         <button
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           onClick={() => {
             try {
               if (window.opener && !window.opener.closed) {
@@ -202,7 +199,7 @@ router.replace(returnTo as any);
               // Ignore cross-origin opener errors
             }
             window.close();
-            router.replace(returnTo as any);
+            router.replace(returnTo as Route);
           }}
           className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors cursor-pointer"
         >

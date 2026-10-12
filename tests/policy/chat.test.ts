@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, describe, expect, test } from "vitest";
 import { admin, anon, buildWorld, tearDownWorld, type World } from "./fixtures";
+import { totp } from "../totp";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -159,9 +160,22 @@ async function makeNarrowMember(
   });
   if (signInError || !session.session) throw new Error(`makeNarrowMember signin: ${signInError?.message}`);
 
+  let accessToken = session.session.access_token;
+  if (role === "administrator") {
+    const { data: factor, error: enrollError } = await signIn.auth.mfa.enroll({ factorType: "totp" });
+    if (enrollError || !factor) throw new Error("Could not enroll the disposable granted Admin's MFA factor.");
+    const { error: verifyError } = await signIn.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) });
+    if (verifyError) throw new Error(`Granted Admin MFA verification failed (${verifyError.code}).`);
+    const { error: markError } = await signIn.rpc("mark_mfa_enrolled");
+    if (markError) throw new Error(`Granted Admin MFA marker failed (${markError.code}).`);
+    const { data: verified } = await signIn.auth.getSession();
+    if (!verified.session) throw new Error("Granted Admin's verified session missing.");
+    accessToken = verified.session.access_token;
+  }
+
   const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: `Bearer ${session.session.access_token}` } },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
   });
 
   return { userId: authUser.user.id, memberId: member.id, client };

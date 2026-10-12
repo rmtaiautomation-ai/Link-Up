@@ -32,6 +32,7 @@ import { TeamMeetingNotice } from "@/components/meetings/TeamMeetingNotice";
 import { playSendSound, playReceiveSound } from "@/lib/chat/sounds";
 import { SaveToDriveModal } from "./SaveToDriveModal";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { useOnlineStatus } from "@/lib/use-online-status";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -91,10 +92,7 @@ export function ConversationView({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Spec §39: offline detection, an indication, and automatic reconnect.
-  // Lazy initializer rather than an effect: SSR has no `navigator`, but the browser
-  // does by the time this component's initial render actually runs client-side, so
-  // there is no real "wrong for a frame" state to correct via an effect afterward.
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const isOnline = useOnlineStatus();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
@@ -120,17 +118,6 @@ export function ConversationView({
       if (result.ok) setAttachmentUrls((prev) => ({ ...prev, ...result.urls }));
     });
   }, [messages]);
-
-  useEffect(() => {
-    const goOnline = () => setIsOnline(true);
-    const goOffline = () => setIsOnline(false);
-    window.addEventListener("online", goOnline);
-    window.addEventListener("offline", goOffline);
-    return () => {
-      window.removeEventListener("online", goOnline);
-      window.removeEventListener("offline", goOffline);
-    };
-  }, []);
 
   /**
    * Renders a just-sent message immediately rather than waiting for it to echo back
@@ -413,7 +400,7 @@ export function ConversationView({
           )}
           <div className="flex flex-col min-w-0">
             <h1 className="text-lg font-semibold leading-tight truncate">{title}</h1>
-            <span className="text-[13px] text-chat-surface-muted leading-tight">Active now</span>
+            <span className="text-base text-chat-surface-muted leading-tight">Active now</span>
           </div>
         </div>
 
@@ -646,7 +633,7 @@ export function ConversationView({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Attach a file"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-chat-surface-fg bg-chat-surface-fg/5 hover:bg-chat-surface-fg/15 transition-colors"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chat-surface-fg bg-chat-surface-fg/5 hover:bg-chat-surface-fg/15 transition-colors"
                 >
                   <PaperclipIcon aria-hidden="true" width={20} height={20} />
                 </button>
@@ -669,7 +656,7 @@ export function ConversationView({
                   placeholder="Aa"
                   rows={1}
                   disabled={isPending}
-                  className="w-full resize-none bg-transparent py-6 text-[15px] text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
+                  className="w-full resize-none bg-transparent py-6 text-base text-chat-surface-fg placeholder:text-chat-surface-muted focus:outline-none"
                   style={{ minHeight: "76px" }}
                 />
               </div>
@@ -835,7 +822,7 @@ function MessageBubble({
           <span className="flex shrink-0 items-center justify-center opacity-70">
             <PhoneIcon width={20} height={20} />
           </span>
-          <div className="flex gap-3 items-center text-[14px]">
+          <div className="flex gap-3 items-center text-base">
             <span className="text-chat-surface-fg/70 whitespace-nowrap">{timeStr}</span>
             <span className="font-semibold text-chat-surface-fg whitespace-nowrap">{label}</span>
           </div>
@@ -844,7 +831,7 @@ function MessageBubble({
               href={`/meetings/${activeMeetingId}`}
               target="_blank"
               rel="noreferrer"
-              className="ml-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition-all active:scale-95 cursor-pointer"
+              className="ml-2 inline-flex min-h-11 items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold shadow transition-all active:scale-95 cursor-pointer"
             >
               <span className="flex h-1.5 w-1.5 relative">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
@@ -875,14 +862,14 @@ function MessageBubble({
               if (event.key === "Escape") setEditing(false);
             }}
             rows={2}
-            className={`min-h-12 w-full resize-none ${bubbleShape} border-none ${bubbleBg} ${bubbleFg} px-4 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-white/50`}
+            className={`min-h-12 w-full resize-none ${bubbleShape} border-none ${bubbleBg} ${bubbleFg} px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-white/50`}
             autoFocus
           />
           <div className="flex justify-end gap-2 pr-2">
-            <button type="button" className="text-sm font-semibold text-chat-surface-muted hover:text-chat-surface-fg transition-colors" onClick={() => setEditing(false)} disabled={isPending}>
+            <button type="button" className="min-h-11 min-w-11 px-3 text-base font-semibold text-chat-surface-muted hover:text-chat-surface-fg transition-colors" onClick={() => setEditing(false)} disabled={isPending}>
               Cancel
             </button>
-            <button type="button" className="text-sm font-semibold text-chat-bubble-own hover:brightness-110 transition-all" onClick={handleEditSave} disabled={isPending}>
+            <button type="button" className="min-h-11 min-w-11 px-3 text-base font-semibold text-chat-bubble-own hover:brightness-110 transition-all" onClick={handleEditSave} disabled={isPending}>
               Save
             </button>
           </div>
@@ -897,7 +884,7 @@ function MessageBubble({
               onClick={() => setShowDotsMenu((v) => !v)}
               aria-expanded={showDotsMenu}
               aria-label="Message options"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-chat-surface-muted hover:text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-all"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-chat-surface-muted hover:text-chat-surface-fg hover:bg-chat-surface-fg/10 transition-all"
             >
               <MoreIcon width={16} height={16} />
             </button>
@@ -950,7 +937,7 @@ function MessageBubble({
                   type="button"
                   onClick={() => handleToggleReaction(emoji)}
                   aria-label={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-xl hover:bg-chat-surface-fg/10 active:scale-90 transition-all"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-xl hover:bg-chat-surface-fg/10 active:scale-90 transition-all"
                 >
                   <span aria-hidden="true">{emoji}</span>
                 </button>
@@ -979,7 +966,7 @@ function MessageBubble({
                 </div>
               ) : (
                 <>
-                  <p className="text-[15px] font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+                  <p className="text-base font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
                   {message.savedDriveDoc && (
                     <div className="mt-2 pt-2 border-t border-white/20 flex items-center gap-1.5 text-xs text-white/90">
                       <span aria-hidden="true">📁</span>
@@ -1034,13 +1021,15 @@ function MessageBubble({
         </p>
       )}
 
-      <div className="self-start pl-11 mt-1 flex items-center gap-1 text-[11px] font-medium text-chat-surface-muted">
+      <div className="self-start pl-11 mt-1 flex items-center gap-1 text-base font-medium text-chat-surface-muted">
         {isOwn && (
-          message.delivery === "delivered" ? (
+          <span role="img" aria-label={message.delivery === "delivered" ? "Delivered" : "Sent"}>
+          {message.delivery === "delivered" ? (
             <CheckCheckIcon width={12} height={12} aria-hidden="true" />
           ) : (
             <CheckIcon width={12} height={12} aria-hidden="true" />
-          )
+          )}
+          </span>
         )}
         {formatRelativeTime(message.createdAt)}
       </div>
@@ -1100,7 +1089,7 @@ function MenuItem({ label, onClick, danger = false }: { label: string; onClick: 
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`w-full px-4 py-2.5 text-left text-[14px] font-medium transition-colors hover:bg-white/10 ${danger ? "text-red-500" : "text-white"
+      className={`w-full px-4 py-2.5 text-left text-base font-medium transition-colors hover:bg-white/10 ${danger ? "text-red-500" : "text-white"
         }`}
     >
       {label}

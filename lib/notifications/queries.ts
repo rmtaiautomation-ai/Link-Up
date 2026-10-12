@@ -46,14 +46,13 @@ export async function getMyNotifications(
     `)
     .eq("user_id", access.viewer.userId)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .range(offset, offset + limit - 1);
 
   if (error || !data) {
     console.error("[notifications] getMyNotifications query error:", error);
     return [];
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return data.map((row: any) => {
     const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
     return {

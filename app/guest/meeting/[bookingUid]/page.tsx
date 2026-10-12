@@ -15,6 +15,5 @@ export default async function GuestMeetingPage({ params }: { params: Promise<{ b
     notFound();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return <GuestMeetingClient meeting={meeting as any} bookingUid={p.bookingUid} />;
 }

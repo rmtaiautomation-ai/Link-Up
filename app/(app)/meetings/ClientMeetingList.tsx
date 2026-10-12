@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Meeting } from "@/lib/meetings/types";
 import { ClientMeetingCard } from "./ClientMeetingCard";
 import { Pagination } from "@/components/Pagination";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
 type ClientMeetingItem = Meeting & {
   clientName: string | null;
@@ -60,7 +61,7 @@ export function ClientMeetingList({
   if (activeTab === "today") {
     filteredMeetings = filteredMeetings.filter((m) => {
       const time = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
-      const isStale = now.getTime() - time > 2 * 60 * 60 * 1000;
+      const isStale = getMeetingDisplayStatus(m, now.getTime()) === "past";
       
       // Active/waiting meetings are always considered "today" so you don't miss them (unless they are stale/stuck)
       if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return true;
@@ -70,7 +71,7 @@ export function ClientMeetingList({
   } else if (activeTab === "upcoming") {
     filteredMeetings = filteredMeetings.filter((m) => {
       const time = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
-      const isStale = now.getTime() - time > 2 * 60 * 60 * 1000;
+      const isStale = getMeetingDisplayStatus(m, now.getTime()) === "past";
 
       if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return false;
       return time >= startOfTomorrow;
@@ -81,8 +82,8 @@ export function ClientMeetingList({
     const timeA = a.startsAt ? new Date(a.startsAt).getTime() : new Date(a.createdAt).getTime();
     const timeB = b.startsAt ? new Date(b.startsAt).getTime() : new Date(b.createdAt).getTime();
 
-    const isStaleA = now.getTime() - timeA > 2 * 60 * 60 * 1000;
-    const isStaleB = now.getTime() - timeB > 2 * 60 * 60 * 1000;
+    const isStaleA = getMeetingDisplayStatus(a, now.getTime()) === "past";
+    const isStaleB = getMeetingDisplayStatus(b, now.getTime()) === "past";
 
     const isLiveWaitingA = (a.status === "waiting" || a.status === "in_progress") && !isStaleA;
     const isLiveWaitingB = (b.status === "waiting" || b.status === "in_progress") && !isStaleB;

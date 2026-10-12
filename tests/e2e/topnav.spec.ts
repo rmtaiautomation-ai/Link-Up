@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -16,11 +17,7 @@ config({ path: ".env.local", quiet: true });
 const DEMO_PASSWORD = "RobotsHelper!2026";
 
 async function signIn(page: Page, email = "demo.admin@example.com", password = DEMO_PASSWORD) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, password);
 }
 
 const bar = (page: Page) => page.locator("#top-bar");
@@ -47,12 +44,13 @@ test("visible by default, with the logo, theme toggle, and Settings — no nav l
 });
 
 // ---------------------------------------------------------------------------
-test("scrolling down hides it; scrolling back up brings it back", async ({ page }) => {
+test("header controls remain available while main content scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await signIn(page);
 
   await page.mouse.wheel(0, 500);
-  await expect.poll(() => isHidden(page)).toBe(true);
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
 
   await page.mouse.wheel(0, -200);
   await expect.poll(() => isHidden(page)).toBe(false);
@@ -73,12 +71,12 @@ test("stays visible near the top of the page even while scrolling down", async (
 });
 
 // ---------------------------------------------------------------------------
-test("a scroll-hidden bar reappears on navigating to a new page", async ({ page }) => {
+test("header stays available after scrolling and navigating to a new page", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await signIn(page);
 
   await page.mouse.wheel(0, 500);
-  await expect.poll(() => isHidden(page)).toBe(true);
+  await expect(bar(page)).toBeVisible();
 
   await page.getByRole("link", { name: "Open Teams", exact: true }).click();
   await page.waitForURL("/teams");

@@ -91,26 +91,22 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
     return { kind: await classifyMissingMembership(), viewer } as AccessState;
   }
 
-  // Temporarily bypass MFA checks so you can log in and test without 2FA enforcement
-  const BYPASS_MFA_FOR_TESTING = true;
+  // Mandatory for administrators; optional enrollment still protects other roles.
+  const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const currentLevel = aal?.currentLevel ?? "aal1";
+  const nextLevel = aal?.nextLevel ?? "aal1";
+  const isMfaRole = membershipRow.role === "administrator" || membershipRow.role === "primary_admin";
 
-  if (!BYPASS_MFA_FOR_TESTING) {
-    // Check AAL for MFA enforcement
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const currentLevel = aal?.currentLevel || 'aal1';
-    const nextLevel = aal?.nextLevel || 'aal1';
+  if (aalError || !aal) {
+    return { kind: "mfa-challenge", viewer };
+  }
 
-    const isMfaRole = membershipRow.role === "administrator" || membershipRow.role === "primary_admin";
+  if (isMfaRole && (!membershipRow.mfa_enrolled_at || nextLevel !== "aal2")) {
+    return { kind: "mfa-required", viewer };
+  }
 
-    // If the user's role requires MFA but they have not completed the setup yet
-    if (isMfaRole && (!membershipRow.mfa_enrolled_at || nextLevel !== 'aal2')) {
-      return { kind: "mfa-required", viewer };
-    }
-
-    // If they are enrolled but haven't provided the 2FA code in this session
-    if (nextLevel === 'aal2' && currentLevel === 'aal1') {
-      return { kind: "mfa-challenge", viewer };
-    }
+  if (nextLevel === "aal2" && currentLevel !== "aal2") {
+    return { kind: "mfa-challenge", viewer };
   }
 
   const { data: permissions } = await supabase.rpc("current_permissions", {

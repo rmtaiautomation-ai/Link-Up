@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { signInQa } from "./qa-auth";
 
 config({ path: ".env.local", quiet: true });
 
@@ -13,7 +13,8 @@ const service = createClient(
 
 const TEST_PASSWORD = "FlowTest!12345";
 const runId = Math.random().toString(36).slice(2, 9);
-const primaryEmail = "robotshelper@gmail.com";
+const primaryEmail = `rh-test-module11-primary-${runId}@example.com`;
+let primaryUserId = "";
 const grantedAdminEmail = `rh-test-module11-granted-${runId}@example.com`;
 const deniedAdminEmail = `rh-test-module11-denied-${runId}@example.com`;
 const teamLeaderEmail = `rh-test-module11-leader-${runId}@example.com`;
@@ -42,6 +43,14 @@ async function createUser(email: string) {
 }
 
 test.beforeAll(async () => {
+  const { data: qaOrg, error: qaOrgError } = await service.from("organizations")
+    .insert({ name: `M12-QA Primary ${runId}`, slug: `rh-test-module11-primary-${runId}` })
+    .select("id").single();
+  if (qaOrgError || !qaOrg) throw new Error("Could not create the isolated Primary Admin organization.");
+  primaryUserId = await createUser(primaryEmail);
+  const { error: primaryError } = await service.from("org_members")
+    .insert({ org_id: qaOrg.id, user_id: primaryUserId, role: "primary_admin", status: "active" });
+  if (primaryError) throw new Error("Could not create the isolated Primary Admin role.");
   const { data: productionOrg, error: orgError } = await service
     .from("organizations")
     .select("id")
@@ -140,9 +149,13 @@ test.afterAll(async () => {
     if (memberError) cleanupErrors.push(`memberships: ${memberError.message}`);
   }
   for (const userId of createdUserIds) {
+    if (userId === primaryUserId) continue;
     const { error } = await service.auth.admin.deleteUser(userId);
     if (error) cleanupErrors.push(`auth user ${userId}: ${error.message}`);
   }
+
+  const { error: purgeError } = await service.rpc("dev_purge_test_data");
+  if (purgeError) cleanupErrors.push(`isolated QA organization cleanup: ${purgeError.code}`);
 
   if (cleanupErrors.length > 0) {
     throw new Error(`Module 11 browser-test cleanup failed: ${cleanupErrors.join("; ")}`);
@@ -183,77 +196,13 @@ async function installSpeechMock(page: Page) {
 
 async function signIn(page: Page, email: string, password = TEST_PASSWORD) {
   await installSpeechMock(page);
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("/");
+  await signInQa(page, email, password);
 }
 
 async function signInWithOneTimeSession(page: Page, email: string) {
   await installSpeechMock(page);
-
-  const { data: link, error: linkError } = await service.auth.admin.generateLink({
-    type: "magiclink",
-    email,
-  });
-  if (linkError || !link?.properties?.hashed_token) {
-    throw new Error(`Could not create one-time browser session for ${email}: ${linkError?.message}`);
-  }
-
-  const verifier = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
-  );
-  const { data: verified, error: verifyError } = await verifier.auth.verifyOtp({
-    token_hash: link.properties.hashed_token,
-    type: "magiclink",
-  });
-  if (verifyError || !verified.session) {
-    throw new Error(`Could not verify one-time browser session for ${email}: ${verifyError?.message}`);
-  }
-
-  const cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }> = [];
-  const serverClient = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll: () => [],
-        setAll: (cookies) => {
-          cookiesToSet.push(...cookies);
-        },
-      },
-    },
-  );
-  const { error: sessionError } = await serverClient.auth.setSession({
-    access_token: verified.session.access_token,
-    refresh_token: verified.session.refresh_token,
-  });
-  if (sessionError) throw new Error(`Could not serialize browser session: ${sessionError.message}`);
-
-  await page.context().addCookies(
-    cookiesToSet
-      .filter((cookie) => cookie.value)
-      .map((cookie) => ({
-        name: cookie.name,
-        value: cookie.value,
-        url: "http://localhost:3000",
-        httpOnly: cookie.options.httpOnly,
-        secure: false,
-        sameSite:
-          cookie.options.sameSite === "strict"
-            ? ("Strict" as const)
-            : cookie.options.sameSite === "none"
-              ? ("None" as const)
-              : ("Lax" as const),
-      })),
-  );
-  await page.goto("/");
-  await page.waitForURL("/");
+  await signInQa(page, email, TEST_PASSWORD);
 }
-
 async function expectReadAloudCount(page: Page, minimum: number) {
   await expect(page.locator("[data-read-aloud-control]").first()).toBeAttached();
   expect(await page.locator("[data-read-aloud-control]").count()).toBeGreaterThanOrEqual(minimum);
@@ -356,6 +305,12 @@ test.describe("Module 11 real-browser authorization matrix", () => {
 
 for (const viewport of VIEWPORTS) {
   test(`authorized area coverage at ${viewport.width}px ${viewport.name}`, async ({ page }) => {
+    const browserErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") browserErrors.push(message.text());
+    });
+    page.on("pageerror", (error) => browserErrors.push(error.message));
+
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await signIn(page, grantedAdminEmail);
 
@@ -393,5 +348,6 @@ for (const viewport of VIEWPORTS) {
     await expect(control.locator("..")).toHaveAttribute("data-read-aloud-state", "speaking");
     await page.keyboard.press("Escape");
     await expect(control).toHaveAttribute("aria-label", "Read Aloud");
+    expect(browserErrors, `browser errors at ${viewport.width}px`).toEqual([]);
   });
 }
