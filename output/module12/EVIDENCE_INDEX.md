@@ -1,5 +1,7 @@
 # Module 12 evidence index
 
+> **Current authentication evidence:** [MFA removal implementation](MFA_REMOVAL_IMPLEMENTATION.md) and [`evidence/mfa-removal`](evidence/mfa-removal) supersede mandatory-MFA conclusions in earlier logs. Those earlier logs remain historical records.
+
 Reviewed October 12, 2026 (Asia/Manila). Logs record earlier execution; they are not new live-integration tests. Recorded aggregate runs and isolated retests are kept separate. Phase 10 review checks evidence consistency without changing application code or business data.
 
 Current rollout evidence is listed first. Earlier Phase 1/2/5/6/8/9/10 records below remain historical; the current source of status is `POST_ROLLOUT_RETEST.md` and the final report. The earlier report-verification JSON is retained as a pre-rollout snapshot; its document hashes do not certify later report edits.

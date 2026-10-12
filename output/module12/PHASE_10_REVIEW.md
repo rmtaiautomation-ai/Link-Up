@@ -1,5 +1,7 @@
 # Phase 10 final review record
 
+> **Authentication addendum:** mandatory platform 2FA was superseded by Horace's email/password-only decision on October 12, 2026. See [MFA_REMOVAL_IMPLEMENTATION.md](MFA_REMOVAL_IMPLEMENTATION.md) for the applied migration and current validation.
+
 Date: October 12, 2026 (Asia/Manila)  
 Report preparation: **complete**  
 Module 12 result: **FAIL — M12-009 and live acceptance gates remain**

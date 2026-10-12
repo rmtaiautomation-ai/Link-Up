@@ -1,5 +1,7 @@
 # Module 12 — Final Full-System QA & Production Audit
 
+> **Authentication requirement superseded October 12, 2026:** Horace withdrew mandatory platform 2FA and selected email/password-only sign-in for approved active members. The replacement database migration is applied; 389/389 policy tests, 6/6 direct database cases, and 4/4 focused authentication browser cases pass. See [MFA_REMOVAL_IMPLEMENTATION.md](MFA_REMOVAL_IMPLEMENTATION.md). MFA claims below describe the earlier requirement and its historical evidence.
+
 > **Current post-rollout status:** deployed database checks pass, policy/unit suite 386/386 PASS, safe browser suite 101/101 PASS. This report supersedes the [pre-rollout snapshot](MODULE_12_PRE_ROLLOUT_AUDIT_REPORT.md). Production readiness remains NO: M12-009 and required live/accessibility/performance gates are incomplete.
 
 Builder: Rommel  

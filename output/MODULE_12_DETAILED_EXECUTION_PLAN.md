@@ -1,5 +1,7 @@
 # Robots Helper Module 12 Detailed Execution Plan
 
+> **Requirement update — October 12, 2026:** Horace withdrew mandatory platform 2FA and selected email/password-only sign-in for approved active members. The forward migration has been applied and validated. See [`module12/MFA_REMOVAL_IMPLEMENTATION.md`](module12/MFA_REMOVAL_IMPLEMENTATION.md). Earlier MFA steps remain historical plan context.
+
 ## Document Information
 
 - **Builder:** Rommel

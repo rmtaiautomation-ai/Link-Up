@@ -1,5 +1,7 @@
 # Module 12 Defect Register
 
+> **Supersession notice:** M12-002 records the former mandatory-MFA requirement. Horace withdrew that requirement on October 12, 2026. The approved-member email/password replacement and its validation are recorded in [MFA_REMOVAL_IMPLEMENTATION.md](MFA_REMOVAL_IMPLEMENTATION.md); the row remains for historical traceability.
+
 Updated October 12, 2026 after SQL rollout. M12-002/003/004/005/010/017 pass deployed database retests; current active-team duplicate inventory is clear. Seventeen findings are recorded: sixteen fixed in their documented scope and one High finding (M12-009) still open. Full post-rollout policy/unit 386/386 and selected browser 101/101 pass. Live gates remain independent requirements.
 
 ## Summary

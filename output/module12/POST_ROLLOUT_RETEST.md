@@ -1,5 +1,7 @@
 # Module 12 post-rollout retest
 
+> **Later authentication change:** Horace withdrew mandatory platform 2FA on October 12, 2026. The forward removal migration was applied and passed 6/6 direct database, 389/389 policy, and 4/4 focused browser checks. See [MFA_REMOVAL_IMPLEMENTATION.md](MFA_REMOVAL_IMPLEMENTATION.md). Earlier MFA results in this file are historical.
+
 Date: October 12, 2026 (Asia/Manila).  
 Current overall result: **FAIL — targeted database checks pass; full regression/live gates incomplete**.
 Production Ready: **NO**.
