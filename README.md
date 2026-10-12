@@ -187,7 +187,7 @@ flowchart TB
 | **Language** | **TypeScript** | `6.0.3` | End-to-end type safety across client, server, and database queries. |
 | **Styling** | **Tailwind CSS** | `4.3.3` | High-performance CSS engine with atomic classes and dynamic theme design tokens. |
 | **Database** | **Supabase PostgreSQL** | `15+` | Relational storage, custom enums, partial unique indexes, and audit logging triggers. |
-| **Security & Auth** | **Supabase SSR & Auth** | `0.12.5` | Secure cookie-based server sessions, Google OAuth, and database-level RLS policies. |
+| **Security & Auth** | **Supabase SSR & Auth** | `0.12.5` | Secure email/password sessions and database-level RLS policies. |
 | **Realtime Engine** | **Supabase Realtime** | `2.112.4` | WebSocket messaging, typing presence, call signals, and live notifications. |
 | **Video & Voice** | **8x8 JaaS / Jitsi** | `1.4.4` | Enterprise WebRTC audio and video conferencing with custom room tokens. |
 | **Scheduling** | **Cal.com** | API / Webhooks | Automated booking ingestion with HMAC-SHA256 signature verification. |
@@ -264,7 +264,7 @@ Robots Helper was developed across 12 distinct, fully tested engineering modules
 
 ### Module 1: Foundation, Multi-Tenancy & Authentication
 * **Enterprise Multi-Tenancy:** Complete tenant boundary isolation where all database queries enforce `org_id` segregation.
-* **Authentication Options:** Cookie-backed sessions powered by `@supabase/ssr`, supporting email/password and Google OAuth.
+* **Authentication:** Cookie-backed email/password sessions powered by `@supabase/ssr`; application access additionally requires an active organization membership.
 * **Granular Permission Catalog:** 12 seed permissions (e.g., `teams.manage`, `members.manage`, `audit.view`, `accessibility.read_aloud`).
 * **Zero Hard Deletes:** `DELETE` privileges revoked from `anon` and `authenticated` roles database-wide.
 * **Verification:** 33 automated policy tests attacking the live Supabase API with real authenticated tokens.
@@ -342,7 +342,7 @@ Robots Helper was developed across 12 distinct, fully tested engineering modules
 | Service | Integration Method | Purpose | Authentication & Security | Fallback / Failure Mode |
 |---|---|---|---|---|
 | **Supabase Database** | PostgreSQL Connection Pooler | Core relational database & business logic | Database password over TLS; 100% RLS enforcement | Connection pooling via Supabase infrastructure |
-| **Supabase Auth** | `@supabase/ssr` Cookies | User sign-in, session cookies, Google OAuth | Encrypted HTTP-only cookies; token refresh middleware | Redirect to `/login` with friendly error alerts |
+| **Supabase Auth** | `@supabase/ssr` Cookies | Email/password sign-in and session cookies | Encrypted HTTP-only cookies; token refresh middleware | Redirect to `/login` with friendly error alerts |
 | **Supabase Realtime** | WebSocket Subscriptions | Live chat messages, presence, notifications | Scoped Realtime channel tokens matching RLS | Automatic WebSocket reconnection with client queue |
 | **8x8 JaaS / Jitsi** | `@jitsi/react-sdk` + WebRTC | Audio & video meetings, screen sharing | RS256 JWT minted on server with private RSA key (`jaas-jwt.ts`) | Self-hosted Jitsi domain fallback via `NEXT_PUBLIC_JITSI_DOMAIN` |
 | **Cal.com** | Incoming Webhooks (`/api/webhooks/calcom`) | Ingesting client bookings, reschedules, cancellations | `x-cal-signature-256` HMAC-SHA256 signature verification | Webhook rejected with HTTP 401 if signature mismatch |
@@ -530,8 +530,8 @@ robots-helper/
 │   │   └── webhooks/calcom/          # Cal.com HMAC-SHA256 webhook handler
 │   ├── guest/                        # Frictionless external client meeting portal
 │   │   └── meeting/[bookingUid]/     # Guest waiting room & Jitsi call room
-│   ├── auth/                         # Supabase OAuth callbacks & session exchange
-│   ├── login/                        # Authentication screen (Email & Google OAuth)
+│   ├── auth/                         # Supabase authentication callbacks & session exchange
+│   ├── login/                        # Email/password authentication screen
 │   └── globals.css                   # Tailwind CSS 4 tokens & Atkinson font styles
 ├── components/                       # Shared and domain-specific React components
 │   ├── accessibility/                # Accessible Read Aloud (TTS) components

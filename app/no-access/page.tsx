@@ -9,8 +9,8 @@ export default function NoAccessPage() {
     <StatusScreen
       icon={<LockIcon />}
       title="No access"
-      message="Your account is not yet part of Robots Helper."
-      detail="Signing in worked — you simply are not a member of this organization yet. Robots Helper is invitation-only, so ask an administrator to add you."
+      message="You don't have access to Robots Helper yet."
+      detail="Please contact your administrator to request access. If you have access through another account, sign out and use that account."
     />
   );
 }

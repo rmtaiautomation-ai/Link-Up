@@ -1,0 +1,58 @@
+
+> robots-helper@0.1.0 build
+> next build
+
+▲ Next.js 16.3.2 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 613ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.6s
+  Running TypeScript ...
+  Finished TypeScript in 2.3s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/24) ...
+  Generating static pages using 15 workers (6/24) 
+  Generating static pages using 15 workers (12/24) 
+  Generating static pages using 15 workers (18/24) 
+✓ Generating static pages using 15 workers (24/24) in 895ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ○ /account-disabled
+├ ƒ /activity
+├ ƒ /api/attachments/[id]
+├ ƒ /api/webhooks/calcom
+├ ƒ /auth/callback
+├ ƒ /chats
+├ ƒ /chats/t/[teamId]
+├ ƒ /chats/u/[userId]
+├ ○ /guest/join
+├ ƒ /guest/meeting/[bookingUid]
+├ ƒ /invite
+├ ƒ /login
+├ ƒ /meetings
+├ ƒ /meetings/[meetingId]
+├ ƒ /meetings/clients
+├ ƒ /meetings/clients/[clientId]
+├ ƒ /members
+├ ○ /mfa-challenge
+├ ○ /mfa-setup
+├ ○ /no-access
+├ ƒ /notifications
+├ ○ /pending
+├ ƒ /people
+├ ƒ /settings
+├ ƒ /settings/audit
+├ ƒ /settings/integrations
+├ ƒ /teams
+└ ƒ /teams/[teamId]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

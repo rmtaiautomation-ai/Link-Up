@@ -25,17 +25,6 @@ import { describeActionError, type ActionResult } from "./errors";
 export async function changeMemberRole(memberId: string, role: OrgRole): Promise<ActionResult> {
   const supabase = await createClient();
 
-  if (role === 'administrator' || role === 'primary_admin') {
-    const { data: targetData } = await supabase
-      .from('org_members')
-      .select('mfa_enrolled_at')
-      .eq('id', memberId)
-      .single();
-      
-    if (!targetData?.mfa_enrolled_at) {
-      return { ok: false, error: 'This user must enroll in 2FA before they can be promoted to an Administrator role.' };
-    }
-  }
   const { data, error } = await supabase
     .from("org_members")
     .update({ role })

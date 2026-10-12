@@ -1,6 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
-import { totp } from "../totp";
 
 config({ path: ".env.local", quiet: true });
 
@@ -53,7 +52,7 @@ export type World = {
 
 const PASSWORD = "TestPassw0rd!never-used-in-production";
 
-async function createUserWithToken(email: string, requireMfa = false): Promise<{ userId: string; client: SupabaseClient }> {
+async function createUserWithToken(email: string): Promise<{ userId: string; client: SupabaseClient }> {
   const { data, error } = await admin.auth.admin.createUser({
     email,
     password: PASSWORD,
@@ -74,16 +73,7 @@ async function createUserWithToken(email: string, requireMfa = false): Promise<{
     throw new Error(`Could not sign in ${email}: ${signInError?.message}`);
   }
 
-  let accessToken = session.session.access_token;
-  if (requireMfa) {
-    const { data: factor, error: enrollError } = await signIn.auth.mfa.enroll({ factorType: "totp" });
-    if (enrollError || !factor) throw new Error("Could not enroll a disposable QA MFA factor.");
-    const { error: verifyError } = await signIn.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) });
-    if (verifyError) throw new Error(`Could not verify QA MFA (${verifyError.code ?? "unknown"}).`);
-    const { data: verified } = await signIn.auth.getSession();
-    if (!verified.session) throw new Error("Verified QA MFA session missing.");
-    accessToken = verified.session.access_token;
-  }
+  const accessToken = session.session.access_token;
 
   const client = createClient(url!, publishableKey!, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -152,13 +142,8 @@ export async function buildWorld(): Promise<World> {
   const users: Record<string, TestUser> = {};
   for (const [name, orgId, role, status] of spec) {
     const email = `rh-test-${name.toLowerCase()}-${runId}@example.com`;
-    const requireMfa = status === "active" && ["primary_admin", "administrator"].includes(role);
-    const { userId, client } = await createUserWithToken(email, requireMfa);
+    const { userId, client } = await createUserWithToken(email);
     const memberId = await addMember(orgId, userId, role, status);
-    if (requireMfa) {
-      const { error } = await client.rpc("mark_mfa_enrolled");
-      if (error) throw new Error(`Could not record QA MFA enrollment (${error.code}).`);
-    }
     users[name] = { userId, email, memberId, client };
   }
 

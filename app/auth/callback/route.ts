@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * OAuth return path.
+ * Authentication provider return path for verified email and invitation flows.
  *
- * The provider sends back a one-time code, which is exchanged for a session ON THE
+ * Supabase sends back a one-time code, which is exchanged for a session ON THE
  * SERVER. The tokens are written to httpOnly cookies and never touch client JavaScript.
  */
 export async function GET(request: NextRequest) {

@@ -44,8 +44,6 @@ export type AccessState =
   | { kind: "no-membership"; viewer: Viewer }
   | { kind: "pending-invitation"; viewer: Viewer }
   | { kind: "account-disabled"; viewer: Viewer }
-  | { kind: "mfa-required"; viewer: Viewer }
-  | { kind: "mfa-challenge"; viewer: Viewer }
   | { kind: "allowed"; viewer: Viewer; membership: Membership };
 
 /**
@@ -80,38 +78,24 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
 
   // RLS returns rows here only for an ACTIVE membership. An invited or suspended member
   // sees nothing, which is the point — the lockout is enforced by the database.
-  const { data: membershipRow } = await supabase
+  const { data: membershipRow, error: membershipError } = await supabase
     .from("org_members")
-    .select("id, org_id, role, mfa_enrolled_at, organizations(name)")
+    .select("id, org_id, role, organizations(name)")
     .eq("user_id", user.id)
+    .eq("status", "active")
     .is("removed_at", null)
     .maybeSingle();
+
+  if (membershipError) throw new Error("Could not verify organization access. Please try again.");
 
   if (!membershipRow) {
     return { kind: await classifyMissingMembership(), viewer } as AccessState;
   }
 
-  // Mandatory for administrators; optional enrollment still protects other roles.
-  const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  const currentLevel = aal?.currentLevel ?? "aal1";
-  const nextLevel = aal?.nextLevel ?? "aal1";
-  const isMfaRole = membershipRow.role === "administrator" || membershipRow.role === "primary_admin";
-
-  if (aalError || !aal) {
-    return { kind: "mfa-challenge", viewer };
-  }
-
-  if (isMfaRole && (!membershipRow.mfa_enrolled_at || nextLevel !== "aal2")) {
-    return { kind: "mfa-required", viewer };
-  }
-
-  if (nextLevel === "aal2" && currentLevel !== "aal2") {
-    return { kind: "mfa-challenge", viewer };
-  }
-
-  const { data: permissions } = await supabase.rpc("current_permissions", {
+  const { data: permissions, error: permissionsError } = await supabase.rpc("current_permissions", {
     p_org_id: membershipRow.org_id,
   });
+  if (permissionsError) throw new Error("Could not verify account permissions. Please try again.");
 
   const org = membershipRow.organizations as unknown as { name: string } | null;
 

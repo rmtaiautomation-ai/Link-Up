@@ -5,17 +5,23 @@ import { signInQa } from "./qa-auth";
 const PASSWORD = "TestPassw0rd!never-used-in-production";
 let world: World;
 let unenrolledEmail = "";
+let nonmemberEmail = "";
 const routes = ["/", "/people", "/teams", "/chats", "/meetings", "/meetings/clients", "/notifications", "/settings", "/settings/audit", "/settings/integrations"];
 test.use({ screenshot: "off" });
 
 test.beforeAll(async () => {
   world = await buildWorld();
   unenrolledEmail = `rh-test-m12-unenrolled-${world.runId}@example.com`;
+  nonmemberEmail = `rh-test-m12-nonmember-${world.runId}@example.com`;
   const { data, error } = await admin.auth.admin.createUser({ email: unenrolledEmail, password: PASSWORD, email_confirm: true });
   if (error || !data.user) throw new Error("Could not create the dedicated unenrolled QA administrator.");
   const { error: membershipError } = await admin.from("org_members")
     .insert({ org_id: world.orgAId, user_id: data.user.id, role: "administrator", status: "active" });
   if (membershipError) throw new Error("Could not create the unenrolled QA membership.");
+  const { error: nonmemberError } = await admin.auth.admin.createUser({
+    email: nonmemberEmail, password: PASSWORD, email_confirm: true,
+  });
+  if (nonmemberError) throw new Error("Could not create the dedicated nonmember QA account.");
 });
 test.afterAll(async () => { if (world) await tearDownWorld(); });
 
@@ -26,19 +32,36 @@ test("anonymous direct URLs cannot reach internal pages", async ({ page }) => {
   }
 });
 
-test("administrator must enroll in MFA before direct application access", async ({ page }) => {
+test("administrator signs in without MFA and saved MFA links return to the app", async ({ page }) => {
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
   await page.getByLabel("Email address").fill(unenrolledEmail);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/mfa-setup$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await page.goto("/people");
-  await expect(page).toHaveURL(/\/mfa-setup$/, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Sign out for now" }).click();
+  await expect(page).toHaveURL(/\/people$/);
+  for (const route of ["/mfa-setup", "/mfa-challenge"]) {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
   await page.goto("/people");
   await expect(page).toHaveURL(/\/login/);
-  // No QR code, TOTP secret, session, or credential screenshots are recorded.
+});
+
+test("authenticated person without membership is sent to the contact-admin screen", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(nonmemberEmail);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/no-access$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "No access" })).toBeVisible();
+  await expect(page.getByText("You don't have access to Robots Helper yet.")).toBeVisible();
+  await expect(page.getByText("Please contact your administrator to request access.", { exact: false })).toBeVisible();
 });
 
 for (const width of [375, 768, 1440]) {
