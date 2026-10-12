@@ -8,7 +8,7 @@ Status: implementation prepared and locally validated; database application and 
 
 An approved, active member signs in with email and password and opens the dashboard without QR enrollment, authenticator codes, or a second-factor challenge. This applies to Primary Admin, Administrator, Team Leader, and Team Member, including users who previously enrolled a factor.
 
-“Email sign-in” means the existing email/password form. Passwordless email links or email codes would be a separate change. Remove Google sign-in from the application, and disable Google as a Supabase Auth provider during rollout. Google Drive integration is separate and remains unchanged.
+The sign-in screen offers the existing email/password form and Google sign-in. Passwordless email links or email codes would be a separate change. Google Drive integration is separate and remains unchanged.
 
 Successful authentication alone must never grant organization membership. Administrator provisioning and valid invitation acceptance remain the routes to access; there is no public signup that automatically grants membership.
 

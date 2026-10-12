@@ -34,7 +34,7 @@ test("anonymous direct URLs cannot reach internal pages", async ({ page }) => {
 
 test("administrator signs in without MFA and saved MFA links return to the app", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await page.getByLabel("Email address").fill(unenrolledEmail);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

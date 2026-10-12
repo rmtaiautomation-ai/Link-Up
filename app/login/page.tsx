@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { signInWithGoogle } from "@/lib/auth/actions";
+import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
+import { GoogleIcon } from "@/components/icons";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -36,6 +39,20 @@ export default async function LoginPage({
         {params.error && <Alert live="polite">{params.error}</Alert>}
 
         <div className="flex flex-col gap-6 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <form action={signInWithGoogle}>
+            <input type="hidden" name="next" value={next} />
+            <Button type="submit" variant="secondary" full>
+              <GoogleIcon />
+              Continue with Google
+            </Button>
+          </form>
+
+          <div className="flex items-center gap-4">
+            <span className="h-px flex-1 bg-border" aria-hidden="true" />
+            <span className="text-base text-muted">or</span>
+            <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          </div>
+
           <LoginForm next={next} />
         </div>
 

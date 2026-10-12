@@ -11,7 +11,7 @@ Current status: **database migration applied and implementation validated; GitHu
 - The QR enrollment and authenticator challenge clients were removed. Saved `/mfa-setup` and `/mfa-challenge` links now redirect through the normal member-only application gate.
 - Authenticated people without active membership receive: “You don't have access to Robots Helper yet. Please contact your administrator to request access.”
 - Invalid email and invalid password still share one generic sign-in error, preventing account discovery.
-- The login page now offers email/password only. Google Drive remains unchanged. Disabling the Google provider in Supabase Auth is a rollout step because provider availability is project configuration, not application code.
+- The login page offers email/password and Google sign-in. Both authentication methods use the same active-membership gate, and Google Drive remains unchanged.
 - Browser and database QA helpers now use password-only sessions. A direct database regression case covers a previously enrolled account signing in with a fresh AAL1 session.
 
 ## Preserved security boundaries
@@ -54,6 +54,6 @@ A coordinated rollback file is included, but it must only be used with a rollbac
 
 - Push the validated application change and confirm the hosting deployment.
 - Real sign-in for Primary Admin/Admin, ordinary member, and an account without membership on the deployed site.
-- Google disabled under Supabase Authentication providers.
+- Google enabled under Supabase Authentication providers with the production callback URL allowed.
 
 The earlier Module 12 MFA evidence remains historical evidence for the requirement that was in effect when it was produced; it is not evidence for this revised behavior.

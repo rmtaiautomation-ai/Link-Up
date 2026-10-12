@@ -2,6 +2,7 @@
 
 import type { Route } from "next";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -43,6 +44,26 @@ export async function signInWithPassword(
   // Membership is checked by the app layout, not here. Authenticating successfully does
   // not mean you may use the application.
   redirect(safeNext(next) as Route);
+}
+
+export async function signInWithGoogle(formData: FormData): Promise<void> {
+  const next = String(formData.get("next") ?? "/");
+  const supabase = await createClient();
+  const origin = (await headers()).get("origin") ?? "";
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}`,
+      queryParams: { access_type: "offline", prompt: "consent" },
+    },
+  });
+
+  if (error || !data.url) {
+    redirect(`/login?error=${encodeURIComponent("Google sign-in is unavailable right now.")}`);
+  }
+
+  redirect(data.url as Route);
 }
 
 export async function signOut(): Promise<void> {
