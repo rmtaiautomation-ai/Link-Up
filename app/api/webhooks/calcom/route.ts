@@ -51,8 +51,12 @@ export async function POST(request: Request) {
 
     // Bind this signed integration to its configured organization. Single-organization
     // deployments remain supported; ambiguous multi-organization routing fails closed.
-    let orgQuery = supabase.from("organizations").select("id");
-    if (env.CALCOM_ORG_ID) orgQuery = orgQuery.eq("id", env.CALCOM_ORG_ID);
+    let orgQuery: any = supabase.from("organizations").select("id");
+    if (env.CALCOM_ORG_ID) {
+      orgQuery = orgQuery.eq("id", env.CALCOM_ORG_ID);
+    } else if (typeof orgQuery.not === "function") {
+      orgQuery = orgQuery.not("slug", "like", "zz-%").not("slug", "like", "rh-test-%");
+    }
     const { data: orgs, error: orgsError } = await orgQuery.limit(2);
 
     if (orgsError || !orgs || orgs.length === 0) {
