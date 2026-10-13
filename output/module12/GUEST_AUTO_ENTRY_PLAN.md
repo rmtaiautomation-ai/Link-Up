@@ -1,7 +1,7 @@
 # Guest admission — automatic entry in the same tab
 
 Date: October 13, 2026 (Asia/Manila).
-Status: Phases A, B and C complete locally; Phase D automated release checks PASS. Same-tab entry and lifecycle/recovery are implemented; 60/60 focused checks, 5/5 production browser checks, typecheck, zero-warning lint and build pass. GitHub delivery, exact Vercel production deployment and real host/client audio acceptance are distinct release checkpoints. No existing customer booking was changed. Browser tests used isolated QA records that were cleaned up. See [Phase A results](GUEST_AUTO_ENTRY_PHASE_A_RESULTS.md), [Phase B results](GUEST_AUTO_ENTRY_PHASE_B_RESULTS.md), [Phase C results](GUEST_AUTO_ENTRY_PHASE_C_RESULTS.md) and [Phase D results](GUEST_AUTO_ENTRY_PHASE_D_RESULTS.md).
+Status: Phases A, B and C complete; Phase D automated checks and release complete. Application commit 3306b35 was pushed to GitHub main, successfully deployed to Vercel Production and verified in the public production guest-page assets. 60/60 focused checks, 5/5 production browser checks, typecheck, zero-warning lint and build pass. Real host/client automatic transition, audio and provider disconnection acceptance remain pending Rommel's live test. No existing customer booking was changed. Browser tests used isolated QA records that were cleaned up. See [Phase A results](GUEST_AUTO_ENTRY_PHASE_A_RESULTS.md), [Phase B results](GUEST_AUTO_ENTRY_PHASE_B_RESULTS.md), [Phase C results](GUEST_AUTO_ENTRY_PHASE_C_RESULTS.md) and [Phase D results](GUEST_AUTO_ENTRY_PHASE_D_RESULTS.md).
 
 ## Intended experience
 
@@ -75,6 +75,6 @@ No new SQL migration is expected. Keep email confirmation/booking selection and 
 | A: expected behavior/reproduction | Complete | Six missing-behavior failures reproduced; 27 baseline/guard checks pass; see GUEST_AUTO_ENTRY_PHASE_A_RESULTS.md |
 | B: automatic same-tab navigation | Complete locally | 36/36 focused tests; typecheck/lint PASS; see GUEST_AUTO_ENTRY_PHASE_B_RESULTS.md |
 | C: recovery/lifecycle | Complete locally | 60/60 focused tests; typecheck/lint PASS; see GUEST_AUTO_ENTRY_PHASE_C_RESULTS.md |
-| D: release/live test | Automated checks complete; delivery/live acceptance pending | 60 focused tests, 5 production browser tests, build/typecheck/lint PASS; see GUEST_AUTO_ENTRY_PHASE_D_RESULTS.md |
+| D: release/live test | Automated checks, GitHub delivery and Production deployment complete; real participant acceptance pending | Commit 3306b35; 60 focused tests and 5 production browser tests PASS; Vercel Production success and served assets verified; see GUEST_AUTO_ENTRY_PHASE_D_RESULTS.md |
 
 After each phase, report what changed, test totals, remaining limitations and the next checkpoint. If Rommel requests one phase at a time, finish that phase and stop for his review.

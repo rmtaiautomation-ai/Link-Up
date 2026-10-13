@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-10-13T14:26:53.005Z",
+  "productionOrigin": "https://robots-helper-two.vercel.app",
+  "guestPageStatus": 200,
+  "inspectedScripts": 11,
+  "matchingAssets": [
+    {
+      "path": "/_next/static/immutable/chunks/0nae3ygyel4b0.js",
+      "status": 200,
+      "sha256": "317cd2a0b92750885aaceb5734251bb3f532cf723fbe6034badc66c8adf11247",
+      "automaticTransition": true,
+      "navigationRecovery": true
+    }
+  ],
+  "result": "PASS",
+  "scope": "Public production guest-page JavaScript; no guest arrival, admission, credentials, provider conference or booking writes"
+}

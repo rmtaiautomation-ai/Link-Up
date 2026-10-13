@@ -2,7 +2,7 @@
 
 Date: October 13, 2026 (Asia/Manila).
 Authorization: Rommel requested the next phase of the plan, including its release step. Earlier GitHub push authorization remains in effect.
-Status: automated release checks complete. GitHub push, Vercel production deployment and actual live audio acceptance must be reported separately; this document records the checks prepared for release.
+Status: automated release checks, GitHub push and Vercel production deployment complete. Real host/client automatic transition, audio and provider disconnection acceptance remain pending Rommel's live test.
 
 ## Browser changes and results
 
@@ -40,11 +40,13 @@ No new SQL is required. Existing customer bookings, authentication policy and ho
 
 ## Delivery and live acceptance
 
-The validated changes are prepared for GitHub main. The release response must identify the actual pushed commit and whether Vercel production is confirmed. Rebuilding an older deployment does not apply this update.
+Application commit **3306b35778d9e74f2f713e20501cdac635eba80d** was pushed to GitHub main. A subsequent read of the remote branch confirmed that exact commit was received.
 
-Vercel CLI credentials were unavailable in this environment. Any successful push alone is not evidence of a successful production deployment; verify the exact commit in Vercel or the currently served guest assets before live acceptance.
+Vercel CLI credentials were unavailable. GitHub's authenticated deployment metadata nevertheless confirmed this exact commit in the **Production** environment with state **success** at 2026-10-13 14:25:48 UTC (22:25:48 Asia/Manila). See [deployment evidence](guest-auto-entry-deployment-status.json) and [Vercel deployment](https://vercel.com/ells-projects-d87f5258/robots-helper/F8uzvexwvtuw3fatm2nGLHB8BbYF).
 
-Once the new production deployment is Ready:
+A read-only check of https://robots-helper-two.vercel.app inspected 11 scripts referenced by the guest page and found the automatic transition and navigation recovery code in the served production bundle. This confirms the production URL serves the correction; the inspection executed no guest arrival action and changed no booking. See [production asset evidence](guest-auto-entry-production-assets.json).
+
+The production update is ready for the following real participant acceptance:
 
 1. Use one Scheduled/Waiting QA booking and its exact Copy Guest Link in a separate private client window.
 2. Click Admit Client on the Admin side. The guest should enter automatically in the same tab after the next status check, normally within about five seconds plus loading time.
