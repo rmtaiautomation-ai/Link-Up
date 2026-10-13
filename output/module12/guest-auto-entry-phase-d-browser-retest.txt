@@ -1,0 +1,52 @@
+[WebServer] (node:31720) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:22752) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\guest-entry.spec.ts:3:5 › a remembered email does not silently leave the guest email form (3.3s)
+  ok 2 tests\e2e\guest-entry.spec.ts:18:5 › an email link prefills an editable email without submitting it (3.2s)
+  ok 3 tests\e2e\guest-entry.spec.ts:32:5 › a fresh guest form requires an email before Join is enabled (202ms)
+  x  4 tests\e2e\guest-journey.spec.ts:32:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates (0ms)
+  -  5 tests\e2e\guest-journey.spec.ts:93:5 › Admit & Join opens the host's matching room while the guest enters automatically in one tab
+
+
+  1) tests\e2e\guest-journey.spec.ts:32:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates
+
+    Error: Could not create test orgs: TypeError: fetch failed
+
+       at ..\policy\fixtures.ts:119
+
+      117 |     ])
+      118 |     .select("id, slug");
+    > 119 |   if (orgError || !orgs) throw new Error(`Could not create test orgs: ${orgError?.message}`);
+          |                                ^
+      120 |
+      121 |   const orgAId = orgs.find((o) => o.slug === `rh-test-a-${runId}`)!.id;
+      122 |   const orgBId = orgs.find((o) => o.slug === `rh-test-b-${runId}`)!.id;
+        at buildWorld (C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\policy\fixtures.ts:119:32)
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\guest-journey.spec.ts:12:11
+
+    Error: Teardown failed: TypeError: fetch failed. Run supabase/seed/dev_teardown_helper.sql in the SQL Editor to install the purge helper, then re-run.
+
+       at ..\policy\fixtures.ts:179
+
+      177 |   const { error } = await admin.rpc("dev_purge_test_data");
+      178 |   if (error) {
+    > 179 |     throw new Error(
+          |           ^
+      180 |       `Teardown failed: ${error.message}. Run supabase/seed/dev_teardown_helper.sql in the ` +
+      181 |         `SQL Editor to install the purge helper, then re-run.`,
+      182 |     );
+        at tearDownWorld (C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\policy\fixtures.ts:179:11)
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\guest-journey.spec.ts:30:29
+
+    Error Context: test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\error-context.md
+
+    Error Context: test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\error-context.md
+
+  1 failed
+    tests\e2e\guest-journey.spec.ts:32:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates
+  1 did not run
+  3 passed (9.0s)

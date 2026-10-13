@@ -1,0 +1,126 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/guest-auto-entry.test.tsx
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (13) from .env.local // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/policy/guest-auto-entry.test.tsx (16 tests | 6 failed) 157ms
+   × an initially admitted guest replaces the current tab with the exact guarded room 34ms
+   × host admission observed by polling triggers entry without a guest click 6ms
+   × an arrival response confirming concurrent admission uses the same automatic entry 3ms
+   × repeated admitted poll responses do not issue duplicate navigation 3ms
+   × admission shows a connecting transition instead of asking for another join click 74ms
+   × a successful admission check after a transient error recovers automatically 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > an initially admitted guest replaces the current tab with the exact guarded room
+AssertionError: expected "vi.fn()" to be called once with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:33:27
+     31| test("an initially admitted guest replaces the current tab with the ex…
+     32|   render(<GuestMeetingClient meeting={view("in_progress")} bookingUid=…
+     33|   expect(actions.replace).toHaveBeenCalledExactlyOnceWith(roomPath);
+       |                           ^
+     34|   expect(window.open).not.toHaveBeenCalled();
+     35| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > host admission observed by polling triggers entry without a guest click
+AssertionError: expected "vi.fn()" to be called once with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:42:27
+     40|   actions.check.mockResolvedValue(result("in_progress"));
+     41|   await poll();
+     42|   expect(actions.replace).toHaveBeenCalledExactlyOnceWith(roomPath);
+       |                           ^
+     43|   expect(window.open).not.toHaveBeenCalled();
+     44| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > an arrival response confirming concurrent admission uses the same automatic entry
+AssertionError: expected "vi.fn()" to be called once with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:49:27
+     47|   actions.arrive.mockResolvedValue(result("in_progress"));
+     48|   await act(async () => { render(<GuestMeetingClient meeting={view("sc…
+     49|   expect(actions.replace).toHaveBeenCalledExactlyOnceWith(roomPath);
+       |                           ^
+     50| });
+     51|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > repeated admitted poll responses do not issue duplicate navigation
+AssertionError: expected "vi.fn()" to be called once with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:56:27
+     54|   render(<GuestMeetingClient meeting={view("waiting")} bookingUid={boo…
+     55|   await poll(3);
+     56|   expect(actions.replace).toHaveBeenCalledExactlyOnceWith(roomPath);
+       |                           ^
+     57|   expect(window.open).not.toHaveBeenCalled();
+     58| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > admission shows a connecting transition instead of asking for another join click
+AssertionError: expected <a target="_blank" …(3)></a> to be null
+
+- Expected:
+null
+
++ Received:
+<a
+  class="mt-6 inline-flex min-h-12 items-center rounded-xl bg-blue-600 px-6 py-3 text-base font-semibold text-white"
+  href="/guest/meeting/qa-auto-entry-booking/room"
+  rel="noopener noreferrer"
+  target="_blank"
+>
+  Join Meeting Now
+</a>
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:62:68
+     60| test("admission shows a connecting transition instead of asking for an…
+     61|   render(<GuestMeetingClient meeting={view("in_progress")} bookingUid=…
+     62|   expect(screen.queryByRole("link", { name: "Join Meeting Now" })).toB…
+       |                                                                    ^
+     63|   expect(screen.getByText(/Connecting to your meeting/i)).toBeDefined(…
+     64| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/policy/guest-auto-entry.test.tsx > a successful admission check after a transient error recovers automatically
+AssertionError: expected "vi.fn()" to be called once with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ tests/policy/guest-auto-entry.test.tsx:104:27
+    102|   actions.check.mockResolvedValue(result("in_progress"));
+    103|   await poll();
+    104|   expect(actions.replace).toHaveBeenCalledExactlyOnceWith(roomPath);
+       |                           ^
+    105| });
+    106|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  6 failed | 27 passed (33)
+   Start at  21:53:16
+   Duration  4.58s (transform 720ms, setup 654ms, import 759ms, tests 302ms, environment 2.38s)

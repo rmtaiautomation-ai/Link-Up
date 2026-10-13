@@ -1,0 +1,1 @@
+PASS: scoped ESLint completed with exit code 0 and --max-warnings 0. Checked GuestMeetingClient.tsx, GuestConferenceClient.tsx, room/page.tsx, guest-auto-entry.test.tsx, guest-conference.test.ts and guest-conference-lifecycle.test.tsx. No diagnostics.

@@ -1,0 +1,12 @@
+[WebServer] (node:18724) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:29656) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\guest-entry.spec.ts:3:5 › a remembered email does not silently leave the guest email form (4.1s)
+  ok 2 tests\e2e\guest-entry.spec.ts:18:5 › an email link prefills an editable email without submitting it (3.3s)
+  ok 3 tests\e2e\guest-entry.spec.ts:32:5 › a fresh guest form requires an email before Join is enabled (270ms)
+  x  4 tests\e2e\guest-journey.spec.ts:32:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates (0ms)
+  -  5 tests\e2e\guest-journey.spec.ts:93:5 › Admit & Join opens the host's matching room while the guest enters automatically in one tab

@@ -3,13 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 const requestedPort = process.env.PLAYWRIGHT_PORT ?? "3000";
 const playwrightPort = /^\d+$/.test(requestedPort) ? requestedPort : "3000";
 const baseURL = `http://localhost:${playwrightPort}`;
+const production = process.env.PLAYWRIGHT_SERVER_MODE === "production";
 
 /**
  * End-to-end and visual evidence.
  *
- * Runs against a real dev server and a real Supabase project — the point of these tests
- * is that nothing is stubbed. Screenshots land in `screenshots/` and are attached to the
- * Completion Report as the evidence Section 20 asks for.
+ * Runs against a real Next.js server and Supabase project. Set
+ * PLAYWRIGHT_SERVER_MODE=production after building to check production routing.
+ * Guest journey tests stub only conference-provider initialization to avoid
+ * creating external conferences; authentication, admission and database writes are real.
  */
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -23,9 +25,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: `npm run dev -- --port ${playwrightPort}`,
+    command: `npm run ${production ? "start" : "dev"} -- --port ${playwrightPort}`,
     url: `${baseURL}/login`,
-    reuseExistingServer: true,
+    reuseExistingServer: !production,
     timeout: 120_000,
   },
 });

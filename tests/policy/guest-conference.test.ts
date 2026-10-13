@@ -45,3 +45,25 @@ test("unknown links and lookup failures cannot yield a token", async () => {
   expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false);
   expect(state.sign).not.toHaveBeenCalled();
 });
+
+test("refreshing an admitted room checks admission again and issues fresh restricted access", async () => {
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(true);
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(true);
+  expect(state.read.mock.calls).toEqual(Array.from({ length: 4 }, () => ["qa-booking"]));
+  const identities = state.sign.mock.calls.map(([args]) => args.user);
+  expect(identities[0].id).not.toBe(identities[1].id);
+  expect(identities.every((identity) => identity.isGuest && !identity.isModerator)).toBe(true);
+});
+
+test.each(["ended", "cancelled"])("refresh after %s cannot reuse earlier successful room access", async (status) => {
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(true);
+  state.sign.mockClear();
+  state.read.mockResolvedValue({ ...row, status });
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false);
+  expect(state.sign).not.toHaveBeenCalled();
+});
+
+test("cancellation during the room guard prevents the signed token being returned", async () => {
+  state.read.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, status: "cancelled" });
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false);
+});
