@@ -1,0 +1,11 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+
+ Test Files  11 passed (11)
+      Tests  85 passed (85)
+   Start at  14:31:36
+   Duration  8.16s (transform 282ms, setup 134ms, import 1.32s, tests 969ms, environment 4.01s)

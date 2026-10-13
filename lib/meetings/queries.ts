@@ -303,7 +303,7 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
 // getUpcomingClientMeetings
 // ---------------------------------------------------------------------------
 
-export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientName: string | null; clientCompany: string | null; hasConflict: boolean })[]> {
+export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientName: string | null; clientCompany: string | null; hasConflict: boolean; canManage: boolean })[]> {
   const access = await getAccessState();
   if (access.kind !== "allowed") return [];
 
@@ -380,6 +380,7 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     notes: row.notes,
     clientName: row.client?.name ?? null,
     clientCompany: row.client?.company_name ?? null,
+    canManage: isAdmin || row.host_id === access.viewer.userId || access.membership.role === "team_leader",
     teamName: row.team?.name ?? null,
     // A simple conflict heuristic: If this meeting is waiting/scheduled and its assigned team is already in another active meeting
     hasConflict: row.status !== "in_progress" && row.team_id && activeTeamIds.has(row.team_id)

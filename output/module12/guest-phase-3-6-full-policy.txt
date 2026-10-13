@@ -1,0 +1,78 @@
+
+> robots-helper@0.1.0 test:policy
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/module12-meeting-leave.test.tsx
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+◇ injected env (13) from .env.local // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/policy/module12-meeting-leave.test.tsx (3 tests | 1 failed) 1123ms
+   × failed host leave keeps the end failure visible instead of showing a successful end 1020ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/module12-meeting-leave.test.tsx > failed host leave keeps the end failure visible instead of showing a successful end
+TestingLibraryElementError: Unable to find an element with the text: End request rejected.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="h-dvh w-full relative"
+    >
+      <div
+        class="absolute left-4 right-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100"
+        role="alert"
+      >
+        End request rejected.
+         Use End Meeting for All to retry.
+      </div>
+      <button>
+        QA Leave
+      </button>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="h-dvh w-full relative"
+    >
+      <div
+        class="absolute left-4 right-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100"
+        role="alert"
+      >
+        End request rejected.
+         Use End Meeting for All to retry.
+      </div>
+      <button>
+        QA Leave
+      </button>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/policy/module12-meeting-leave.test.tsx:34:16
+     32|   render(<MeetingPageClient meetingId="qa-meeting" roomId="qa-room" di…
+     33|   fireEvent.click(screen.getByRole("button", { name: "QA Leave" }));
+     34|   await screen.findByText("End request rejected.");
+       |                ^
+     35|   expect(screen.queryByRole("heading", { name: "Meeting Ended by Host"…
+     36| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 31 passed (32)
+      Tests  1 failed | 449 passed (450)
+   Start at  14:27:37
+   Duration  194.66s (transform 1.02s, setup 345ms, import 3.35s, tests 180.56s, environment 5.59s)

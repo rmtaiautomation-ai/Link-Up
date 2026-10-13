@@ -21,6 +21,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { describeActionError, type ActionResult } from "@/lib/members/errors";
 import type { RoomInfo } from "@/lib/meetings/types";
 import { canAccessMeeting, canManageMeeting } from "@/lib/meetings/access";
+import { guestBookingStatus } from "@/lib/meetings/guest-state";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -813,7 +814,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   // Fetch the meeting — RLS ensures caller is in the same org.
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, org_id, started_at, status, meeting_type, team_id, host_id")
+    .select("id, org_id, started_at, ended_at, status, meeting_type, team_id, host_id")
     .eq("id", parsedId.data)
     .single();
 
@@ -829,6 +830,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     meeting_type: string;
     team_id: string | null;
     host_id: string;
+    ended_at: string | null;
   };
 
   if (!await canManageMeeting(supabase, m, access.viewer, access.membership)) {
@@ -867,26 +869,35 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     return { ok: true };
   }
 
+  if (["cancelled", "declined", "missed"].includes(m.status) || m.ended_at) {
+    return { ok: false, error: "This meeting is no longer active." };
+  }
   const endedAt = new Date();
   const startedAt = m.started_at ? new Date(m.started_at) : endedAt;
   const durationSeconds = Math.floor(
     (endedAt.getTime() - startedAt.getTime()) / 1000,
   );
 
-  const { error: updateError } = await supabase
+  const { data: endedMeeting, error: updateError } = await supabase
     .from("meetings")
     .update({
       status: "ended",
       ended_at: endedAt.toISOString(),
       duration_seconds: durationSeconds,
     })
-    .eq("id", parsedId.data);
+    .eq("id", parsedId.data).eq("status", m.status).is("ended_at", null)
+    .select("id").maybeSingle();
 
   if (updateError) {
     return {
       ok: false,
       error: describeActionError(updateError, "Could not end meeting."),
     };
+  }
+
+  if (!endedMeeting) {
+    const { data: latest } = await supabase.from("meetings").select("status").eq("id", parsedId.data).maybeSingle();
+    return latest?.status === "ended" ? { ok: true } : { ok: false, error: "The meeting changed before it could be ended. Refresh and try again." };
   }
 
   // Clean up any remaining ringing call signals for this meeting and notify
@@ -1042,6 +1053,9 @@ export async function updateMeetingStatus(
 ): Promise<ActionResult> {
   const parsedId = Uuid.safeParse(meetingId);
   if (!parsedId.success) return { ok: false, error: "Invalid meeting ID." };
+  if (!z.enum(["scheduled", "waiting", "in_progress", "cancelled", "ended"]).safeParse(status).success) {
+    return { ok: false, error: "Invalid meeting status." };
+  }
 
   const access = await getAccessState();
   if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
@@ -1051,7 +1065,7 @@ export async function updateMeetingStatus(
   // Basic org isolation and permissions check - Admin or Team Leader can update
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, org_id, team_id, host_id, meeting_type, status, ended_at")
+    .select("id, org_id, team_id, host_id, meeting_type, status, starts_at, ends_at, started_at, ended_at")
     .eq("id", parsedId.data)
     .single();
 
@@ -1073,19 +1087,30 @@ export async function updateMeetingStatus(
     return endMeeting(parsedId.data);
   }
 
+  if (meeting.meeting_type === "client" && status === "in_progress") {
+    if (guestBookingStatus(meeting) === "expired") return { ok: false, error: "This appointment has expired." };
+    if (meeting.status === "in_progress") return { ok: true };
+    if (meeting.status !== "waiting") return { ok: false, error: "The client must enter the waiting room before admission." };
+  }
+
   const updates: { status: string; started_at?: string } = { status };
   if (status === "in_progress") {
     updates.started_at = new Date().toISOString();
   }
 
-  const { error: updateError } = await supabase
-    .from("meetings")
-    .update(updates)
-    .eq("id", parsedId.data);
+  let mutation = supabase.from("meetings").update(updates)
+    .eq("id", parsedId.data).eq("status", meeting.status).is("ended_at", null);
+  if (meeting.meeting_type === "client" && status === "in_progress") {
+    mutation = meeting.ends_at ? mutation.eq("ends_at", meeting.ends_at).gt("ends_at", new Date().toISOString()) : mutation.is("ends_at", null);
+    mutation = meeting.starts_at ? mutation.eq("starts_at", meeting.starts_at) : mutation.is("starts_at", null);
+    if (!meeting.ends_at) mutation = mutation.gt("starts_at", new Date(Date.now() - 3600000).toISOString());
+  }
+  const { data: updated, error: updateError } = await mutation.select("id").maybeSingle();
 
   if (updateError) {
     return { ok: false, error: describeActionError(updateError, "Failed to update meeting status") };
   }
+  if (!updated) return { ok: false, error: "The meeting changed or access was denied. Refresh and try again." };
 
   revalidatePath("/meetings");
   return { ok: true };

@@ -7,6 +7,7 @@ const fixtures = vi.hoisted(() => ({
   role: "team_member",
   meeting: {} as Record<string, unknown>,
   updates: [] as Record<string, unknown>[],
+  zeroUpdate: false,
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -25,9 +26,10 @@ vi.mock("@/lib/supabase/server", () => ({
         eq: () => builder,
         is: () => builder,
         in: () => builder,
+        gt: () => builder,
         or: () => builder,
         single: async () => ({ data: row, error: row ? null : { message: "Not found" } }),
-        maybeSingle: async () => ({ data: row, error: null }),
+        maybeSingle: async () => ({ data: fixtures.zeroUpdate ? null : row, error: null }),
         update: (value: Record<string, unknown>) => { fixtures.updates.push(value); return builder; },
         upsert: async () => ({ error: null }),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
@@ -47,6 +49,7 @@ beforeEach(() => {
   fixtures.signal = false;
   fixtures.role = "team_member";
   fixtures.updates = [];
+  fixtures.zeroUpdate = false;
   fixtures.meeting = {
     id: "123e4567-e89b-42d3-a456-426614174002", org_id: "org-a", room_id: "private-room",
     meeting_type: "team_meeting", team_id: "team-a", host_id: "host", status: "active",
@@ -95,6 +98,31 @@ describe("Module 12 meeting direct access", () => {
     fixtures.member = true;
     fixtures.meeting.status = "cancelled";
     expect((await updateMeetingStatus(String(fixtures.meeting.id), "scheduled")).ok).toBe(false);
+    expect(fixtures.updates).toHaveLength(0);
+  });
+
+  test("a zero-row admission result is not reported as success", async () => {
+    fixtures.role = "administrator";
+    fixtures.meeting.meeting_type = "client"; fixtures.meeting.status = "waiting";
+    fixtures.meeting.starts_at = new Date(Date.now() + 3600000).toISOString();
+    fixtures.meeting.ends_at = new Date(Date.now() + 7200000).toISOString();
+    fixtures.zeroUpdate = true;
+    expect((await updateMeetingStatus(String(fixtures.meeting.id), "in_progress")).ok).toBe(false);
+  });
+
+  test("a Team Leader can admit only on their assigned team", async () => {
+    fixtures.role = "team_leader";
+    fixtures.meeting.meeting_type = "client"; fixtures.meeting.status = "waiting";
+    fixtures.meeting.starts_at = new Date(Date.now() + 3600000).toISOString();
+    fixtures.meeting.ends_at = new Date(Date.now() + 7200000).toISOString();
+    expect((await updateMeetingStatus(String(fixtures.meeting.id), "in_progress")).ok).toBe(false);
+    fixtures.member = true;
+    expect((await updateMeetingStatus(String(fixtures.meeting.id), "in_progress")).ok).toBe(true);
+  });
+
+  test("runtime-invalid status input is rejected before mutating data", async () => {
+    fixtures.meeting.host_id = fixtures.viewerId;
+    expect((await updateMeetingStatus(String(fixtures.meeting.id), "bogus" as "scheduled")).ok).toBe(false);
     expect(fixtures.updates).toHaveLength(0);
   });
 });

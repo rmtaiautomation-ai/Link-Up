@@ -1,0 +1,56 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/client-meeting-flow.test.ts
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (13) from .env.local // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/policy/client-meeting-flow.test.ts (8 tests | 2 failed) 12ms
+     × an expired waiting booking cannot displace next week's scheduled booking 7ms
+     × a lone expired scheduled booking cannot be returned by the fallback 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/client-meeting-flow.test.ts > Client Meeting Flow — Zero Friction Join & Lookup > an expired waiting booking cannot displace next week's scheduled booking
+AssertionError: expected 'expired-waiting' to be 'next-week' // Object.is equality
+
+Expected: "next-week"
+Received: "expired-waiting"
+
+ ❯ tests/policy/client-meeting-flow.test.ts:60:31
+     58|     ];
+     59|     const result = await lookupMeetingByEmail("client@example.com");
+     60|     expect(result.bookingUid).toBe("next-week");
+       |                               ^
+     61|   });
+     62|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/policy/client-meeting-flow.test.ts > Client Meeting Flow — Zero Friction Join & Lookup > a lone expired scheduled booking cannot be returned by the fallback
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/policy/client-meeting-flow.test.ts:69:23
+     67|       starts_at: new Date(now - 7 * 86400000).toISOString(), ends_at: …
+     68|     const result = await lookupMeetingByEmail("client@example.com");
+     69|     expect(result.ok).toBe(false);
+       |                       ^
+     70|     expect(result.bookingUid).toBeUndefined();
+     71|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 17 passed (19)
+   Start at  13:53:25
+   Duration  2.90s (transform 112ms, setup 68ms, import 386ms, tests 311ms, environment 1.64s)

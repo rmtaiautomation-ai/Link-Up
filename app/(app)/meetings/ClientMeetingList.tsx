@@ -1,8 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useState } from "react";
 import type { Meeting } from "@/lib/meetings/types";
 import { ClientMeetingCard } from "./ClientMeetingCard";
 import { Pagination } from "@/components/Pagination";
@@ -13,6 +11,7 @@ type ClientMeetingItem = Meeting & {
   clientCompany: string | null;
   teamName?: string | null;
   hasConflict?: boolean;
+  canManage?: boolean;
 };
 
 export function ClientMeetingList({
@@ -24,33 +23,10 @@ export function ClientMeetingList({
   isAdmin?: boolean;
   teams?: { id: string; name: string }[];
 }) {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"today" | "upcoming" | "all">("all");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(0);
 
-  // Subscribe to Realtime changes on meetings so new bookings appear immediately without reload
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("client_meetings_realtime_list")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "meetings",
-        },
-        () => {
-          router.refresh();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [router]);
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -73,7 +49,7 @@ export function ClientMeetingList({
       const time = m.startsAt ? new Date(m.startsAt).getTime() : new Date(m.createdAt).getTime();
       const isStale = getMeetingDisplayStatus(m, now.getTime()) === "past";
 
-      if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return false;
+      if ((m.status === "waiting" || m.status === "in_progress") && !isStale) return true;
       return time >= startOfTomorrow;
     });
   }

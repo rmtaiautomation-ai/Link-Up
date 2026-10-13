@@ -1,19 +1,14 @@
 import { notFound } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { readGuestBooking, guestMeetingView } from "@/lib/meetings/guest";
 import GuestMeetingClient from "./GuestMeetingClient";
 
 export default async function GuestMeetingPage({ params }: { params: Promise<{ bookingUid: string }> }) {
   const p = await params;
-  const supabase = createAdminClient();
-  const { data: meeting } = await supabase
-    .from("meetings")
-    .select("id, status, room_id, title, client:clients(name, company_name)")
-    .eq("booking_uid", p.bookingUid)
-    .single();
+  const meeting = await readGuestBooking(p.bookingUid);
 
   if (!meeting) {
     notFound();
   }
 
-  return <GuestMeetingClient meeting={meeting as any} bookingUid={p.bookingUid} />;
+  return <GuestMeetingClient meeting={guestMeetingView(meeting)} bookingUid={p.bookingUid} />;
 }

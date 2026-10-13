@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { lookupMeetingByEmail } from "../actions";
+import { formatGuestAppointment, type GuestBookingChoice } from "@/lib/meetings/guest-state";
 
 function JoinMeetingForm() {
   const router = useRouter();
@@ -15,7 +16,7 @@ function JoinMeetingForm() {
   const [showUidInput, setShowUidInput] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [autoJoining, setAutoJoining] = useState(Boolean(emailParam || uidParam));
+  const [choices, setChoices] = useState<GuestBookingChoice[]>([]);
 
   useEffect(() => {
     // If a direct booking UID is present from Cal.com, forward immediately
@@ -24,33 +25,9 @@ function JoinMeetingForm() {
       return;
     }
 
-    const storedEmail = typeof window !== "undefined" ? localStorage.getItem("rh_guest_email") : null;
-    const targetEmail = (emailParam || storedEmail || "").trim().toLowerCase();
-
-    if (targetEmail) {
-      const runAutoJoin = async () => {
-        setIsSubmitting(true);
-        setError(null);
-        try {
-          const res = await lookupMeetingByEmail(targetEmail);
-          if (res.ok && res.bookingUid) {
-            router.replace(`/guest/meeting/${res.bookingUid}`);
-            return;
-          } else {
-            setError(res.error || "Could not find an upcoming meeting for this email");
-            setAutoJoining(false);
-          }
-        } catch {
-          setError("An unexpected error occurred while connecting");
-          setAutoJoining(false);
-        } finally {
-          setIsSubmitting(false);
-        }
-      };
-
-      runAutoJoin();
-    }
-  }, [uidParam, emailParam, router]);
+    // An email only prefills the form. Lookup requires the guest's explicit submit.
+    // Previously saved browser emails cannot silently select a different booking.
+  }, [uidParam, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,14 +36,14 @@ function JoinMeetingForm() {
     const cleanEmail = email.trim().toLowerCase();
     setIsSubmitting(true);
     setError(null);
+    setChoices([]);
 
     try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem("rh_guest_email", cleanEmail);
-      }
       const res = await lookupMeetingByEmail(cleanEmail);
       if (res.ok && res.bookingUid) {
         router.push(`/guest/meeting/${res.bookingUid}`);
+      } else if (res.ok && res.choices?.length) {
+        setChoices(res.choices);
       } else {
         setError(res.error || "Could not find a meeting");
       }
@@ -101,7 +78,7 @@ function JoinMeetingForm() {
     }
   };
 
-  if (autoJoining && (isSubmitting || uidParam)) {
+  if (uidParam) {
     return (
       <div className="text-center p-10 rounded-3xl border border-slate-800/80 bg-slate-900/90 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10">
         <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4" />
@@ -122,9 +99,10 @@ function JoinMeetingForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <input
+              aria-label="Email address"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setChoices([]); setError(null); }}
               placeholder="name@company.com"
               autoComplete="email"
               autoCapitalize="none"
@@ -147,6 +125,19 @@ function JoinMeetingForm() {
           >
             {isSubmitting ? "Finding meeting..." : "Join Meeting"}
           </button>
+
+          {choices.length > 0 && (
+            <div className="space-y-3 text-left" aria-live="polite">
+              <p className="text-base text-slate-200">Choose your appointment:</p>
+              {choices.map((choice) => (
+                <button key={choice.bookingUid} type="button"
+                  onClick={() => router.push(`/guest/meeting/${encodeURIComponent(choice.bookingUid)}`)}
+                  className="block w-full rounded-xl border border-slate-600 p-4 text-left text-base text-slate-100 hover:bg-slate-800">
+                  {choice.title} — {choice.startsAt ? formatGuestAppointment(choice.startsAt, choice.timezone) : "In progress"}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="pt-4 border-t border-slate-800">
             <button

@@ -10,10 +10,10 @@ type MeetingRoomProps = {
   displayName: string;
   email: string;
   jwt?: string | null;
-  onLeave: () => void;
+  onLeave: () => void | boolean | Promise<void | boolean>;
   controls?: {
     isHost: boolean;
-    onEndMeeting: () => Promise<void>;
+    onEndMeeting: () => Promise<void | boolean>;
   };
 };
 
@@ -40,6 +40,8 @@ export function MeetingRoom({
   const [duration, setDuration] = useState(0);
   const [isJoined, setIsJoined] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
+  const endingRef = useRef(false);
   const apiRef = useRef<JitsiExternalApi | null>(null);
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export function MeetingRoom({
   }, [isJoined]);
 
   const handleReadyToClose = () => {
-    onLeave();
+    if (!endingRef.current) void onLeave();
   };
 
   const handleVideoConferenceJoined = () => {
@@ -61,26 +63,36 @@ export function MeetingRoom({
   };
 
   const handleVideoConferenceLeft = () => {
-    onLeave();
+    if (!endingRef.current) void onLeave();
   };
 
   const jitsiConfig = getJitsiConfig(displayName, email);
 
   const handleEndMeeting = async () => {
-    if (!controls) return;
+    if (!controls || endingRef.current) return;
+    endingRef.current = true;
     setIsEnding(true);
-    if (apiRef.current) {
-      apiRef.current.executeCommand("endConference");
-    }
-    await controls.onEndMeeting();
-    onLeave();
+    setEndError(null);
+    try {
+      if (await controls.onEndMeeting() === false) {
+        setEndError("The meeting could not be marked ended. Please try again.");
+        return;
+      }
+      apiRef.current?.executeCommand("endConference");
+      await onLeave();
+    } catch { setEndError("Could not finish closing the conference. Please try ending it again."); }
+    finally { endingRef.current = false; setIsEnding(false); }
   };
 
-  const handleLeave = () => {
-    if (apiRef.current) {
-      apiRef.current.executeCommand("hangup");
-    }
-    onLeave();
+  const handleLeave = async () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    setEndError(null);
+    try {
+      if (await onLeave() === false) { setEndError("Could not leave cleanly. Please try again."); return; }
+      apiRef.current?.executeCommand("hangup");
+    } catch { setEndError("Could not leave cleanly. Please try again."); }
+    finally { endingRef.current = false; }
   };
 
   // Determine if this is a JaaS (8x8) meeting
@@ -121,6 +133,7 @@ export function MeetingRoom({
 
   return (
     <div className="flex flex-col h-full w-full relative bg-slate-950">
+      {endError && <p role="alert" className="absolute top-16 left-4 right-4 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100">{endError}</p>}
       {/* Debug Overlay */}
       <div className="absolute top-4 left-4 z-50 bg-black/75 text-white text-xs px-3 py-1.5 rounded-lg border border-white/20 font-mono select-all">
         Room: {roomId} | Mode: {isJaas ? "JaaS (8x8)" : "Jitsi"}

@@ -20,3 +20,24 @@ test("End Meeting for All uses the provider command that ends the conference for
   fireEvent.click(screen.getByRole("button", { name: "End Meeting for All" }));
   await waitFor(() => expect(commands).toHaveBeenCalledWith("endConference"));
 });
+
+test("failed server ending does not terminate the provider or claim the participant left", async () => {
+  const leave = vi.fn();
+  render(<MeetingRoom roomId="qa-room" displayName="QA" email="qa@example.com" onLeave={leave}
+    controls={{ isHost: true, onEndMeeting: async () => false }} />);
+  fireEvent.click(screen.getByRole("button", { name: "QA Conference Joined" }));
+  fireEvent.click(screen.getByRole("button", { name: "End Meeting for All" }));
+  await screen.findByRole("alert");
+  expect(commands).not.toHaveBeenCalled();
+  expect(leave).not.toHaveBeenCalled();
+  expect((screen.getByRole("button", { name: "End Meeting for All" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+test("ordinary guest leave only hangs up and cannot end the conference", async () => {
+  const leave = vi.fn();
+  render(<MeetingRoom roomId="qa-room" displayName="Guest" email="" onLeave={leave} />);
+  fireEvent.click(screen.getByRole("button", { name: "QA Conference Joined" }));
+  fireEvent.click(screen.getByRole("button", { name: "Leave meeting" }));
+  await waitFor(() => expect(commands).toHaveBeenCalledWith("hangup"));
+  expect(commands).not.toHaveBeenCalledWith("endConference");
+});

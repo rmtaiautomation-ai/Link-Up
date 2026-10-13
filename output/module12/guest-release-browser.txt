@@ -1,0 +1,11 @@
+
+Running 4 tests using 1 worker
+
+(node:1140) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\guest-entry.spec.ts:3:5 › a remembered email does not silently leave the guest email form (3.3s)
+  ok 2 tests\e2e\guest-entry.spec.ts:18:5 › an email link prefills an editable email without submitting it (3.2s)
+  ok 3 tests\e2e\guest-entry.spec.ts:32:5 › a fresh guest form requires an email before Join is enabled (202ms)
+  ok 4 tests\e2e\guest-journey.spec.ts:31:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates (14.3s)
+
+  4 passed (27.8s)

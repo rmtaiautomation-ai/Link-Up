@@ -12,26 +12,22 @@ vi.mock("@/lib/supabase/admin", () => ({
           select: vi.fn(() => ({
             ilike: vi.fn((col: string, val: string) => {
               const matches = mockClients.filter(
-                (c) => c.email.toLowerCase() === val.toLowerCase()
-              );
+                (c) => c.email.toLowerCase() === val.replace(/\\([\\%_])/g, "$1").toLowerCase()
+              ).map((c) => ({ org_id: "org-a", ...c }));
               return Promise.resolve({ data: matches, error: null });
             }),
           })),
         };
       }
       if (table === "meetings") {
-        return {
-          select: vi.fn(() => ({
-            in: vi.fn((col1: string, val1: any[]) => ({
-              in: vi.fn((col2: string, val2: any[]) => {
-                const matches = mockMeetings.filter(
-                  (m) => val1.includes(m.client_id) && val2.includes(m.status)
-                );
-                return Promise.resolve({ data: matches, error: null });
-              }),
-            })),
-          })),
+        let rows = mockMeetings.map((m) => ({ org_id: "org-a", meeting_type: "client", ...m }));
+        const query = {
+          select: () => query,
+          in: (column: string, values: string[]) => { rows = rows.filter((row) => values.includes(row[column])); return query; },
+          eq: (column: string, value: string) => { rows = rows.filter((row) => row[column] === value); return query; },
+          then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
         };
+        return query;
       }
       return {};
     }),
@@ -44,6 +40,30 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
   beforeEach(() => {
     mockClients = [];
     mockMeetings = [];
+  });
+
+  // Original Phase 1 failures; Phase 3 must fix the behavior, not suppress the assertions.
+  test("an expired waiting booking cannot displace next week's scheduled booking", async () => {
+    mockClients = [{ id: "qa-client", email: "client@example.com" }];
+    const now = Date.now();
+    mockMeetings = [
+      { id: "old", client_id: "qa-client", booking_uid: "expired-waiting", status: "waiting",
+        starts_at: new Date(now - 7 * 86400000).toISOString(), ends_at: new Date(now - 7 * 86400000 + 1800000).toISOString() },
+      { id: "new", client_id: "qa-client", booking_uid: "next-week", status: "scheduled",
+        starts_at: new Date(now + 7 * 86400000).toISOString(), ends_at: new Date(now + 7 * 86400000 + 1800000).toISOString() },
+    ];
+    const result = await lookupMeetingByEmail("client@example.com");
+    expect(result.bookingUid).toBe("next-week");
+  });
+
+  test("a lone expired scheduled booking cannot be returned by the fallback", async () => {
+    mockClients = [{ id: "qa-client", email: "client@example.com" }];
+    const now = Date.now();
+    mockMeetings = [{ id: "old", client_id: "qa-client", booking_uid: "expired-scheduled", status: "scheduled",
+      starts_at: new Date(now - 7 * 86400000).toISOString(), ends_at: new Date(now - 7 * 86400000 + 1800000).toISOString() }];
+    const result = await lookupMeetingByEmail("client@example.com");
+    expect(result.ok).toBe(false);
+    expect(result.bookingUid).toBeUndefined();
   });
 
   test("Case-Insensitive & Whitespace Matching: Finds client when email is capitalized or has spaces", async () => {
@@ -79,7 +99,7 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
     expect(res.error).toContain("No booking found with this email");
   });
 
-  test("Prioritizes live meeting (waiting or in_progress) over future meetings", async () => {
+  test("Offers both a valid waiting meeting and a future booking for explicit selection", async () => {
     mockClients = [{ id: "client-2", email: "sarah@solar.com" }];
     mockMeetings = [
       {
@@ -100,10 +120,11 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
 
     const res = await lookupMeetingByEmail("sarah@solar.com");
     expect(res.ok).toBe(true);
-    expect(res.bookingUid).toBe("bkg_active_now");
+    expect(res.bookingUid).toBeUndefined();
+    expect(res.choices?.map((choice) => choice.bookingUid)).toEqual(["bkg_active_now", "bkg_next_week"]);
   });
 
-  test("Prioritizes meeting in the active window (today) over next week", async () => {
+  test("Lists today's and next month's eligible appointments with dates instead of guessing", async () => {
     mockClients = [{ id: "client-3", email: "alex@contractor.com" }];
     const now = Date.now();
     mockMeetings = [
@@ -126,10 +147,10 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
 
     const res = await lookupMeetingByEmail("alex@contractor.com");
     expect(res.ok).toBe(true);
-    expect(res.bookingUid).toBe("bkg_today_now");
+    expect(res.choices?.map((choice) => choice.bookingUid)).toEqual(["bkg_today_now", "bkg_far_future"]);
   });
 
-  test("Picks earliest upcoming meeting (ASC) when multiple future meetings exist", async () => {
+  test("Lists multiple future appointments in ascending order for the guest to choose", async () => {
     mockClients = [{ id: "client-4", email: "emma@ai.com" }];
     const now = Date.now();
     mockMeetings = [
@@ -151,6 +172,35 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
 
     const res = await lookupMeetingByEmail("emma@ai.com");
     expect(res.ok).toBe(true);
-    expect(res.bookingUid).toBe("bkg_in_2_days");
+    expect(res.choices?.map((choice) => choice.bookingUid)).toEqual(["bkg_in_2_days", "bkg_in_5_days"]);
+  });
+
+  test("same email in different organizations requires the booking-specific link", async () => {
+    mockClients = [{ id: "a", org_id: "org-a", email: "client@example.com" }, { id: "b", org_id: "org-b", email: "client@example.com" }];
+    const result = await lookupMeetingByEmail("client@example.com");
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("booking-specific link");
+    expect(result.choices).toBeUndefined();
+    expect(result.bookingUid).toBeUndefined();
+  });
+
+  test("an actual in-progress meeting is retained after its scheduled end", async () => {
+    mockClients = [{ id: "client", email: "client@example.com" }];
+    mockMeetings = [{ id: "live", client_id: "client", booking_uid: "still-live", status: "in_progress",
+      starts_at: new Date(Date.now() - 10800000).toISOString(), ends_at: new Date(Date.now() - 7200000).toISOString() }];
+    expect((await lookupMeetingByEmail("client@example.com")).bookingUid).toBe("still-live");
+  });
+
+  test("ended_at prevents a stale waiting status from being returned", async () => {
+    mockClients = [{ id: "client", email: "client@example.com" }];
+    mockMeetings = [{ id: "closed", client_id: "client", booking_uid: "closed-booking", status: "waiting",
+      starts_at: new Date(Date.now() + 3600000).toISOString(), ended_at: new Date().toISOString() }];
+    expect((await lookupMeetingByEmail("client@example.com")).ok).toBe(false);
+  });
+
+  test("email wildcard characters match literally instead of selecting another client", async () => {
+    mockClients = [{ id: "client", email: "first_last@example.com" }];
+    mockMeetings = [{ id: "valid", client_id: "client", booking_uid: "correct-client", status: "scheduled", starts_at: new Date(Date.now() + 3600000).toISOString() }];
+    expect((await lookupMeetingByEmail("first_last@example.com")).bookingUid).toBe("correct-client");
   });
 });

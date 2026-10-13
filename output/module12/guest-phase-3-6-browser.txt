@@ -1,0 +1,49 @@
+
+Running 4 tests using 1 worker
+
+(node:5680) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\guest-entry.spec.ts:3:5 › a remembered email does not silently leave the guest email form (3.5s)
+  ok 2 tests\e2e\guest-entry.spec.ts:18:5 › an email link prefills an editable email without submitting it (3.2s)
+  ok 3 tests\e2e\guest-entry.spec.ts:32:5 › a fresh guest form requires an email before Join is enabled (211ms)
+  x  4 tests\e2e\guest-journey.spec.ts:31:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates (5.3s)
+
+
+  1) tests\e2e\guest-journey.spec.ts:31:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Choose your appointment:')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('Choose your appointment:')
+
+
+      38 |     await guest.getByLabel("Email address").fill(guestEmail);
+      39 |     await guest.getByRole("button", { name: "Join Meeting", exact: true }).click();
+    > 40 |     await expect(guest.getByText("Choose your appointment:")).toBeVisible();
+         |                                                               ^
+      41 |     await expect(guest.getByRole("button", { name: /Expired QA appointment/ })).toHaveCount(0);
+      42 |     await guest.getByRole("button", { name: /First QA appointment/ }).click();
+      43 |     await expect(guest).toHaveURL(new RegExp(`/guest/meeting/${first.uid}$`));
+        at C:\Users\romme\OneDrive\Documents\Desktop\PROJECTS\robots-helper\tests\e2e\guest-journey.spec.ts:40:63
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\error-context.md
+
+    Error Context: test-results\guest-journey-guest-choose-fc5e7-t-client-and-end-propagates\error-context.md
+
+  1 failed
+    tests\e2e\guest-journey.spec.ts:31:5 › guest chooses a valid appointment, Admin admits that exact client, and end propagates
+  3 passed (19.1s)

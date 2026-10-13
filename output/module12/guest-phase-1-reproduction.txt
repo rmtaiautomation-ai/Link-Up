@@ -1,0 +1,218 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/client-meeting-flow.test.ts
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (13) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/policy/client-meeting-flow.test.ts (8 tests | 2 failed) 12ms
+     × an expired waiting booking cannot displace next week's scheduled booking 8ms
+     × a lone expired scheduled booking cannot be returned by the fallback 2ms
+stdout | tests/policy/module12-guest-join.test.tsx
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (13) from .env.local // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/policy/module12-guest-join.test.tsx (10 tests | 3 failed) 209ms
+   × a remembered guest email cannot look up or redirect into a meeting on page load 117ms
+   × an email URL parameter prefills but does not submit or redirect 12ms
+   × explicit submission uses the edited email instead of a remembered or URL email 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/client-meeting-flow.test.ts > Client Meeting Flow — Zero Friction Join & Lookup > an expired waiting booking cannot displace next week's scheduled booking
+AssertionError: expected 'expired-waiting' to be 'next-week' // Object.is equality
+
+Expected: "next-week"
+Received: "expired-waiting"
+
+ ❯ tests/policy/client-meeting-flow.test.ts:60:31
+     58|     ];
+     59|     const result = await lookupMeetingByEmail("client@example.com");
+     60|     expect(result.bookingUid).toBe("next-week");
+       |                               ^
+     61|   });
+     62|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/policy/client-meeting-flow.test.ts > Client Meeting Flow — Zero Friction Join & Lookup > a lone expired scheduled booking cannot be returned by the fallback
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/policy/client-meeting-flow.test.ts:69:23
+     67|       starts_at: new Date(now - 7 * 86400000).toISOString(), ends_at: …
+     68|     const result = await lookupMeetingByEmail("client@example.com");
+     69|     expect(result.ok).toBe(false);
+       |                       ^
+     70|     expect(result.bookingUid).toBeUndefined();
+     71|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/policy/module12-guest-join.test.tsx > a remembered guest email cannot look up or redirect into a meeting on page load
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      "previous-client@example.com",
+    ]
+
+
+Number of calls: 1
+
+ ❯ tests/policy/module12-guest-join.test.tsx:32:28
+     30|   render(<JoinMeetingPage />);
+     31|   await waitFor(() => expect(screen.getByRole("button", { name: "Join …
+     32|   expect(state.lookup).not.toHaveBeenCalled();
+       |                            ^
+     33|   expect(state.replace).not.toHaveBeenCalled();
+     34|   expect(state.push).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/policy/module12-guest-join.test.tsx > an email URL parameter prefills but does not submit or redirect
+TestingLibraryElementError: Unable to find an accessible element with the role "textbox"
+
+Here are the accessible roles:
+
+  heading:
+
+  Name "Connecting to your meeting...":
+  <h1
+    class="text-2xl font-bold text-slate-100 mb-2"
+  />
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  <p
+    class="text-slate-400 text-sm"
+  />
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="flex min-h-screen flex-col items-center justify-center p-4 relative overflow-hidden bg-slate-950"
+    >
+      <div
+        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] pointer-events-none"
+      />
+      <div
+        class="text-center p-10 rounded-3xl border border-slate-800/80 bg-slate-900/90 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10"
+      >
+        <div
+          class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4"
+        />
+        <h1
+          class="text-2xl font-bold text-slate-100 mb-2"
+        >
+          Connecting to your meeting...
+        </h1>
+        <p
+          class="text-slate-400 text-sm"
+        >
+          Please hold on while we prepare your room.
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/policy/module12-guest-join.test.tsx:40:18
+     38|   state.params.set("email", "invited@example.com");
+     39|   render(<JoinMeetingPage />);
+     40|   expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe…
+       |                  ^
+     41|   expect(state.lookup).not.toHaveBeenCalled();
+     42|   expect(state.replace).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/policy/module12-guest-join.test.tsx > explicit submission uses the edited email instead of a remembered or URL email
+TestingLibraryElementError: Unable to find an accessible element with the role "textbox"
+
+Here are the accessible roles:
+
+  heading:
+
+  Name "Connecting to your meeting...":
+  <h1
+    class="text-2xl font-bold text-slate-100 mb-2"
+  />
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  <p
+    class="text-slate-400 text-sm"
+  />
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="flex min-h-screen flex-col items-center justify-center p-4 relative overflow-hidden bg-slate-950"
+    >
+      <div
+        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] pointer-events-none"
+      />
+      <div
+        class="text-center p-10 rounded-3xl border border-slate-800/80 bg-slate-900/90 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10"
+      >
+        <div
+          class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4"
+        />
+        <h1
+          class="text-2xl font-bold text-slate-100 mb-2"
+        >
+          Connecting to your meeting...
+        </h1>
+        <p
+          class="text-slate-400 text-sm"
+        >
+          Please hold on while we prepare your room.
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/policy/module12-guest-join.test.tsx:56:27
+     54|   state.params.set("email", "invited@example.com");
+     55|   render(<JoinMeetingPage />);
+     56|   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Ne…
+       |                           ^
+     57|   fireEvent.click(screen.getByRole("button", { name: "Join Meeting", e…
+     58|   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/guest/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  5 failed | 13 passed (18)
+   Start at  13:53:02
+   Duration  2.64s (transform 82ms, setup 55ms, import 516ms, tests 221ms, environment 1.49s)

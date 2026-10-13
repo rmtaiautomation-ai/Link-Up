@@ -1,5 +1,7 @@
 # Module 12 remaining QA — one phase at a time
 
+> **Current checklist:** See [PHASE_BY_PHASE_MANUAL_TESTING.md](PHASE_BY_PHASE_MANUAL_TESTING.md) for Phases 0–10 and expected results. Mandatory 2FA was removed; email/password and Google sign-in are supported. Earlier MFA evidence is historical.
+
 Use the original Module 12 specification and execution plan as the acceptance criteria. Record actual results and evidence; an untested item is not a PASS. Use dedicated QA accounts and records, never customer records. Do not put passwords, MFA QR codes, tokens, or private keys into evidence.
 
 ## First: database rollout and security retest (Phases 2–3)
@@ -7,7 +9,7 @@ Use the original Module 12 specification and execution plan as the acceptance cr
 - [x] Original missing-table audit reviewed; post-rollout `evidence/post-rollout/schema-audit.json` confirms all 17 tables available.
 - [x] Rommel applied the original Module 9/Module 12 bundle and the small `APPLY_MODULE12_MEETING_RETURNING_FIX.sql` follow-up in SQL Editor. Do not rerun the full bundle on this existing project. The original bundle now also includes the follow-up for future fresh/missing-schema use only.
 - [x] Expanded direct database retest: 5/5 PASS; complete policy/unit suite: 386/386 PASS. Evidence is in `evidence/post-rollout/`. Node uses `--use-system-ca`; certificate verification remains enabled.
-- [x] Password-only Administrator business REST access denied and MFA-verified host creation succeeds; 77 auth/role/team regressions pass. Manual real-account recovery/enrollment coverage remains required.
+- [x] Following the MFA removal migration, password-only Administrator access and meeting host creation pass, including a previously enrolled account using a fresh password session. Six direct database checks and 389 policy tests pass. Manual email/password and Google sign-in remain live checks; no platform MFA enrollment is required.
 - [x] Unrelated private-call reads and cross-organization signal insertions rejected in real authenticated database tests.
 - [ ] Test invitations: recipient email matching, token expiration/revocation, double acceptance, wrong organization/team, removed/suspended membership, role grants, and simultaneous requests. Verify no anonymous invitation enumeration.
 - [ ] Verify settings save, notification preferences, invitation create/revoke/accept, and integration visibility now persist. Confirm Primary Admin cannot be removed, suspended, demoted, or transferred by an unauthorized user.

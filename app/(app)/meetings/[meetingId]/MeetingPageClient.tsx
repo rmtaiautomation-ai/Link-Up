@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -8,6 +8,7 @@ import { MeetingRoom } from "@/components/meetings/MeetingRoom";
 import { CallingOverlay } from "@/components/meetings/CallingOverlay";
 import { endMeeting, sweepStaleSignals } from "@/lib/meetings/actions";
 import { PhoneIcon } from "@/components/icons";
+import { ClientAdmissionControls } from "@/components/meetings/ClientAdmissionControls";
 
 type MeetingPageClientProps = {
   meetingId: string;
@@ -17,6 +18,7 @@ type MeetingPageClientProps = {
   meetingType: string;
   isHost: boolean;
   jwt?: string | null;
+  meetingStatus?: string;
 };
 
 function closeMeetingTab() {
@@ -38,6 +40,7 @@ export function MeetingPageClient({
   meetingType,
   isHost,
   jwt,
+  meetingStatus = "active",
 }: MeetingPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -46,6 +49,11 @@ export function MeetingPageClient({
   const [countdown, setCountdown] = useState(3);
   const [isAutoClosing, setIsAutoClosing] = useState(true);
   const [closeAttempted, setCloseAttempted] = useState(false);
+  const [currentStatus, setCurrentStatus] = useState(meetingStatus);
+  const [endError, setEndError] = useState<string | null>(null);
+  const endConfirmed = useRef(false);
+  const providerClosing = useRef(false);
+  const endingRequest = useRef<ReturnType<typeof endMeeting> | null>(null);
 
   // Synchronize meeting closure in real-time so non-host participants are immediately blocked
   useEffect(() => {
@@ -62,6 +70,7 @@ export function MeetingPageClient({
         },
         (payload) => {
           const row = payload.new as { status: string; ended_at: string | null };
+          setCurrentStatus(row.status);
           if (
             row.status === "ended" ||
             row.status === "cancelled" ||
@@ -69,6 +78,7 @@ export function MeetingPageClient({
             row.status === "missed" ||
             Boolean(row.ended_at)
           ) {
+            if (providerClosing.current) return;
             setEndedReason("host_ended");
             setMeetingEnded(true);
           }
@@ -83,6 +93,7 @@ export function MeetingPageClient({
         .select("status, ended_at")
         .eq("id", meetingId)
         .single();
+      if (data) setCurrentStatus(data.status);
 
       if (
         data?.status === "ended" ||
@@ -91,6 +102,7 @@ export function MeetingPageClient({
         data?.status === "missed" ||
         Boolean(data?.ended_at)
       ) {
+        if (providerClosing.current) return;
         setEndedReason("host_ended");
         setMeetingEnded(true);
       }
@@ -144,12 +156,27 @@ export function MeetingPageClient({
     return () => clearTimeout(timer);
   }, [meetingEnded, isAutoClosing, countdown]);
 
+  const confirmEnd = async () => {
+    if (endConfirmed.current) return true;
+    try {
+      endingRequest.current ??= endMeeting(meetingId);
+      const result = await endingRequest.current;
+      if (!result.ok) { setEndError(result.error); return false; }
+      endConfirmed.current = true;
+      setEndError(null);
+      return true;
+    } catch { setEndError("Could not end the meeting. Please try again."); return false; }
+    finally { endingRequest.current = null; }
+  };
+
   const handleLeave = async () => {
     if (meetingType === "call" || isHost) {
-      await endMeeting(meetingId);
+      if (!await confirmEnd()) return false;
     }
     setEndedReason(isHost ? "host_ended" : "user_left");
     setMeetingEnded(true);
+    providerClosing.current = false;
+    return true;
   };
 
   if (meetingEnded) {
@@ -236,6 +263,15 @@ export function MeetingPageClient({
 
   return (
     <div className="h-dvh w-full relative">
+      {endError && <div role="alert" className="absolute left-4 right-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100">
+        {endError} Use End Meeting for All to retry.
+      </div>}
+      {meetingType === "client" && isHost && ["scheduled", "waiting"].includes(currentStatus) && (
+        <div className="absolute top-20 right-4 z-50 max-w-md rounded-xl border border-border bg-surface p-4 text-text">
+          <p className="mb-3 text-base">{currentStatus === "waiting" ? "Your client is waiting. Admit them to this meeting." : "Your client has not entered the waiting room yet."}</p>
+          {currentStatus === "waiting" && <ClientAdmissionControls meetingId={meetingId} allowJoin={false} />}
+        </div>
+      )}
       {meetingType === "call" && isHost && <CallingOverlay meetingId={meetingId} />}
       <MeetingRoom
         roomId={roomId}
@@ -246,9 +282,10 @@ export function MeetingPageClient({
         controls={{
           isHost,
           onEndMeeting: async () => {
-            await endMeeting(meetingId);
-            setEndedReason("host_ended");
-            setMeetingEnded(true);
+            providerClosing.current = true;
+            const confirmed = await confirmEnd();
+            if (!confirmed) providerClosing.current = false;
+            return confirmed;
           },
         }}
       />

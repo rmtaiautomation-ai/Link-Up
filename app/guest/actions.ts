@@ -1,160 +1,80 @@
 "use server";
 
+import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { guestBookingStatus, isGuestBookingAvailable, type GuestLookupResult, type GuestResult } from "@/lib/meetings/guest-state";
+import { readGuestBooking, guestMeetingView } from "@/lib/meetings/guest";
 
-export async function guestArriveAtMeeting(bookingUid: string) {
-  if (!bookingUid || typeof bookingUid !== "string") {
-    return { ok: false, error: "Invalid booking UID" };
-  }
-
-  const supabase = createAdminClient();
-
-  // Find the meeting
-  const { data: meeting, error } = await supabase
-    .from("meetings")
-    .select("id, status, org_id, team_id, client:clients(name, company_name)")
-    .eq("booking_uid", bookingUid)
-    .single();
-
-  if (error || !meeting) {
-    return { ok: false, error: "Meeting not found" };
-  }
-
-  // Update status to waiting if it was scheduled
-  if (meeting.status === "scheduled") {
-    await supabase
-      .from("meetings")
-      .update({ status: "waiting" })
-      .eq("id", meeting.id);
-    
-    // Notify team
-    // Find Team Members if team is assigned
-    const usersToNotify = new Set<string>();
-    if (meeting.team_id) {
-      const { data: teamMembers } = await supabase
-        .from("team_members")
-        .select("user_id")
-        .eq("team_id", meeting.team_id)
-        .is("removed_at", null);
-      if (teamMembers) {
-        for (const m of teamMembers) {
-          usersToNotify.add(m.user_id);
-        }
+export async function guestArriveAtMeeting(bookingUid: string): Promise<GuestResult> {
+  try {
+    const meeting = await readGuestBooking(bookingUid);
+    if (!meeting) return { ok: false, error: "Meeting not found. Check your booking link." };
+    const view = guestMeetingView(meeting);
+    if (view.status !== "scheduled") return { ok: true, meeting: view };
+    const supabase = createAdminClient();
+    // Compare-and-set: concurrent admission/end/cancel/reschedule cannot be overwritten.
+    let update = supabase.from("meetings").update({ status: "waiting" })
+      .eq("id", meeting.id).eq("status", "scheduled").is("ended_at", null);
+    update = meeting.ends_at ? update.eq("ends_at", meeting.ends_at).gt("ends_at", new Date().toISOString()) : update.is("ends_at", null);
+    update = meeting.starts_at ? update.eq("starts_at", meeting.starts_at) : update.is("starts_at", null);
+    if (!meeting.ends_at) update = update.gt("starts_at", new Date(Date.now() - 3600000).toISOString());
+    const { data, error } = await update.select("id").maybeSingle();
+    if (error) return { ok: false, error: "Could not enter the waiting room. Please try again." };
+    if (!data) {
+      const latest = await readGuestBooking(bookingUid);
+      if (!latest) return { ok: false, error: "This booking is no longer available." };
+      const latestView = guestMeetingView(latest);
+      return latestView.status === "scheduled"
+        ? { ok: false, error: "The booking changed. Refresh and try again." }
+        : { ok: true, meeting: latestView };
+    }
+    // Only the successful transition sends notifications; delivery cannot undo arrival.
+    try {
+      const { data: admins } = await supabase.from("org_members").select("user_id")
+        .eq("org_id", meeting.org_id).in("role", ["primary_admin", "administrator"])
+        .eq("status", "active").is("removed_at", null);
+      const { data: members } = meeting.team_id
+        ? await supabase.from("team_members").select("user_id").eq("team_id", meeting.team_id).is("removed_at", null)
+        : { data: [] };
+      const recipients = [...new Set([...(admins ?? []), ...(members ?? [])].map((member) => member.user_id))];
+      if (recipients.length) {
+        const { error: notificationError } = await supabase.from("notifications").insert(recipients.map((userId) => ({
+          org_id: meeting.org_id, user_id: userId, kind: "client_waiting", title: "Client is waiting",
+          body: `${view.clientName} is waiting`, related_type: "meeting", related_id: meeting.id,
+          event_id: `client_waiting:${meeting.id}`,
+        })));
+        if (notificationError) console.error("Guest arrival notification delivery failed.");
       }
-    }
-    
-    const { data: adminMembers } = await supabase
-        .from("org_members")
-        .select("user_id")
-        .eq("org_id", meeting.org_id)
-        .eq("role", "primary_admin")
-        .is("removed_at", null);
-
-    if (adminMembers) {
-      for (const m of adminMembers) {
-        usersToNotify.add(m.user_id);
-      }
-    }
-
-    const clientData = meeting.client as unknown as { name: string; company_name: string | null };
-    const notifications = Array.from(usersToNotify).map((userId) => ({
-      org_id: meeting.org_id,
-      user_id: userId,
-      kind: "client_waiting",
-      title: "Client is waiting",
-      body: `${clientData?.name || "Client"} ${clientData?.company_name ? `— ${clientData.company_name}` : ""} is waiting`,
-      related_type: "meeting",
-      related_id: meeting.id,
-    }));
-
-    if (notifications.length > 0) {
-      await supabase.from("notifications").insert(notifications);
-    }
-  }
-
-  return { ok: true, meetingId: meeting.id, status: meeting.status === "scheduled" ? "waiting" : meeting.status };
+    } catch { console.error("Guest arrival notification delivery failed."); }
+    const latest = await readGuestBooking(bookingUid);
+    return latest ? { ok: true, meeting: guestMeetingView(latest) } : { ok: false, error: "This booking is no longer available." };
+  } catch { return { ok: false, error: "Could not enter the waiting room. Please try again." }; }
 }
 
-export async function lookupMeetingByEmail(email: string) {
-  if (!email || typeof email !== "string" || !email.trim()) {
-    return { ok: false, error: "Please enter a valid email address" };
-  }
-
-  const cleanEmail = email.trim().toLowerCase();
-  const supabase = createAdminClient();
-
-  // 1. Find client by case-insensitive email
-  const { data: clients, error: clientErr } = await supabase
-    .from("clients")
-    .select("id")
-    .ilike("email", cleanEmail);
-
-  if (clientErr || !clients || clients.length === 0) {
-    return {
-      ok: false,
-      error: "No booking found with this email. Please verify the email used during booking, or check your confirmation email for the direct link.",
-    };
-  }
-
-  const clientIds = clients.map((c) => c.id);
-
-  // 2. Query non-terminal meetings for this client
-  const { data: meetings, error: meetingsErr } = await supabase
-    .from("meetings")
-    .select("id, booking_uid, status, starts_at, ends_at")
-    .in("client_id", clientIds)
-    .in("status", ["scheduled", "waiting", "in_progress", "active"]);
-
-  if (meetingsErr || !meetings || meetings.length === 0) {
-    return {
-      ok: false,
-      error: "No active or upcoming meetings found for this email. Check your calendar invite for the direct meeting link.",
-    };
-  }
-
-  // 3. Smart meeting selection hierarchy:
-  // - Priority 1: Meeting already waiting or in progress right now
-  const liveMeeting = meetings.find((m) => m.status === "in_progress" || m.status === "waiting");
-  if (liveMeeting && liveMeeting.booking_uid) {
-    return { ok: true, bookingUid: liveMeeting.booking_uid };
-  }
-
-  // - Priority 2: Meeting scheduled in the active window (from 30 mins before start to 2 hours after)
-  const now = Date.now();
-  const activeWindowMeetings = meetings.filter((m) => {
-    if (!m.starts_at) return false;
-    const start = new Date(m.starts_at).getTime();
-    const end = m.ends_at ? new Date(m.ends_at).getTime() : start + 60 * 60 * 1000;
-    return now >= start - 30 * 60 * 1000 && now <= end + 2 * 60 * 60 * 1000;
-  });
-
-  if (activeWindowMeetings.length > 0) {
-    activeWindowMeetings.sort((a, b) => {
-      const distA = Math.abs(new Date(a.starts_at).getTime() - now);
-      const distB = Math.abs(new Date(b.starts_at).getTime() - now);
-      return distA - distB;
-    });
-    const firstActive = activeWindowMeetings[0];
-    if (firstActive?.booking_uid) {
-      return { ok: true, bookingUid: firstActive.booking_uid };
+export async function lookupMeetingByEmail(email: string): Promise<GuestLookupResult> {
+  const parsed = z.string().trim().email().safeParse(email);
+  if (!parsed.success) return { ok: false, error: "Please enter a valid email address" };
+  const cleanEmail = parsed.data.toLowerCase();
+  try {
+    const supabase = createAdminClient();
+    const pattern = cleanEmail.replace(/[\\%_]/g, "\\$&");
+    const { data: clients, error: clientError } = await supabase.from("clients")
+      .select("id, org_id").ilike("email", pattern);
+    if (clientError) return { ok: false, error: "Could not look up your booking. Please try again." };
+    if (!clients?.length) return { ok: false, error: "No booking found with this email. Check your confirmation email for the direct link." };
+    if (new Set(clients.map((client) => client.org_id)).size !== 1) {
+      return { ok: false, error: "Please use the booking-specific link from your confirmation email to choose the correct meeting." };
     }
-  }
-
-  // - Priority 3: Upcoming meetings in the future, starting soonest (starts_at ASC)
-  const upcomingMeetings = meetings
-    .filter((m) => m.starts_at && new Date(m.starts_at).getTime() >= now)
-    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
-
-  const firstUpcoming = upcomingMeetings[0];
-  if (firstUpcoming?.booking_uid) {
-    return { ok: true, bookingUid: firstUpcoming.booking_uid };
-  }
-
-  // - Fallback: Any meeting with a valid booking_uid
-  const anyValid = meetings.find((m) => Boolean(m.booking_uid));
-  if (anyValid && anyValid.booking_uid) {
-    return { ok: true, bookingUid: anyValid.booking_uid };
-  }
-
-  return { ok: false, error: "No active meeting found for this email" };
+    const { data: meetings, error } = await supabase.from("meetings")
+      .select("id, org_id, booking_uid, status, starts_at, ends_at, ended_at, title, timezone")
+      .in("client_id", clients.map((client) => client.id)).in("status", ["scheduled", "waiting", "in_progress", "active"])
+      .eq("meeting_type", "client").eq("org_id", clients[0]!.org_id);
+    if (error) return { ok: false, error: "Could not look up your booking. Please try again." };
+    const eligible = (meetings ?? []).filter((meeting) => meeting.booking_uid && isGuestBookingAvailable(guestBookingStatus(meeting)))
+      .sort((a, b) => (Date.parse(a.starts_at ?? "") || 0) - (Date.parse(b.starts_at ?? "") || 0) || a.id.localeCompare(b.id));
+    if (!eligible.length) return { ok: false, error: "No active or upcoming meetings found for this email. Check your confirmation link." };
+    if (eligible.length === 1) return { ok: true, bookingUid: eligible[0]!.booking_uid };
+    return { ok: true, choices: eligible.map((meeting) => ({ bookingUid: meeting.booking_uid,
+      title: meeting.title ?? "Client meeting", startsAt: meeting.starts_at, timezone: meeting.timezone ?? null })) };
+  } catch { return { ok: false, error: "Could not look up your booking. Please try again." }; }
 }

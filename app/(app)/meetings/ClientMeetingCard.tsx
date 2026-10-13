@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Meeting } from "@/lib/meetings/types";
 import { formatRelativeTime } from "@/lib/notifications/types";
-import { updateMeetingStatus, assignMeetingToTeam } from "@/lib/meetings/actions";
+import { assignMeetingToTeam } from "@/lib/meetings/actions";
+import { ClientAdmissionControls } from "@/components/meetings/ClientAdmissionControls";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 
@@ -14,7 +15,7 @@ export function ClientMeetingCard({
   isAdmin,
   teams,
 }: {
-  meeting: Meeting & { clientName: string | null; clientCompany: string | null; teamName?: string | null; hasConflict?: boolean };
+  meeting: Meeting & { clientName: string | null; clientCompany: string | null; teamName?: string | null; hasConflict?: boolean; canManage?: boolean };
   isAdmin?: boolean;
   teams?: { id: string; name: string }[];
 }) {
@@ -30,29 +31,7 @@ export function ClientMeetingCard({
   const isWaiting = meeting.status === "waiting" && !isInactive;
   const inProgress = meeting.status === "in_progress" && !isInactive;
   const [assigning, setAssigning] = useState(false);
-  const [admitting, setAdmitting] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  const handleAdmit = async () => {
-    setAdmitting(true);
-    try {
-      await updateMeetingStatus(meeting.id, "in_progress");
-    } finally {
-      setAdmitting(false);
-    }
-  };
-
-  const handleAdmitAndJoin = async () => {
-    setAdmitting(true);
-    try {
-      if (isWaiting) {
-        await updateMeetingStatus(meeting.id, "in_progress");
-      }
-      window.open(`/meetings/${meeting.id}`, "_blank", "noopener,noreferrer");
-    } finally {
-      setAdmitting(false);
-    }
-  };
 
   const handleAssign = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     setAssigning(true);
@@ -221,23 +200,9 @@ export function ClientMeetingCard({
         ) : (
           <>
             {isWaiting ? (
-              <>
-                <button
-                  onClick={handleAdmit}
-                  disabled={admitting}
-                  className="px-4 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface hover:bg-surface-raised text-text text-base font-medium transition-colors disabled:opacity-50"
-                  title="Admit client without joining the call"
-                >
-                  {admitting ? "Admitting..." : "Admit Client"}
-                </button>
-                <button
-                  onClick={handleAdmitAndJoin}
-                  disabled={admitting}
-                  className="px-5 min-h-12 inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-accent-fg text-base font-semibold transition-colors shadow-sm disabled:opacity-50"
-                >
-                  Admit &amp; Join Meeting
-                </button>
-              </>
+              meeting.canManage || isAdmin
+                ? <ClientAdmissionControls meetingId={meeting.id} />
+                : <span className="text-base text-muted">Waiting for an authorized host to admit the client.</span>
             ) : (
               <Link
                 href={`/meetings/${meeting.id}` as Route}

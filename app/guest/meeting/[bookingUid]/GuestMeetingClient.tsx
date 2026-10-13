@@ -1,120 +1,72 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { guestArriveAtMeeting } from "../../actions";
 import { guestCheckStatus } from "./actions";
-import { getJitsiRoomName, JITSI_DOMAIN } from "../../../../lib/meetings/jitsi-config";
+import { formatGuestAppointment, isGuestBookingAvailable, type GuestMeetingView } from "@/lib/meetings/guest-state";
 
-export default function GuestMeetingClient({
-  meeting,
-  bookingUid,
-}: {
-  meeting: { status: string; room_id: string; client?: { name?: string } };
-  bookingUid: string;
-}) {
-  const [status, setStatus] = useState(meeting.status);
+export default function GuestMeetingClient({ meeting, bookingUid }: { meeting: GuestMeetingView; bookingUid: string }) {
+  const [view, setView] = useState(meeting);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
-  // 1. Announce arrival
   useEffect(() => {
-    if (status === "scheduled") {
-      guestArriveAtMeeting(bookingUid).then((res) => {
-        if (res.ok && res.status) {
-          setStatus(res.status);
-        }
-      });
-    }
-  }, [bookingUid, status]);
+    if (meeting.status !== "scheduled") return;
+    let cancelled = false;
+    void guestArriveAtMeeting(bookingUid).then((result) => {
+      if (cancelled) return;
+      if (result.ok) { setView(result.meeting); setError(null); }
+      else setError(result.error);
+    }).catch(() => { if (!cancelled) setError("Could not enter the waiting room. Please try again."); });
+    return () => { cancelled = true; };
+  }, [bookingUid, meeting.status, retry]);
 
-  // 2. Poll for status changes
   useEffect(() => {
-    if (status === "ended" || status === "cancelled") {
-      return; // Keep polling admitted guests so the host's end is visible.
-    }
-
+    if (!isGuestBookingAvailable(view.status)) return;
+    let cancelled = false;
+    let checking = false;
     const interval = setInterval(async () => {
-      const newStatus = await guestCheckStatus(bookingUid);
-      if (newStatus && newStatus !== status) {
-        setStatus(newStatus);
-      }
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [bookingUid, status]);
-
-  // Jitsi auto-open attempt (often blocked by browsers)
-  useEffect(() => {
-    if (status === "in_progress") {
-      // Browsers often block window.open when triggered by a polling interval.
-      // We still try it, but we update the UI below to rely on a manual click.
-      const roomName = getJitsiRoomName(meeting.room_id);
-      const url = `https://${JITSI_DOMAIN}/${roomName}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`;
-      
-      // Try to open it, but don't rely on it.
+      if (checking) return;
+      checking = true;
       try {
-        const newWindow = window.open(url, "_blank");
-        if (newWindow) {
-            // Success
-        }
-      } catch {
-        console.error("Popup blocked");
-      }
-    }
-  }, [status, meeting]);
+        const result = await guestCheckStatus(bookingUid);
+        if (cancelled) return;
+        if (result.ok) {
+          setView(result.meeting);
+          // A failed arrival cannot be hidden by a successful read of Scheduled.
+          if (result.meeting.status !== "scheduled") setError(null);
+        } else setError(result.error);
+      } catch { if (!cancelled) setError("Connection interrupted. We are checking your meeting again."); }
+      finally { checking = false; }
+    }, 5000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [bookingUid, view.status]);
 
-  if (status === "cancelled" || status === "ended") {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="text-center p-8 rounded-2xl border border-slate-800 bg-slate-900">
-          <h2 className="text-xl font-semibold text-slate-200 mb-2">Meeting {status === "ended" ? "Ended" : "Cancelled"}</h2>
-          <p className="text-slate-400">This meeting is no longer active.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "in_progress") {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="text-center p-12 rounded-2xl border border-blue-900 bg-blue-950/20 max-w-md w-full shadow-lg">
-          <div className="w-16 h-16 bg-blue-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <div className="w-8 h-8 bg-blue-500 rounded-full animate-pulse"></div>
-          </div>
-          <h2 className="text-2xl font-bold text-slate-100 mb-3 tracking-tight">The Host is Ready!</h2>
-          <p className="text-slate-400 mb-8 leading-relaxed">
-            Your meeting is ready to begin. Please click the button below to join the meeting in a new tab.
-          </p>
-          <a
-            href={`https://${JITSI_DOMAIN}/${getJitsiRoomName(meeting.room_id)}#config.startWithAudioMuted=false&config.startWithVideoMuted=true&config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.prejoinConfig.enabled=false&config.requireDisplayName=false&userInfo.displayName="${encodeURIComponent(meeting.client?.name || 'Guest')}"`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center px-8 py-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-lg shadow-lg hover:shadow-blue-600/20 transition-all scale-105"
-          >
-            Join Meeting Now
-          </a>
-        </div>
-      </div>
-    );
-  }
-
+  const closed = !isGuestBookingAvailable(view.status);
+  const heading = closed ? `Meeting ${view.status === "expired" ? "Expired" : view.status === "cancelled" ? "Cancelled" : "Ended"}`
+    : view.status === "in_progress" ? "The Host is Ready!" : "Robots Helper";
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center p-4 relative overflow-hidden">
-      {/* Decorative background glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] pointer-events-none" />
-      
-      <div className="text-center p-12 rounded-3xl border border-slate-800/60 bg-slate-900/80 backdrop-blur-xl max-w-md w-full shadow-2xl relative z-10">
-        <h1 className="text-2xl font-bold text-slate-100 mb-6 tracking-tight">Robots Helper</h1>
-        
-        <div className="bg-slate-800/50 rounded-xl p-6 mb-8 border border-slate-700/50">
-          <p className="text-slate-300 font-medium text-lg">You&apos;re in the right place.</p>
-          <p className="text-slate-400 mt-2">Your meeting will begin shortly.</p>
-        </div>
-
-        <div className="flex justify-center items-center space-x-2 h-8">
-          <div className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-[bounce_1.4s_infinite_ease-in-out_both] [animation-delay:-0.32s]"></div>
-          <div className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-[bounce_1.4s_infinite_ease-in-out_both] [animation-delay:-0.16s]"></div>
-          <div className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-[bounce_1.4s_infinite_ease-in-out_both]"></div>
-        </div>
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-slate-100">
+      <div className="w-full max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-8 text-center shadow-lg">
+        <h1 className="mb-4 text-2xl font-semibold">{heading}</h1>
+        <p className="mb-3 text-base">{view.title}</p>
+        {view.startsAt && <p className="mb-6 text-base text-slate-300">Appointment: {formatGuestAppointment(view.startsAt, view.timezone)}</p>}
+        <p className="text-base text-slate-300">
+          {closed ? "This meeting is no longer available. Please contact the organizer if you need another appointment."
+            : view.status === "in_progress" ? "You have been admitted. Join the meeting in a new tab."
+            : view.status === "waiting" ? "You are in the waiting room. Your host must admit you before you can join."
+            : "Connecting you to the waiting room..."}
+        </p>
+        {error && <div role="alert" className="mt-4 rounded-xl border border-red-500 p-3 text-base text-red-200">
+          {error}
+          {view.status === "scheduled" && <button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-3 block min-h-11 w-full rounded-lg border border-red-300 px-4">Try again</button>}
+        </div>}
+        {!closed && view.status === "in_progress" && !error && <Link href={`/guest/meeting/${encodeURIComponent(bookingUid)}/room` as import("next").Route}
+          target="_blank" rel="noopener noreferrer"
+          className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-blue-600 px-6 py-3 text-base font-semibold text-white">Join Meeting Now</Link>}
+        {closed && <Link href="/guest/join" className="mt-6 inline-flex min-h-11 items-center underline">Find another appointment</Link>}
       </div>
-    </div>
+    </main>
   );
 }

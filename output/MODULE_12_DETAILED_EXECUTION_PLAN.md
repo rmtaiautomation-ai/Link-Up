@@ -1,6 +1,6 @@
 # Robots Helper Module 12 Detailed Execution Plan
 
-> **Requirement update — October 12, 2026:** Horace withdrew mandatory platform 2FA and selected email/password-only sign-in for approved active members. The forward migration has been applied and validated. See [`module12/MFA_REMOVAL_IMPLEMENTATION.md`](module12/MFA_REMOVAL_IMPLEMENTATION.md). Earlier MFA steps remain historical plan context.
+> **Current authentication requirement:** Horace withdrew mandatory platform 2FA. Approved active members can sign in with email/password or Google. The MFA removal migration has been applied and validated; Google sign-in was restored in commit `16f800c`. Earlier MFA steps remain historical plan context. See [`module12/MFA_REMOVAL_IMPLEMENTATION.md`](module12/MFA_REMOVAL_IMPLEMENTATION.md) and the current [phase-by-phase manual checklist](module12/PHASE_BY_PHASE_MANUAL_TESTING.md).
 
 ## Document Information
 

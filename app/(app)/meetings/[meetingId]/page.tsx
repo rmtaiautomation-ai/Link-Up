@@ -66,6 +66,9 @@ export default async function MeetingPage(props: {
       isModerator: canModerate,
     },
   });
+  if (process.env.NEXT_PUBLIC_JAAS_APP_ID && !jaasJwt) {
+    return <main className="flex min-h-dvh items-center justify-center p-6"><p role="alert" className="text-base">The meeting service is unavailable. Please contact your administrator.</p></main>;
+  }
 
   return (
     <MeetingPageClient
@@ -74,6 +77,7 @@ export default async function MeetingPage(props: {
       displayName={displayName}
       email={access.viewer.email}
       meetingType={meeting.meetingType}
+      meetingStatus={meeting.status}
       isHost={canModerate}
       jwt={jaasJwt}
     />

@@ -30,14 +30,17 @@ function getPrivateKey(): string | null {
 export function generateJaasJwt({
   roomId,
   user,
+  ttlSeconds = 7200,
 }: {
   roomId: string;
+  ttlSeconds?: number;
   user: {
     id: string;
     name: string;
     email: string;
     avatar?: string;
     isModerator?: boolean;
+    isGuest?: boolean;
   };
 }): string | null {
   const appId = process.env.NEXT_PUBLIC_JAAS_APP_ID;
@@ -50,7 +53,7 @@ export function generateJaasJwt({
 
   try {
     const now = Math.floor(Date.now() / 1000);
-    const exp = now + 7200; // 2 hours validity
+    const exp = now + Math.max(60, Math.min(ttlSeconds, 7200));
 
     // Format kid as required by 8x8 JaaS: "appId/keyId"
     const fullKid = keyId.startsWith(appId) ? keyId : `${appId}/${keyId}`;
@@ -77,10 +80,10 @@ export function generateJaasJwt({
           moderator: user.isModerator ?? false,
         },
         features: {
-          recording: "true",
-          livestreaming: "true",
-          transcription: "true",
-          "outbound-call": "true",
+          recording: user.isGuest ? "false" : "true",
+          livestreaming: user.isGuest ? "false" : "true",
+          transcription: user.isGuest ? "false" : "true",
+          "outbound-call": user.isGuest ? "false" : "true",
         },
       },
     };

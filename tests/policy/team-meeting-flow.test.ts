@@ -156,30 +156,33 @@ vi.mock("@/lib/supabase/server", () => ({
         }),
         update: vi.fn((updates: any) => {
           const filters: Array<(row: any) => boolean> = [];
+          let result: any[] | null = null;
           function apply() {
+            if (result) return result;
             let rows: any[] = [];
             if (table === "meetings") rows = Array.from(mockMeetings.values());
             if (table === "call_signals") rows = Array.from(mockCallSignals.values());
-            for (const r of rows) {
-              if (filters.every((f) => f(r))) {
-                Object.assign(r, updates);
-              }
-            }
+            result = rows.filter((r) => filters.every((f) => f(r)));
+            for (const r of result) Object.assign(r, updates);
+            return result;
           }
           const updater: any = {
             eq: vi.fn((col: string, val: any) => {
               filters.push((row: any) => row[col] === val);
-              apply();
               return updater;
             }),
             in: vi.fn((col: string, vals: any[]) => {
               filters.push((row: any) => vals.includes(row[col]));
-              apply();
               return updater;
             }),
+            is: vi.fn((col: string, val: any) => {
+              filters.push((row: any) => row[col] === val);
+              return updater;
+            }),
+            select: vi.fn(() => updater),
+            maybeSingle: vi.fn(async () => ({ data: apply()[0] ?? null, error: null })),
             then: (resolve: any) => {
-              apply();
-              return Promise.resolve({ error: null }).then(resolve);
+              return Promise.resolve({ data: apply(), error: null }).then(resolve);
             },
           };
           return updater;
