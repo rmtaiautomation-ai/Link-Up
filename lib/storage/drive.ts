@@ -1,11 +1,9 @@
 /**
  * Google Drive storage adapter — Module 5.
  *
- * Communicates with the Google Drive API using a Service Account. The service
- * account must have access (Editor role) to the target Drive folder specified
- * by GOOGLE_DRIVE_FOLDER_ID. Authentication uses a JWT signed with the service
- * account's private key — no OAuth consent flow, no browser redirect, no user
- * interaction.
+ * Uses configured OAuth refresh credentials, or a Service Account when OAuth
+ * credentials are absent. The authorized identity needs edit access to the
+ * target folder specified by GOOGLE_DRIVE_FOLDER_ID.
  *
  * When credentials are not configured (local dev without cloud access, CI),
  * this module's exported functions are never called — the storage adapter
@@ -55,9 +53,9 @@ export function isDriveConfigured(): boolean {
   const folderId = getDriveRootFolderId();
   if (!folderId) return false;
   if (
-    process.env.GOOGLE_DRIVE_REFRESH_TOKEN &&
-    process.env.GOOGLE_DRIVE_CLIENT_ID &&
-    process.env.GOOGLE_DRIVE_CLIENT_SECRET
+    process.env.GOOGLE_DRIVE_REFRESH_TOKEN?.trim() &&
+    process.env.GOOGLE_DRIVE_CLIENT_ID?.trim() &&
+    process.env.GOOGLE_DRIVE_CLIENT_SECRET?.trim()
   ) {
     return true;
   }
@@ -84,17 +82,21 @@ function strToUint8(str: string): Uint8Array {
 }
 
 /**
- * Creates a short-lived OAuth2 access token using the service account's
- * private key. The token is valid for 1 hour (Google's maximum).
+ * Exchanges the configured refresh token, or signs a service-account assertion.
  */
 async function getAccessToken(): Promise<string> {
-  const refreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN;
-  const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+  const rawRefreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN;
+  const rawClientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
+  const rawClientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+  // Copy/pasted environment values may contain trailing spaces or newlines.
+  const refreshToken = rawRefreshToken?.trim();
+  const clientId = rawClientId?.trim();
+  const clientSecret = rawClientSecret?.trim();
 
   if (refreshToken && clientId && clientSecret) {
     const res = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: clientId,
@@ -104,11 +106,39 @@ async function getAccessToken(): Promise<string> {
       }),
     });
     if (!res.ok) {
-      const err = await res.text();
-      console.error("[drive] refresh token exchange failed:", res.status, err);
+      const body: unknown = await res.json().catch(() => null);
+      const code = body && typeof body === "object" && "error" in body ? body.error : null;
+      const errorCode = typeof code === "string" && ["invalid_client", "invalid_grant", "invalid_scope",
+        "unauthorized_client", "unsupported_grant_type", "temporarily_unavailable", "access_denied"].includes(code)
+        ? code : "unknown_error";
+      const clientIdFormatValid = /^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId);
+      // The OAuth client ID is public. Do not log secrets/tokens, their hashes,
+      // raw request/response bodies, or malformed values placed in the ID field.
+      console.error("[drive] refresh token exchange failed:", res.status, {
+        diagnosticVersion: 1,
+        errorCode,
+        clientId: clientIdFormatValid ? clientId : "[invalid client ID format]",
+        clientIdFormatValid,
+        clientIdLength: clientId.length,
+        whitespaceTrimmed: {
+          clientId: rawClientId !== clientId,
+          clientSecret: rawClientSecret !== clientSecret,
+          refreshToken: rawRefreshToken !== refreshToken,
+        },
+        deploymentCommit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+      });
+      if (errorCode === "invalid_client") {
+        throw new Error("Google Drive rejected the configured OAuth client (invalid_client). An administrator must check the deployed Drive client ID and matching secret.");
+      }
+      if (errorCode === "invalid_grant") {
+        throw new Error("Google Drive rejected the refresh token (invalid_grant). An administrator must check that the token is valid and belongs to the configured Drive OAuth client.");
+      }
       throw new Error("Failed to authenticate with Google Drive using refresh token.");
     }
     const data = (await res.json()) as { access_token: string };
+    if (typeof data.access_token !== "string" || !data.access_token.trim()) {
+      throw new Error("Google Drive did not return a usable access token. Please try again.");
+    }
     return data.access_token;
   }
 
