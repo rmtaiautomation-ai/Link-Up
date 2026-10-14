@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Client, PipelineStage, ClientOutcome } from "@/lib/clients/types";
 import { updateClientStatus } from "@/lib/clients/actions";
 import { QuoteIcon } from "@/components/icons";
@@ -30,20 +31,38 @@ const OUTCOMES: { value: ClientOutcome | ""; label: string }[] = [
 ];
 
 export function ClientPipelineControls({ client }: { client: Client }) {
-  const [isPending, setIsPending] = useState(false);
+  return <PipelineEditor key={`${client.id}:${client.pipelineStage}:${client.outcome}`} client={client} />;
+}
 
-  const handleStageChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newStage = e.target.value as PipelineStage;
+function PipelineEditor({ client }: { client: Client }) {
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+  const pending = useRef(false);
+  const [stage, setStage] = useState(client.pipelineStage);
+  const [outcome, setOutcome] = useState(client.outcome);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async (newStage: PipelineStage, newOutcome: ClientOutcome | null) => {
+    if (pending.current) return;
+    pending.current = true;
     setIsPending(true);
-    await updateClientStatus(client.id, newStage, client.outcome);
-    setIsPending(false);
+    setError(null);
+    try {
+      const result = await updateClientStatus(client.id, newStage, newOutcome);
+      if (!result.ok) { setError(result.error); return; }
+      setStage(result.pipelineStage);
+      setOutcome(result.outcome);
+      router.refresh();
+    } catch { setError("Could not save the client stage. Please try again."); }
+    finally { pending.current = false; setIsPending(false); }
   };
 
+  const handleStageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    void save(e.target.value as PipelineStage, outcome);
+  };
   const handleOutcomeChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newOutcome = e.target.value === "" ? null : (e.target.value as ClientOutcome);
-    setIsPending(true);
-    await updateClientStatus(client.id, client.pipelineStage, newOutcome);
-    setIsPending(false);
+    await save(stage, newOutcome);
   };
 
   return (
@@ -61,7 +80,7 @@ export function ClientPipelineControls({ client }: { client: Client }) {
               Status & Pipeline
             </h2>
             <ReadAloudButton
-              textToRead={`Status and Pipeline. Current stage: ${STAGES.find(s => s.value === client.pipelineStage)?.label || client.pipelineStage}. Outcome: ${OUTCOMES.find(o => o.value === client.outcome)?.label || 'None'}.`}
+              textToRead={`Status and Pipeline. Current stage: ${STAGES.find(s => s.value === stage)?.label || stage}. Outcome: ${OUTCOMES.find(o => o.value === outcome)?.label || 'None'}.`}
             />
           </div>
         </div>
@@ -72,12 +91,12 @@ export function ClientPipelineControls({ client }: { client: Client }) {
       <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+            <label htmlFor="client-pipeline-stage" className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
               Pipeline Stage
             </label>
-            <select 
+            <select id="client-pipeline-stage"
               disabled={isPending}
-              value={client.pipelineStage} 
+              value={stage}
               onChange={handleStageChange}
               className="w-full bg-surface border-2 border-border px-4 py-3 rounded-[var(--radius-control)] text-text font-bold text-base focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 transition-colors cursor-pointer"
             >
@@ -87,12 +106,12 @@ export function ClientPipelineControls({ client }: { client: Client }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+            <label htmlFor="client-pipeline-outcome" className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
               Client Outcome
             </label>
-            <select 
+            <select id="client-pipeline-outcome"
               disabled={isPending}
-              value={client.outcome || ""} 
+              value={outcome || ""}
               onChange={handleOutcomeChange}
               className="w-full bg-surface border-2 border-border px-4 py-3 rounded-[var(--radius-control)] text-text font-bold text-base focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 transition-colors cursor-pointer"
             >
@@ -102,6 +121,8 @@ export function ClientPipelineControls({ client }: { client: Client }) {
             </select>
           </div>
         </div>
+        {isPending && <p role="status" className="mt-4 text-base text-muted">Saving client status...</p>}
+        {error && <p role="alert" className="mt-4 text-base text-danger">{error}</p>}
       </div>
     </section>
   );

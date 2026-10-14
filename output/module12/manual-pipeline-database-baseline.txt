@@ -1,0 +1,48 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+stdout | tests/policy/client-pipeline-database.test.ts
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (13) from .env.local // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/policy/client-pipeline-database.test.ts (10 tests | 1 failed | 9 skipped) 11159ms
+   × an authenticated Admin can actually save a pipeline stage and receive its row 168ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/policy/client-pipeline-database.test.ts > an authenticated Admin can actually save a pipeline stage and receive its row
+AssertionError: expected null to deeply equal { …(2) }
+
+- Expected:
+{
+  "id": "a9ffdb7c-d936-46eb-a099-6bfcdbd331c7",
+  "pipeline_stage": "meeting_scheduled",
+}
+
++ Received:
+null
+
+ ❯ tests/policy/client-pipeline-database.test.ts:39:16
+     37|   const { data, error } = await world.administrator.client.from("clien…
+     38|   expect(error).toBeNull();
+     39|   expect(data).toEqual({ id: clientId, pipeline_stage: "meeting_schedu…
+       |                ^
+     40|   expect((await current()).pipeline_stage).toBe("meeting_scheduled");
+     41| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
+   Start at  23:54:41
+   Duration  11.42s (transform 39ms, setup 31ms, import 83ms, tests 11.16s, environment 0ms)
+
+npm notice
+npm notice New minor version of npm available! 11.6.2 -> 11.21.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.21.0
+npm notice To update run: npm install -g npm@11.21.0
+npm notice

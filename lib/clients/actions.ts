@@ -3,6 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccessState } from "@/lib/auth/access";
+import { z } from "zod";
+import { describeActionError } from "@/lib/members/errors";
+import type { ClientOutcome, PipelineStage } from "./types";
+
+const ClientPipelineInput = z.object({
+  clientId: z.string().uuid(),
+  pipelineStage: z.enum(["new_booking", "meeting_scheduled", "meeting_completed", "follow_up", "proposal", "won", "lost"]),
+  outcome: z.enum(["interested", "proposal_needed", "proposal_sent", "follow_up_needed", "another_meeting", "won", "lost", "not_a_fit"]).nullable(),
+});
+export type ClientPipelineResult =
+  | { ok: true; pipelineStage: PipelineStage; outcome: ClientOutcome | null }
+  | { ok: false; error: string };
 
 /**
  * Archive a client
@@ -67,37 +79,42 @@ export async function restoreClient(clientId: string) {
 /**
  * Update Client Pipeline / Outcome
  */
-export async function updateClientStatus(clientId: string, pipelineStage: string, outcome: string | null) {
+export async function updateClientStatus(clientId: string, pipelineStage: string, outcome: string | null): Promise<ClientPipelineResult> {
+  const parsed = ClientPipelineInput.safeParse({ clientId, pipelineStage, outcome });
+  if (!parsed.success) return { ok: false, error: "Invalid client, pipeline stage or outcome." };
   const access = await getAccessState();
   if (access.kind !== "allowed") return { ok: false, error: "Unauthorized" };
-
+  if (access.membership.role !== "primary_admin" && !access.membership.permissions.includes("teams.manage_clients")) {
+    return { ok: false, error: "You do not have permission to update client pipeline stages." };
+  }
   const supabase = await createClient();
+  const { data: permitted, error: permissionError } = await supabase.rpc("can_manage_client_pipeline", { p_client_id: parsed.data.clientId });
+  if (permissionError) return { ok: false, error: "Could not verify client update access. Please contact your administrator." };
+  if (permitted !== true) return { ok: false, error: "You do not have permission to update this client." };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("clients")
     .update({ 
-      pipeline_stage: pipelineStage, 
-      outcome: outcome,
+      pipeline_stage: parsed.data.pipelineStage,
+      outcome: parsed.data.outcome,
       last_activity_at: new Date().toISOString()
     })
-    .eq("id", clientId)
-    .eq("org_id", access.membership.orgId);
+    .eq("id", parsed.data.clientId)
+    .eq("org_id", access.membership.orgId)
+    .select("id, pipeline_stage, outcome")
+    .maybeSingle();
 
   if (error) {
     console.error("Error updating client status:", error);
-    return { ok: false, error: "Failed to update client status" };
+    return { ok: false, error: describeActionError(error, "Could not save the client stage. Please try again.") };
   }
-
-  // Record activity
-  await supabase.from("client_activities").insert({
-    client_id: clientId,
-    author_id: access.viewer.userId,
-    type: "pipeline_updated",
-    details: { pipelineStage, outcome }
-  });
-
-  revalidatePath(`/meetings/clients/${clientId}`);
-  return { ok: true };
+  if (!data || data.id !== parsed.data.clientId || data.pipeline_stage !== parsed.data.pipelineStage || data.outcome !== parsed.data.outcome) {
+    return { ok: false, error: "The client stage was not saved. Refresh and check your access before trying again." };
+  }
+  // The database trigger records history inside this update's transaction.
+  revalidatePath("/meetings/clients");
+  revalidatePath(`/meetings/clients/${parsed.data.clientId}`);
+  return { ok: true, pipelineStage: parsed.data.pipelineStage, outcome: parsed.data.outcome };
 }
 
 /**

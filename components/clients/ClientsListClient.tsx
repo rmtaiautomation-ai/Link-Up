@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
 import type { Client, PipelineStage } from "@/lib/clients/types";
@@ -10,19 +11,23 @@ import { PipelineView } from "./PipelineView";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 
 export function ClientsListClient({ initialClients }: { initialClients: Client[] }) {
-  const [clients, setClients] = useState<Client[]>(initialClients);
+  const router = useRouter();
+  const [archivedClients, setArchivedClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived">("active");
   const [stageFilter, setStageFilter] = useState<PipelineStage | "all">("all");
   const [view, setView] = useState<"pipeline" | "list">("pipeline");
   const [isLoading, setIsLoading] = useState(false);
+  // Active results are server props, so a refreshed board cannot retain an old
+  // copy in local state after a profile's stage changes.
+  const clients = statusFilter === "active" ? initialClients : archivedClients;
 
   const handleStatusChange = async (newStatus: "active" | "archived") => {
     setStatusFilter(newStatus);
     setIsLoading(true);
     try {
-      const data = await fetchClientsAction(newStatus === "archived");
-      setClients(data);
+      if (newStatus === "archived") setArchivedClients(await fetchClientsAction(true));
+      else router.refresh();
     } catch (err) {
       console.error(err);
     } finally {
