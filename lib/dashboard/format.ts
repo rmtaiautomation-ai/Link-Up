@@ -19,10 +19,12 @@ export function formatClock(iso: string): string {
   );
 }
 
-/** due_on is a plain DATE column ("2026-09-02"), read as a local calendar day. */
+/** Accept legacy calendar dates and the CRM due_date TIMESTAMPTZ value. */
 export function formatDueDate(dueOn: string | null): string {
   if (!dueOn) return "No due date";
-  const due = new Date(`${dueOn}T00:00:00`);
+  const due = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dueOn) ? `${dueOn}T00:00:00` : dueOn);
+  if (!Number.isFinite(due.getTime())) return "No due date";
+  due.setHours(0, 0, 0, 0);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const diffDays = Math.round((due.getTime() - today.getTime()) / 86_400_000);
