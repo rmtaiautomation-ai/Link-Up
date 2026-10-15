@@ -1,0 +1,11 @@
+# Cal.com reschedule synchronization correction
+
+Reported October 15, 2026 (Asia/Manila): the Cal.com confirmation email showed October 30 at 16:00–17:00, while the app and a read-only database check still showed October 23 at 14:00–15:00. The user confirmed Booking Rescheduled and Booking Cancelled are both selected on the existing webhook.
+
+The handler searched only `payload.uid`. Cal.com's official payload supplies a new `uid` plus the previous booking's `rescheduleUid`, so the original meeting could not be found. Reference: https://cal.com/docs/developing/guides/automation/webhooks (BOOKING_RESCHEDULED examples for both payload versions).
+
+The handler now finds the organization-scoped previous booking, updates the same meeting's booking UID and times, and preserves its client and room. A retry can find the new UID and skip an already-applied update. Replaying a completed reschedule after cancellation cannot revive that meeting. Conditional writes detect a concurrent change rather than falsely reporting success. Missing or foreign bookings return 404; database errors return 500. Cancellation now verifies an actual matching row was updated instead of reporting success for zero rows. Invalid reschedule identifiers/times are rejected before a write.
+
+Verification: 27 focused lifecycle/signature/payload tests passed, including the existing webhook boundary suite. Four signed-handler tests against real isolated QA database records passed: UID rotation with one meeting/client link, repeat delivery, cancellation using the new UID, no revival on replay, superseded-UID rejection and organization isolation. Production build (including TypeScript) and scoped zero-warning ESLint passed. Evidence is in `calcom-reschedule-unit-tests.txt`, `calcom-reschedule-database-tests.txt`, and `calcom-reschedule-build.txt`.
+
+No customer meeting was manually rewritten during implementation or tests. TINA TESTING's missed delivery still requires recovery using the new ID from the updated Cal.com reschedule link, or an authentic retry of the original failed webhook. A screenshot of a Cal.com confirmation alone does not establish successful synchronization. Application deployment evidence is recorded separately in `calcom-reschedule-deployment-status.json`; the live updated meeting must be verified afterward.
