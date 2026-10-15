@@ -76,6 +76,11 @@ export default async function SettingsPage() {
           >
             Teams
           </Link>
+          {["primary_admin", "administrator"].includes(membership.role) && (
+            <Link href="/settings/booking-emails" className="inline-flex min-h-12 items-center rounded-[var(--radius-control)] border border-border-strong px-4 text-base font-medium hover:bg-surface">
+              Booking email delivery
+            </Link>
+          )}
         </div>
       </section>
 

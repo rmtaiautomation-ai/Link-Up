@@ -1,0 +1,13 @@
+[WebServer] (node:26736) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 1 worker
+
+(node:25964) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\booking-email-setup.spec.ts:10:5 › Admin can inspect disabled email setup while SQL activation is pending (5.8s)
+  ok 2 tests\e2e\booking-email-setup.spec.ts:17:5 › ordinary member cannot inspect email job records (3.5s)
+  ok 3 tests\e2e\booking-email-setup.spec.ts:23:5 › scheduler and delivery routes remain protected without browser authentication (56ms)
+  ok 4 tests\e2e\booking-email-setup.spec.ts:28:5 › email preview remains readable on phone and desktop (178ms)
+
+  4 passed (19.5s)

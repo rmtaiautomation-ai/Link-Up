@@ -18,7 +18,7 @@ import { updateSession } from "@/lib/supabase/proxy";
  * convention to `proxy.ts`; the behaviour is unchanged.
  */
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/signout", "/api/webhooks", "/guest"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/signout", "/api/webhooks", "/api/cron/booking-emails", "/guest"];
 
 export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);

@@ -49,6 +49,11 @@ export default async function IntegrationsPage() {
       )}
 
       <IntegrationsManager initialStatuses={statuses} />
+      {["primary_admin", "administrator"].includes(access.membership.role) && (
+        <Link href="/settings/booking-emails" className="inline-flex min-h-11 items-center text-base text-accent">
+          Booking email delivery and setup status →
+        </Link>
+      )}
     </div>
   );
 }
