@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
+const Envelope = z.object({ type: z.string().min(1) });
 const Event = z.object({ type: z.string(), created_at: z.iso.datetime({ offset: true }), data: z.object({ email_id: z.string().min(1) }) });
 const tracked = new Set(["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.complained", "email.failed", "email.suppressed"]);
 
@@ -18,9 +19,11 @@ export async function POST(request: Request) {
   } catch { return Response.json({ error: "Invalid signature" }, { status: 401 }); }
   let verified: unknown;
   try { verified = JSON.parse(body); } catch { return Response.json({ error: "Invalid email event" }, { status: 400 }); }
+  const envelope = Envelope.safeParse(verified);
+  if (!envelope.success) return Response.json({ error: "Invalid email event" }, { status: 400 });
+  if (!tracked.has(envelope.data.type)) return Response.json({ success: true, ignored: true });
   const parsed = Event.safeParse(verified);
   if (!parsed.success) return Response.json({ error: "Invalid email event" }, { status: 400 });
-  if (!tracked.has(parsed.data.type)) return Response.json({ success: true, ignored: true });
   try {
     const { error } = await createAdminClient().rpc("record_booking_email_provider_event", { p_event_id: id,
       p_provider_id: parsed.data.data.email_id, p_event_type: parsed.data.type, p_occurred_at: parsed.data.created_at });

@@ -68,6 +68,20 @@ test("verified unrelated events are acknowledged without database writes", async
   expect(await (await delivery(deliveryRequest(body))).json()).toEqual({ success: true, ignored: true });
   expect(state.createAdmin).not.toHaveBeenCalled();
 });
+
+test.each(["contact.created", "future.event"])("all-events subscriptions acknowledge signed %s payloads without email fields", async type => {
+  const body = JSON.stringify({ type, data: { id: "non-email-event" } });
+  const result = await delivery(deliveryRequest(body));
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({ success: true, ignored: true });
+  expect(state.createAdmin).not.toHaveBeenCalled();
+});
+
+test("untracked events still require a valid signature", async () => {
+  const body = JSON.stringify({ type: "contact.created", data: { id: "non-email-event" } });
+  expect((await delivery(deliveryRequest(body, new Date(), false))).status).toBe(401);
+  expect(state.createAdmin).not.toHaveBeenCalled();
+});
 test("delivery storage failure requests provider retry", async () => {
   state.rpc.mockResolvedValue({ error: { code: "storage_unavailable" } });
   expect((await delivery(deliveryRequest())).status).toBe(503);

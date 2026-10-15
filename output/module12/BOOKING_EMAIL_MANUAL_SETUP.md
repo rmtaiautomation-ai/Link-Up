@@ -1,8 +1,10 @@
 # Manual setup after phases 1–4 implementation
 
-The application code is deployed to Production with sending confirmed **off**. The app lifecycle alerts and email queue still require the forward SQL below. No Resend account/domain was created, no scheduler was activated, no production SQL was applied, and no client email was sent during implementation. See `BOOKING_EMAIL_RELEASE_STATUS.md` for deployment and production setup-state evidence.
+The application code is deployed to Production. During guided setup, the user applied the forward SQL (the new columns/tables were confirmed by read-only checks) and verified `robotshelper.com` in Resend. Vercel test-mode and webhook settings are being configured. Scheduler activation, real email delivery and live acceptance remain pending. See `BOOKING_EMAIL_RELEASE_STATUS.md` for the original release evidence.
 
 ## 1. Apply the forward database correction
+
+**Completed on the current hosted project during guided setup. Continue with provider/environment setup; do not rerun this SQL for each later step.**
 
 Run `output/module12/APPLY_BOOKING_ALERTS_AND_EMAIL_JOBS.sql` in the existing Supabase SQL Editor. Run only that file, not the full schema. It creates the admin alerts and email queue infrastructure. It does not backfill old appointments or send email. The SQL runs in a transaction.
 
@@ -52,6 +54,8 @@ https://robots-helper-two.vercel.app/api/webhooks/resend
 ```
 
 Subscribe to `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, and `email.suppressed` if available in your dashboard. Put its `whsec_...` signing secret into Vercel `RESEND_WEBHOOK_SECRET`, then redeploy. This is different from the Resend API key and the Cal.com signing secret.
+
+An all-events subscription is also supported: signed events outside those seven types are acknowledged and ignored without requiring email-specific fields. Tracked delivery events still require valid delivery data, and all requests still require a valid signature.
 
 The endpoint verifies real Svix signatures and timestamps. It stores minimal event identifiers/statuses, including events that arrive before the worker saves the provider ID. Repeated events are deduplicated. Late sent events cannot overwrite a delivered/bounced/complained result.
 
