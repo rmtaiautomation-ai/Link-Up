@@ -1,6 +1,6 @@
 # Manual setup after phases 1–4 implementation
 
-The app alerts, email template, durable jobs, protected worker and delivery tracking are implemented locally. Sending defaults to **off**. No Resend account/domain was created, no scheduler was activated, no production SQL was applied, and no client email was sent during implementation.
+The application code is deployed to Production with sending confirmed **off**. The app lifecycle alerts and email queue still require the forward SQL below. No Resend account/domain was created, no scheduler was activated, no production SQL was applied, and no client email was sent during implementation. See `BOOKING_EMAIL_RELEASE_STATUS.md` for deployment and production setup-state evidence.
 
 ## 1. Apply the forward database correction
 

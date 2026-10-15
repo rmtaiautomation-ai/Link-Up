@@ -1,0 +1,65 @@
+{
+  "checkedAt": "2026-10-15T15:04:17.825Z",
+  "scope": "Read-only hosted schema and public route protection; configuration presence describes this local process only.",
+  "checks": [
+    {
+      "name": "database:meetings",
+      "passed": false,
+      "code": "42703"
+    },
+    {
+      "name": "database:booking_email_jobs",
+      "passed": false,
+      "code": "PGRST205"
+    },
+    {
+      "name": "database:booking_email_provider_events",
+      "passed": false,
+      "code": "PGRST205"
+    },
+    {
+      "name": "production:/api/cron/booking-emails",
+      "passed": false,
+      "status": 307
+    },
+    {
+      "name": "production:/api/webhooks/resend",
+      "passed": false,
+      "status": 404
+    }
+  ],
+  "localConfiguration": {
+    "mode": "off",
+    "organizationConfigured": true,
+    "variables": [
+      {
+        "name": "RESEND_API_KEY",
+        "present": false
+      },
+      {
+        "name": "BOOKING_EMAIL_FROM",
+        "present": false
+      },
+      {
+        "name": "BOOKING_EMAIL_START_AT",
+        "present": false
+      },
+      {
+        "name": "BOOKING_EMAIL_TEST_TO",
+        "present": false
+      },
+      {
+        "name": "BOOKING_EMAIL_CRON_SECRET",
+        "present": false
+      },
+      {
+        "name": "RESEND_WEBHOOK_SECRET",
+        "present": false
+      }
+    ]
+  },
+  "limitations": [
+    "Does not verify deployed environment values, SQL function definitions, Cron/Vault, sender-domain verification or email delivery.",
+    "A protected unsigned endpoint does not prove that signed provider delivery works."
+  ]
+}

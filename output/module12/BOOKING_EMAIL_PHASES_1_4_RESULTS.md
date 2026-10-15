@@ -2,6 +2,8 @@
 
 Date: October 15, 2026 (Asia/Manila).
 
+This is the original phases 1–4 implementation checkpoint. The subsequent Production code release and remaining setup dependencies are recorded in `BOOKING_EMAIL_RELEASE_STATUS.md`.
+
 Result: the app/database/provider implementation for phases 1–4 is ready locally. Activation awaits the user's manual tasks. No production migration, external provider account creation, DNS change, scheduler activation or email delivery was performed. Phases 5–6 remain open.
 
 ## Implemented behavior

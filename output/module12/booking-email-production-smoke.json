@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-10-15T15:08:57.886Z",
+  "origin": "https://robots-helper-two.vercel.app",
+  "results": [
+    {
+      "name": "Production Admin monitor loads; global sending is off; missing migration has a clear setup state",
+      "passed": true
+    },
+    {
+      "name": "Production authenticated Admin dashboard loads",
+      "passed": true
+    },
+    {
+      "name": "Production ordinary member denied email job access",
+      "passed": true
+    },
+    {
+      "name": "Production authenticated member dashboard loads",
+      "passed": true
+    }
+  ],
+  "disposableQaCleaned": true,
+  "scope": "Production access/setup-state smoke only. No client booking, provider email, Cron job or production SQL was created."
+}
