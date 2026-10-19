@@ -66,7 +66,7 @@ export async function lookupMeetingByEmail(email: string): Promise<GuestLookupRe
       return { ok: false, error: "Please use the booking-specific link from your confirmation email to choose the correct meeting." };
     }
     const { data: meetings, error } = await supabase.from("meetings")
-      .select("id, org_id, booking_uid, status, starts_at, ends_at, ended_at, title, timezone")
+      .select("id, org_id, booking_uid, status, starts_at, ends_at, ended_at, last_activity_at, title, timezone")
       .in("client_id", clients.map((client) => client.id)).in("status", ["scheduled", "waiting", "in_progress", "active"])
       .eq("meeting_type", "client").eq("org_id", clients[0]!.org_id);
     if (error) return { ok: false, error: "Could not look up your booking. Please try again." };

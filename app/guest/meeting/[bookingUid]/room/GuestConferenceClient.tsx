@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MeetingRoom } from "@/components/meetings/MeetingRoom";
-import { guestCheckStatus } from "../actions";
+import { guestCheckStatus, recordGuestMeetingActivity } from "../actions";
+import { useConferenceActivity } from "@/components/meetings/useConferenceActivity";
 
 export function GuestConferenceClient({ bookingUid, roomId, jwt, displayName }: {
   bookingUid: string; roomId: string; jwt: string | null; displayName: string;
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
+  const recordActivity = useCallback(() => recordGuestMeetingActivity(bookingUid), [bookingUid]);
+  const activity = useConferenceActivity(recordActivity, !left && !message);
   useEffect(() => {
     // An explicit leave or failed access check requires deliberate guarded
     // reentry. A later poll must not silently remount an existing credential.
@@ -33,6 +36,9 @@ export function GuestConferenceClient({ bookingUid, roomId, jwt, displayName }: 
       {message && <p role="alert" className="mb-6 text-base">{message}</p>}
       <a className="inline-flex min-h-11 items-center underline" href={`/guest/meeting/${encodeURIComponent(bookingUid)}`}>Back to your booking</a>
     </div></main>;
-  return <div className="h-dvh"><MeetingRoom roomId={roomId} jwt={jwt} displayName={displayName} email=""
-    onLeave={() => { setLeft(true); }} /></div>;
+  return <div className="h-dvh">
+    {activity.activityError && <p role="alert" className="absolute top-20 left-4 z-50 rounded-xl bg-red-950 p-4 text-red-100">Could not verify conference activity. Check your connection.</p>}
+    <MeetingRoom roomId={roomId} jwt={jwt} displayName={displayName} email=""
+    onJoined={activity.onJoined} onDisconnected={activity.onDisconnected}
+    onLeave={() => { activity.onDisconnected(); setLeft(true); }} /></div>;
 }

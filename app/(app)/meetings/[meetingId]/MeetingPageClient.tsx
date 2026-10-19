@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MeetingRoom } from "@/components/meetings/MeetingRoom";
 import { CallingOverlay } from "@/components/meetings/CallingOverlay";
-import { endMeeting, sweepStaleSignals } from "@/lib/meetings/actions";
+import { endMeeting, sweepStaleSignals, recordMeetingActivity } from "@/lib/meetings/actions";
+import { useConferenceActivity } from "@/components/meetings/useConferenceActivity";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { PhoneIcon } from "@/components/icons";
 import { ClientAdmissionControls } from "@/components/meetings/ClientAdmissionControls";
 
@@ -45,7 +47,7 @@ export function MeetingPageClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [meetingEnded, setMeetingEnded] = useState(false);
-  const [endedReason, setEndedReason] = useState<"host_ended" | "user_left">("host_ended");
+  const [endedReason, setEndedReason] = useState<"host_ended" | "user_left" | "expired">("host_ended");
   const [countdown, setCountdown] = useState(3);
   const [isAutoClosing, setIsAutoClosing] = useState(true);
   const [closeAttempted, setCloseAttempted] = useState(false);
@@ -54,6 +56,8 @@ export function MeetingPageClient({
   const endConfirmed = useRef(false);
   const providerClosing = useRef(false);
   const endingRequest = useRef<ReturnType<typeof endMeeting> | null>(null);
+  const recordActivity = useCallback(async () => (await recordMeetingActivity(meetingId)).ok, [meetingId]);
+  const activity = useConferenceActivity(recordActivity, !meetingEnded);
 
   // Synchronize meeting closure in real-time so non-host participants are immediately blocked
   useEffect(() => {
@@ -90,20 +94,23 @@ export function MeetingPageClient({
     const pollInterval = setInterval(async () => {
       const { data } = await supabase
         .from("meetings")
-        .select("status, ended_at")
+        .select("status, ended_at, starts_at, ends_at, created_at, last_activity_at")
         .eq("id", meetingId)
         .single();
       if (data) setCurrentStatus(data.status);
+      const expired = data && getMeetingDisplayStatus({ status: data.status, endedAt: data.ended_at, startsAt: data.starts_at,
+        endsAt: data.ends_at, createdAt: data.created_at, lastActivityAt: data.last_activity_at }) === "past";
 
       if (
         data?.status === "ended" ||
         data?.status === "cancelled" ||
         data?.status === "declined" ||
         data?.status === "missed" ||
-        Boolean(data?.ended_at)
+        Boolean(data?.ended_at) ||
+        expired
       ) {
         if (providerClosing.current) return;
-        setEndedReason("host_ended");
+        setEndedReason(expired ? "expired" : "host_ended");
         setMeetingEnded(true);
       }
     }, 4000);
@@ -173,6 +180,7 @@ export function MeetingPageClient({
     if (meetingType === "call" || isHost) {
       if (!await confirmEnd()) return false;
     }
+    activity.onDisconnected();
     setEndedReason(isHost ? "host_ended" : "user_left");
     setMeetingEnded(true);
     providerClosing.current = false;
@@ -195,10 +203,10 @@ export function MeetingPageClient({
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight mb-2">
-            {isHostEnded ? "Meeting Ended by Host" : "Meeting Concluded"}
+            {endedReason === "expired" ? "Meeting Expired" : isHostEnded ? "Meeting Ended by Host" : "Meeting Concluded"}
           </h1>
           <p className="text-slate-400 text-base mb-6 leading-relaxed">
-            {isHostEnded
+            {endedReason === "expired" ? "The scheduled time has passed and recent conference activity could not be verified." : isHostEnded
               ? "The host has concluded this meeting for all participants."
               : "You have left the meeting."}
           </p>
@@ -266,6 +274,7 @@ export function MeetingPageClient({
       {endError && <div role="alert" className="absolute left-4 right-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100">
         {endError} Use End Meeting for All to retry.
       </div>}
+      {activity.activityError && !endError && <p role="alert" className="absolute left-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-red-100">Could not verify conference activity. Check your connection.</p>}
       {meetingType === "client" && isHost && ["scheduled", "waiting"].includes(currentStatus) && (
         <div className="absolute top-20 right-4 z-50 max-w-md rounded-xl border border-border bg-surface p-4 text-text">
           <p className="mb-3 text-base">{currentStatus === "waiting" ? "Your client is waiting. Admit them to this meeting." : "Your client has not entered the waiting room yet."}</p>
@@ -279,6 +288,8 @@ export function MeetingPageClient({
         email={email}
         jwt={jwt}
         onLeave={handleLeave}
+        onJoined={activity.onJoined}
+        onDisconnected={activity.onDisconnected}
         controls={{
           isHost,
           onEndMeeting: async () => {

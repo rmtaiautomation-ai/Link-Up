@@ -22,6 +22,17 @@ import { describeActionError, type ActionResult } from "@/lib/members/errors";
 import type { RoomInfo } from "@/lib/meetings/types";
 import { canAccessMeeting, canManageMeeting } from "@/lib/meetings/access";
 import { guestBookingStatus } from "@/lib/meetings/guest-state";
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
+
+/** Renew only from a joined conference, using authenticated, server-timed SQL. */
+export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {
+  if (!Uuid.safeParse(meetingId).success) return { ok: false, error: "Invalid meeting ID." };
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+  const client = await createClient();
+  const { data, error } = await client.rpc("record_meeting_activity", { p_meeting_id: meetingId });
+  return !error && data === true ? { ok: true } : { ok: false, error: "Could not verify conference activity. Please check your connection." };
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -195,11 +206,12 @@ export async function createTeamMeeting(
   }
 
   const { data: existing } = await supabase.from("meetings")
-    .select("id, org_id, room_id, meeting_type, team_id, host_id")
+    .select("id, org_id, room_id, meeting_type, team_id, host_id, status, starts_at, ends_at, created_at, ended_at, last_activity_at")
     .eq("org_id", membership.orgId).eq("team_id", parsedTeam.data)
     .eq("meeting_type", "team_meeting").eq("status", "active")
     .is("ended_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (existing) {
+  if (existing && getMeetingDisplayStatus({ status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
+    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at }) !== "past") {
     if (!await canAccessMeeting(supabase, existing, viewer, membership)) {
       return { ok: false, error: "A meeting is already active for this team." };
     }
@@ -301,6 +313,14 @@ export async function createInstantMeeting(): Promise<
 
   const { viewer, membership } = access;
   const supabase = await createClient();
+  const { data: existing } = await supabase.from("meetings")
+    .select("id, room_id, status, starts_at, ends_at, created_at, ended_at, last_activity_at")
+    .eq("org_id", membership.orgId).eq("host_id", viewer.userId).eq("meeting_type", "instant")
+    .eq("status", "active").is("ended_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (existing && getMeetingDisplayStatus({ status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
+    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at }) !== "past") {
+    return { ok: true, data: buildRoomInfo(existing.id, existing.room_id, viewer.fullName ?? viewer.email) };
+  }
   const roomId = generateRoomId();
 
   const { data: meeting, error: meetingError } = await supabase
@@ -402,7 +422,7 @@ export async function answerCall(
   }
 
   const ageMs = Date.now() - new Date(sig.created_at).getTime();
-  if (ageMs > 45_000) {
+  if (ageMs >= 45_000) {
     await supabase
       .from("call_signals")
       .update({ status: "missed", responded_at: new Date().toISOString() })
@@ -411,10 +431,11 @@ export async function answerCall(
   }
 
   // Mark signal answered
-  const { error: updateError } = await supabase
+  const { data: answered, error: updateError } = await supabase
     .from("call_signals")
     .update({ status: "answered", responded_at: new Date().toISOString() })
-    .eq("id", parsedId.data);
+    .eq("id", parsedId.data).eq("status", "ringing")
+    .select("id").maybeSingle();
 
   if (updateError) {
     return {
@@ -422,6 +443,7 @@ export async function answerCall(
       error: describeActionError(updateError, "Could not answer call."),
     };
   }
+  if (!answered) return { ok: false, error: "This call is no longer active." };
 
   // Update the meeting status to 'active' only if currently ringing
   await supabase
@@ -441,12 +463,17 @@ export async function answerCall(
   // Fetch the room_id
   const { data: meetingRow } = await supabase
     .from("meetings")
-    .select("room_id")
+    .select("room_id, status, ended_at, starts_at, ends_at, created_at, last_activity_at")
     .eq("id", sig.meeting_id)
     .single();
 
   if (!meetingRow) {
     return { ok: false, error: "Meeting room not found." };
+  }
+  if (["ended", "cancelled", "declined", "missed"].includes(meetingRow.status) || meetingRow.ended_at ||
+    getMeetingDisplayStatus({ status: meetingRow.status, startsAt: meetingRow.starts_at, endsAt: meetingRow.ends_at,
+      createdAt: meetingRow.created_at, lastActivityAt: meetingRow.last_activity_at }) === "past") {
+    return { ok: false, error: "This meeting has already ended." };
   }
 
   const roomId = (meetingRow as { room_id: string }).room_id;
@@ -990,7 +1017,7 @@ export async function joinMeeting(
 
   const { data: meeting, error: fetchError } = await supabase
     .from("meetings")
-    .select("id, org_id, room_id, meeting_type, team_id, host_id, status, ended_at")
+    .select("id, org_id, room_id, meeting_type, team_id, host_id, status, ended_at, starts_at, ends_at, created_at, last_activity_at")
     .eq("id", parsedId.data)
     .single();
 
@@ -1007,6 +1034,10 @@ export async function joinMeeting(
     host_id: string;
     status: string;
     ended_at: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+    created_at: string;
+    last_activity_at: string | null;
   };
 
   // Org isolation
@@ -1022,6 +1053,10 @@ export async function joinMeeting(
 
   if (!await canAccessMeeting(supabase, m, viewer, membership)) {
     return { ok: false, error: "You do not have access to this meeting." };
+  }
+  if (getMeetingDisplayStatus({ status: m.status as import("./types").MeetingStatus, endedAt: m.ended_at,
+    startsAt: m.starts_at, endsAt: m.ends_at, createdAt: m.created_at, lastActivityAt: m.last_activity_at }) === "past") {
+    return { ok: false, error: "This meeting has expired." };
   }
   // 'instant' — any org member may join; org isolation check above already covers it.
 

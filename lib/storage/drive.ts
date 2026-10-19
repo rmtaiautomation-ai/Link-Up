@@ -243,15 +243,15 @@ export async function uploadToDrive(
   fileName: string,
   mimeType: string,
 ): Promise<DriveUploadResult> {
-  const creds = getCredentials();
-  if (!creds) throw new Error("Google Drive credentials are not configured.");
+  const folderId = getDriveRootFolderId();
+  if (!folderId || !isDriveConfigured()) throw new Error("Google Drive credentials are not configured.");
 
   const accessToken = await token();
   const boundary = `----DriveUpload${Date.now()}`;
 
   const metadata = JSON.stringify({
     name: fileName,
-    parents: [creds.folderId],
+    parents: [folderId],
   });
 
   // Build multipart body

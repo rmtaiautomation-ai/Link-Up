@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 const commands = vi.hoisted(() => vi.fn());
+const provider = vi.hoisted(() => ({ handlers: {} as Record<string, () => void> }));
 vi.mock("@jitsi/react-sdk", () => {
   const Fake = ({ onApiReady }: { onApiReady: (api: unknown) => void }) => <button onClick={() => {
-    const handlers: Record<string, () => void> = {};
+    const handlers = provider.handlers = {} as Record<string, () => void>;
     onApiReady({ addListener: (event: string, callback: () => void) => { handlers[event] = callback; }, executeCommand: commands });
     handlers.videoConferenceJoined?.();
   }}>QA Conference Joined</button>;
@@ -40,4 +41,17 @@ test("ordinary guest leave only hangs up and cannot end the conference", async (
   fireEvent.click(screen.getByRole("button", { name: "Leave meeting" }));
   await waitFor(() => expect(commands).toHaveBeenCalledWith("hangup"));
   expect(commands).not.toHaveBeenCalledWith("endConference");
+});
+
+
+test("activity begins only on provider join and stops on provider disconnect", async () => {
+  const joined=vi.fn(),disconnected=vi.fn();
+  render(<MeetingRoom roomId="qa" displayName="QA" email="qa@example.com" onLeave={vi.fn()}
+    onJoined={joined} onDisconnected={disconnected} />);
+  expect(joined).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"QA Conference Joined"}));
+  expect(joined).toHaveBeenCalledTimes(1);
+  expect(provider.handlers.videoConferenceLeft).toBeTypeOf("function");
+  await act(async()=>provider.handlers.videoConferenceLeft!());
+  expect(disconnected).toHaveBeenCalledTimes(1);
 });

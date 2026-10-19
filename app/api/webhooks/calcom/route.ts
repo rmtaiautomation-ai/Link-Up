@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { serverEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readCompanyAnswer } from "@/lib/calcom/company";
 
 export async function POST(request: Request) {
   try {
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid payload format" }, { status: 400 });
     }
     const { triggerEvent, payload } = event;
+    const eventAt = typeof event.createdAt === "string" && Number.isFinite(Date.parse(event.createdAt)) ? new Date(event.createdAt).toISOString() : null;
     if (triggerEvent === "PING") {
       return NextResponse.json({ success: true, message: "Ping received" });
     }
@@ -74,63 +76,45 @@ export async function POST(request: Request) {
          return NextResponse.json({ error: "No attendee found" }, { status: 400 });
       }
 
+      const answer = readCompanyAnswer(payload.responses);
+      if (!answer.ok || (answer.company && !eventAt)) {
+        return NextResponse.json({ error: !answer.ok ? answer.error : "Company changes require a valid event createdAt" }, { status: 400 });
+      }
+      const extractedCompany = answer.company;
+      const syncCompany = async () => !extractedCompany ? null : (await supabase.rpc("sync_calcom_booking_company", {
+        p_org_id: orgId, p_booking_uid: bookingUid, p_company: extractedCompany, p_event_at: eventAt,
+      })).error;
       // Check if meeting already exists (Idempotency)
-      const { data: existingMeeting } = await supabase
+      const { data: existingMeeting, error: existingMeetingError } = await supabase
         .from("meetings")
-        .select("id")
+        .select("id, company_sync_pending")
         .eq("org_id", orgId)
         .eq("booking_uid", bookingUid)
-        .single();
+        .maybeSingle();
+      if (existingMeetingError) return NextResponse.json({ error: "Failed to find booking" }, { status: 500 });
       
       if (existingMeeting) {
+        if (existingMeeting.company_sync_pending) {
+          if (!extractedCompany) return NextResponse.json({ error: "Retry the original company-bearing booking event" }, { status: 409 });
+          if (await syncCompany()) return NextResponse.json({ error: "Failed to synchronize company; retry delivery" }, { status: 500 });
+        }
         return NextResponse.json({ success: true, message: "Duplicate booking ignored" });
       }
-
-function extractResponseValue(resp: unknown): string | null {
-  if (!resp) return null;
-  if (typeof resp === "string") return resp.trim() || null;
-  if (typeof resp === "object") {
-    const obj = resp as Record<string, unknown>;
-    if (typeof obj.value === "string") return obj.value.trim() || null;
-    if (typeof obj.response === "string") return obj.response.trim() || null;
-  }
-  return null;
-}
-
-function extractCompany(responses: unknown): string | null {
-  if (!responses || typeof responses !== "object") return null;
-
-  const respDict = responses as Record<string, unknown>;
-  const directKeys = ["company", "company_name", "companyName", "Company", "Company Name", "company-name", "company_name_or_organization"];
-  for (const k of directKeys) {
-    if (k in respDict) {
-      const val = extractResponseValue(respDict[k]);
-      if (val) return val;
-    }
-  }
-
-  for (const [key, item] of Object.entries(respDict)) {
-    const label = (typeof item === "object" && item && "label" in item ? String((item as Record<string, unknown>).label) : key).toLowerCase();
-    if (label.includes("company")) {
-      const val = extractResponseValue(item);
-      if (val) return val;
-    }
-  }
-
-  return null;
-}
-
-      const extractedCompany = extractCompany(payload.responses);
+      const { data: superseded, error: aliasError } = await supabase.from("calcom_booking_aliases")
+        .select("meeting_id").eq("org_id", orgId).eq("booking_uid", bookingUid).maybeSingle();
+      if (aliasError) return NextResponse.json({ error: "Failed to verify booking identity" }, { status: 500 });
+      if (superseded) return NextResponse.json({ success: true, message: "Superseded booking ignored" });
 
       // 1. Find or create client
       let clientId: string;
       const attendeeEmail = (attendee.email || "").trim().toLowerCase();
-      const { data: existingClient } = await supabase
+      const { data: existingClient, error: existingClientError } = await supabase
         .from("clients")
         .select("id")
         .eq("org_id", orgId)
         .ilike("email", attendeeEmail)
-        .single();
+        .maybeSingle();
+      if (existingClientError) return NextResponse.json({ error: "Failed to find client" }, { status: 500 });
 
       if (existingClient) {
         clientId = existingClient.id;
@@ -138,7 +122,7 @@ function extractCompany(responses: unknown): string | null {
           .from("clients")
           .update({
             name: attendee.name || undefined,
-            company_name: extractedCompany || undefined,
+            // Company ordering is handled after the booking link exists.
             email: attendeeEmail || undefined,
             last_activity_at: new Date().toISOString(),
           })
@@ -150,7 +134,7 @@ function extractCompany(responses: unknown): string | null {
             org_id: orgId,
             name: attendee.name || "Unknown",
             email: attendeeEmail,
-            company_name: extractedCompany || null,
+            company_name: null,
           })
           .select("id")
           .single();
@@ -196,6 +180,7 @@ function extractCompany(responses: unknown): string | null {
           notes: extractedNotes,
           room_id: roomId,
           team_id: teamId,
+          company_sync_pending: Boolean(extractedCompany),
         })
         .select("id")
         .single();
@@ -249,87 +234,43 @@ function extractCompany(responses: unknown): string | null {
         await supabase.from("notifications").insert(notifications);
       }
       
+      if (await syncCompany()) return NextResponse.json({ error: "Failed to synchronize company; retry delivery" }, { status: 500 });
+
       return NextResponse.json({ success: true, meetingId: meeting.id });
 
-    } else if (triggerEvent === "BOOKING_RESCHEDULED") {
+    } else if (triggerEvent === "BOOKING_RESCHEDULED" || triggerEvent === "BOOKING_CANCELLED") {
       const bookingUid = payload.uid;
       const previousUid = payload.rescheduleUid ?? bookingUid;
-      if (typeof bookingUid !== "string" || !bookingUid.trim() ||
-          typeof previousUid !== "string" || !previousUid.trim() ||
-          typeof payload.startTime !== "string" || typeof payload.endTime !== "string" ||
+      const reschedule = triggerEvent === "BOOKING_RESCHEDULED";
+      if (typeof bookingUid !== "string" || !bookingUid.trim() || typeof previousUid !== "string" || !previousUid.trim() ||
+          (reschedule && (typeof payload.startTime !== "string" || typeof payload.endTime !== "string" ||
           !Number.isFinite(Date.parse(payload.startTime)) || !Number.isFinite(Date.parse(payload.endTime)) ||
-          Date.parse(payload.endTime) <= Date.parse(payload.startTime)) {
-        return NextResponse.json({ error: "Invalid reschedule payload" }, { status: 400 });
+          Date.parse(payload.endTime) <= Date.parse(payload.startTime)))) {
+        return NextResponse.json({ error: "Invalid reschedule or cancellation payload" }, { status: 400 });
       }
-      // Cal.com issues a new uid on reschedule; rescheduleUid identifies the
-      // existing meeting. Fall back to the new uid for a repeated delivery.
-      const findMeeting = (uid: string) => supabase
-        .from("meetings")
-        .select("id, booking_uid, starts_at, ends_at")
-        .eq("org_id", orgId)
-        .eq("booking_uid", uid)
-        .maybeSingle();
-      let lookup = await findMeeting(previousUid);
-      if (!lookup.error && !lookup.data && previousUid !== bookingUid) lookup = await findMeeting(bookingUid);
-      if (lookup.error) {
-        return NextResponse.json({ error: "Failed to find meeting" }, { status: 500 });
+      if (event.createdAt != null && !eventAt) return NextResponse.json({ error: "Invalid event timestamp" }, { status: 400 });
+      const answer = reschedule ? readCompanyAnswer(payload.responses) : { ok: true as const, company: null };
+      if (!answer.ok || (answer.company && !eventAt)) {
+        return NextResponse.json({ error: !answer.ok ? answer.error : "Company changes require a valid event createdAt" }, { status: 400 });
       }
-      const meeting = lookup.data;
-      if (!meeting) {
-        return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
+      const timezone = reschedule ? payload.attendees?.[0]?.timeZone : null;
+      if (timezone != null) {
+        try { if (typeof timezone !== "string") throw new Error(); new Intl.DateTimeFormat("en", { timeZone: timezone }); }
+        catch { return NextResponse.json({ error: "Invalid booking timezone" }, { status: 400 }); }
       }
-      if (meeting.booking_uid === bookingUid &&
-          Date.parse(meeting.starts_at) === Date.parse(payload.startTime) &&
-          Date.parse(meeting.ends_at) === Date.parse(payload.endTime)) {
-        return NextResponse.json({ success: true, message: "Duplicate reschedule ignored" });
-      }
-
-      const { data: saved, error } = await supabase
-        .from("meetings")
-        .update({
-          booking_uid: bookingUid,
-          starts_at: payload.startTime,
-          ends_at: payload.endTime,
-          status: "scheduled", // Reset status if it was cancelled
-          ended_at: null,
-          cancelled_at: null,
-          started_at: null,
-          duration_seconds: null,
-        })
-        .eq("id", meeting.id)
-        .eq("org_id", orgId)
-        .eq("booking_uid", meeting.booking_uid)
-        .select("id")
-        .maybeSingle();
-      
+      const { data, error } = await supabase.rpc("apply_calcom_booking_change", {
+        p_org_id: orgId, p_event: triggerEvent, p_booking_uid: bookingUid, p_previous_uid: previousUid,
+        p_starts_at: reschedule ? payload.startTime : null, p_ends_at: reschedule ? payload.endTime : null,
+        p_company: answer.company, p_event_at: eventAt, p_timezone: timezone ?? null,
+      });
       if (error) {
-        return NextResponse.json({ error: "Failed to update meeting" }, { status: 500 });
+        const status = error.code === "P0002" ? 404 : error.code === "22023" ? 400 :
+          ["40001", "23505"].includes(error.code ?? "") ? 409 : 500;
+        return NextResponse.json({ error: status === 404 ? "Meeting or linked client not found" : status === 409
+          ? "Booking event conflicts with current state; inspect or retry delivery" : "Failed to apply booking event" }, { status });
       }
-      if (!saved) {
-        return NextResponse.json({ error: "Meeting changed during reschedule; retry delivery" }, { status: 409 });
-      }
-      
-      return NextResponse.json({ success: true });
-
-    } else if (triggerEvent === "BOOKING_CANCELLED") {
-      const bookingUid = payload.uid;
-      
-      const { data: saved, error } = await supabase
-        .from("meetings")
-        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
-        .eq("org_id", orgId)
-        .eq("booking_uid", bookingUid)
-        .select("id")
-        .maybeSingle();
-      
-      if (error) {
-        return NextResponse.json({ error: "Failed to cancel meeting" }, { status: 500 });
-      }
-      if (!saved) {
-        return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
-      }
-
-      return NextResponse.json({ success: true });
+      if (!data) return NextResponse.json({ error: "Booking update was not confirmed" }, { status: 500 });
+      return NextResponse.json({ success: true, ...data });
     }
 
     return NextResponse.json({ success: true, message: "Unhandled event type" });

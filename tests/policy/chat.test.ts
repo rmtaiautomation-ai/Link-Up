@@ -429,18 +429,20 @@ describe("Chat — team conversations (spec §28, §29, §30)", () => {
     const conv = await seedTeamConversation(world.orgATeamId);
     await seedMessage(conv, world.teamMember.userId, "not for a suspended account");
 
-    const { data } = await world.suspended.client
+    const { data, error } = await world.suspended.client
       .from("messages")
       .select("id")
       .eq("conversation_id", conv);
-    expect(data ?? []).toHaveLength(0);
+    // A transport/database failure is not proof that RLS returned no rows.
+    expect(error).toBeNull();
+    expect(data).toHaveLength(0);
   });
 
   test("someone who is not on the team cannot open its conversation", async () => {
     const { error } = await world.administrator.client.rpc("team_conversation_id", {
       p_team_id: world.orgATeamId,
     });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe("42501");
   });
 
   test("an archived team keeps its history but gets no new conversation (spec §29)", async () => {

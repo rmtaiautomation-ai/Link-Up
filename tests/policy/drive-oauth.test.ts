@@ -110,3 +110,36 @@ test("blank OAuth credentials do not count as a configured Drive connection", as
   await expect(getDriveAccessToken()).rejects.toThrow("credentials are not configured");
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+test("OAuth-only configured attachments upload without requiring a service-account key", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "qa-access-token" }))
+    .mockResolvedValueOnce(Response.json({ id: "qa-file", name: "notes.txt", mimeType: "text/plain" }));
+  const { uploadToDrive } = await import("@/lib/storage/drive");
+  expect(await uploadToDrive(new Blob(["QA attachment"]), "notes.txt", "text/plain"))
+    .toEqual({ fileId: "qa-file", name: "notes.txt", mimeType: "text/plain" });
+  const [url, request] = fetchMock.mock.calls[1]!;
+  expect(url).toContain("uploadType=multipart");
+  expect(new TextDecoder().decode(request.body as Uint8Array)).toContain('"parents":["qa-folder"]');
+});
+
+test.each([403, 500])("provider upload failure %s rejects rather than returning a phantom file", async (status) => {
+  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "qa-access-token" }))
+    .mockResolvedValueOnce(Response.json({ error: { code: status } }, { status }));
+  const { uploadToDrive } = await import("@/lib/storage/drive");
+  await expect(uploadToDrive(new Blob(["QA attachment"]), "notes.txt", "text/plain"))
+    .rejects.toThrow("Failed to upload file");
+});
+
+test.each([403, 404, 500])("provider inaccessible file %s is never streamed as success", async (status) => {
+  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "qa-access-token" }))
+    .mockResolvedValueOnce(Response.json({ error: { code: status } }, { status }));
+  const { streamFromDrive } = await import("@/lib/storage/drive");
+  await expect(streamFromDrive("qa-file")).rejects.toThrow("Failed to stream file");
+});
+
+test("provider network failure rejects the upload", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "qa-access-token" }))
+    .mockRejectedValueOnce(new TypeError("fetch failed"));
+  const { uploadToDrive } = await import("@/lib/storage/drive");
+  await expect(uploadToDrive(new Blob(["QA"]), "notes.txt", "text/plain")).rejects.toThrow("fetch failed");
+});

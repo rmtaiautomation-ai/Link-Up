@@ -1,3 +1,4 @@
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ChatPreview,
@@ -78,13 +79,13 @@ export async function getActiveTeamMeetings(userId: string): Promise<UpcomingMee
   // Now get active meetings for these teams
   const { data } = await supabase
     .from("meetings")
-    .select("id, title, starts_at, ends_at, team_id, teams(name)")
+    .select("id, title, starts_at, ends_at, status, ended_at, last_activity_at, team_id, teams(name)")
     .eq("meeting_type", "team_meeting")
     .eq("status", "active")
     .in("team_id", teamIds)
     .order("starts_at", { ascending: false });
 
-  return (data ?? []).map((row) => {
+  return (data ?? []).filter(row => getMeetingDisplayStatus({ status: row.status, startsAt: row.starts_at, endsAt: row.ends_at, endedAt: row.ended_at, lastActivityAt: row.last_activity_at }) === "active").map((row) => {
     return {
       id: row.id,
       title: row.title,

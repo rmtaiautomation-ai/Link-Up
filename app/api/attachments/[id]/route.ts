@@ -76,7 +76,9 @@ export async function GET(
     if (byteSize) {
       headers.set("Content-Length", String(byteSize));
     }
-    headers.set("Cache-Control", "private, max-age=3600");
+    // Recheck RLS on every retrieval, including after membership is revoked.
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
     if (fileName) {
       headers.set("Content-Disposition", `inline; filename="${encodeURIComponent(fileName)}"`);
     }

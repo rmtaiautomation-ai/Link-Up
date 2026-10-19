@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   sendMessage,
@@ -11,6 +11,7 @@ import {
   readAloud,
   sendAttachmentMessage,
   getAttachmentUrls,
+  fetchConversation,
 } from "@/lib/chat/actions";
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
 import { formatRelativeTime } from "@/lib/dashboard/format";
@@ -97,6 +98,23 @@ export function ConversationView({
   const [isRecording, setIsRecording] = useState(false);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const fetchedPaths = useRef<Set<string>>(new Set());
+
+  // The message INSERT arrives before the separately persisted media row.
+  // A ready notification carries no file data: reload through the authenticated
+  // server query so RLS still decides which message/attachment can be returned.
+  const refreshMedia = useCallback(async () => {
+    const result = await fetchConversation(conversationId);
+    if (result.ok) setMessages(result.messages);
+  }, [conversationId]);
+
+  function handleMediaSent() {
+    void refreshMedia();
+    void channelRef.current?.send({
+      type: "broadcast",
+      event: "message-media-ready",
+      payload: {},
+    });
+  }
 
   // Batches every attachment/voice signed-URL fetch for the messages currently on
   // screen into ONE request, instead of every AttachmentCard/VoicePlayer fetching its
@@ -245,6 +263,9 @@ export function ConversationView({
         const { messageId } = payload.payload as BroadcastDeletedPayload;
         setMessages((prev) => prev.filter((m) => m.id !== messageId));
       })
+      .on("broadcast", { event: "message-media-ready" }, () => {
+        void refreshMedia();
+      })
       .subscribe();
 
     channelRef.current = channel;
@@ -272,7 +293,7 @@ export function ConversationView({
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, supabase, viewerId]);
+  }, [conversationId, supabase, viewerId, refreshMedia]);
 
   useEffect(() => {
     const toMark: string[] = [];
@@ -368,6 +389,7 @@ export function ConversationView({
     startTransition(async () => {
       const result = await sendAttachmentMessage(conversationId, formData);
       if (!result.ok) setError(result.error);
+      else handleMediaSent();
     });
   }
 
@@ -639,7 +661,7 @@ export function ConversationView({
                 </button>
               </>
             )}
-            <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} />
+            <VoiceRecorder conversationId={conversationId} onActiveChange={setIsRecording} onSent={handleMediaSent} />
           </div>
 
           {!isRecording && (

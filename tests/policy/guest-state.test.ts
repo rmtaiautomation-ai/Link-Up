@@ -5,8 +5,8 @@ test.each(["scheduled", "waiting"])("%s booking expires when its unstarted appoi
   expect(guestBookingStatus({ status, ends_at: "2026-10-02T06:00:00Z" }, now)).toBe("expired");
   expect(guestBookingStatus({ status, ends_at: "2026-10-19T06:00:00Z" }, now)).toBe(status);
 });
-test.each(["in_progress", "active"])("%s conferences survive their scheduled end", (status) => {
-  expect(guestBookingStatus({ status, ends_at: "2026-10-02T06:00:00Z" }, now)).toBe("in_progress");
+test.each(["in_progress", "active"])("%s conferences with recent activity survive their scheduled end", (status) => {
+  expect(guestBookingStatus({ status, ends_at: "2026-10-02T06:00:00Z", last_activity_at: new Date(now - 30_000).toISOString() }, now)).toBe("in_progress");
 });
 test.each(["scheduled", "waiting", "in_progress"])("ended_at overrides stale %s", (status) => {
   expect(guestBookingStatus({ status, ended_at: "2026-10-13T05:00:00Z" }, now)).toBe("ended");

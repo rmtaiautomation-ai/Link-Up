@@ -402,7 +402,7 @@ describe("Team Meeting & Notification Flow Verification", () => {
     const now = Date.now();
     expect(getMeetingDisplayStatus({
       status: "active", endedAt: null, endsAt: new Date(now - 7_200_000).toISOString(),
-      startsAt: new Date(now - 10_800_000).toISOString(),
+      startsAt: new Date(now - 10_800_000).toISOString(), lastActivityAt: new Date(now - 30_000).toISOString(),
     }, now)).toBe("active");
   });
 });

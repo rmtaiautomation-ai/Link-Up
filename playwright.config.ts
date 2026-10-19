@@ -4,6 +4,9 @@ const requestedPort = process.env.PLAYWRIGHT_PORT ?? "3000";
 const playwrightPort = /^\d+$/.test(requestedPort) ? requestedPort : "3000";
 const baseURL = `http://localhost:${playwrightPort}`;
 const production = process.env.PLAYWRIGHT_SERVER_MODE === "production";
+// The Module 12 runner owns a direct Next.js child and its cleanup on Windows.
+// Default runs still start their own server and never reuse production servers.
+const externalServer = process.env.PLAYWRIGHT_EXTERNAL_SERVER === "1";
 
 /**
  * End-to-end and visual evidence.
@@ -24,7 +27,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     screenshot: "only-on-failure",
   },
-  webServer: {
+  webServer: externalServer ? undefined : {
     command: `npm run ${production ? "start" : "dev"} -- --port ${playwrightPort}`,
     url: `${baseURL}/login`,
     reuseExistingServer: !production,

@@ -340,6 +340,16 @@ export async function sendAttachmentMessage(conversationId: string, formData: Fo
 
   // Fail-safe storage upload: upload via the storage adapter first, before persisting
   // message row, or clean up completely on failure so no phantom message exists.
+  // The provider uses privileged credentials: first verify conversation access
+  // through the sender's authenticated RLS client, before making any Drive write.
+  const { data: conversation, error: conversationError } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("id", parsedConversation.data)
+    .maybeSingle();
+  if (conversationError || !conversation) {
+    return { ok: false, error: "That conversation could not be found or accessed." };
+  }
   const tempId = crypto.randomUUID();
   let storagePath: string;
   try {
@@ -415,6 +425,14 @@ export async function sendVoiceMessage(conversationId: string, formData: FormDat
 
   const supabase = await createClient();
 
+  const { data: conversation, error: conversationError } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("id", parsedConversation.data)
+    .maybeSingle();
+  if (conversationError || !conversation) {
+    return { ok: false, error: "That conversation could not be found or accessed." };
+  }
   const tempId = crypto.randomUUID();
   let storagePath: string;
   try {

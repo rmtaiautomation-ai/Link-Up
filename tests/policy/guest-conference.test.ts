@@ -7,7 +7,7 @@ import { guestMeetingView, type GuestBookingRow } from "@/lib/meetings/guest";
 const row: GuestBookingRow = { id: "qa-meeting", org_id: "qa-org", client_id: "qa-client", booking_uid: "qa-booking",
   status: "in_progress", room_id: "same-host-room", title: "QA", team_id: null,
   starts_at: "2026-10-19T05:00:00Z", ends_at: "2026-10-19T06:00:00Z", ended_at: null, timezone: "UTC", client: { name: "QA", email: "qa@example.com" } };
-beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_JAAS_APP_ID", "qa-app"); state.read.mockReset().mockResolvedValue(row); state.sign.mockReset().mockReturnValue("signed-guest-token"); });
+beforeEach(() => { row.last_activity_at = new Date(Date.now()-30_000).toISOString(); vi.stubEnv("NEXT_PUBLIC_JAAS_APP_ID", "qa-app"); state.read.mockReset().mockResolvedValue(row); state.sign.mockReset().mockReturnValue("signed-guest-token"); });
 afterEach(() => vi.unstubAllEnvs());
 
 test.each(["scheduled", "waiting", "ended", "cancelled", "missed", "declined"])("%s guests cannot obtain conference credentials", async (status) => {
@@ -66,4 +66,11 @@ test.each(["ended", "cancelled"])("refresh after %s cannot reuse earlier success
 test("cancellation during the room guard prevents the signed token being returned", async () => {
   state.read.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, status: "cancelled" });
   expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false);
+});
+
+
+test("an abandoned admitted booking cannot mint new room credentials after expiry", async () => {
+  state.read.mockResolvedValue({ ...row, ends_at: new Date(Date.now()-3600000).toISOString(), last_activity_at: null });
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false);
+  expect(state.sign).not.toHaveBeenCalled();
 });

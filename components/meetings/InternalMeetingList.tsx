@@ -27,7 +27,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
         .from("meetings")
         .select(`
           id, org_id, title, room_id, meeting_type, host_id, team_id,
-          status, started_at, ended_at, starts_at, ends_at, duration_seconds, created_at,
+          status, started_at, ended_at, last_activity_at, starts_at, ends_at, duration_seconds, created_at,
           host:profiles!host_id ( full_name, avatar_url )
         `)
         .in("meeting_type", ["team_meeting", "call", "instant"])
@@ -47,6 +47,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
                 status: row.status as Meeting["status"],
                 startedAt: row.started_at,
                 endedAt: row.ended_at,
+                lastActivityAt: row.last_activity_at,
                 startsAt: row.starts_at,
                 endsAt: row.ends_at,
                 durationSeconds: row.duration_seconds,
@@ -70,6 +71,7 @@ export function InternalMeetingList({ meetings }: { meetings: Meeting[] }) {
               status: row.status as Meeting["status"],
               startedAt: row.started_at,
               endedAt: row.ended_at,
+                lastActivityAt: row.last_activity_at,
               startsAt: row.starts_at,
               endsAt: row.ends_at,
               durationSeconds: row.duration_seconds,

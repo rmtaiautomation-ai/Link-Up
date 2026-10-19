@@ -51,6 +51,7 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
       status,
       started_at,
       ended_at,
+      last_activity_at,
       starts_at,
       ends_at,
       duration_seconds,
@@ -77,6 +78,7 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
       status: string;
       started_at: string | null;
       ended_at: string | null;
+      last_activity_at: string | null;
       starts_at: string | null;
       ends_at: string | null;
       duration_seconds: number | null;
@@ -94,6 +96,7 @@ export async function getActiveMeetings(): Promise<Meeting[]> {
     status: row.status as Meeting["status"],
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    lastActivityAt: row.last_activity_at,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     durationSeconds: row.duration_seconds,
@@ -251,8 +254,11 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
       host_id,
       team_id,
       status,
+      starts_at,
+      ends_at,
       started_at,
       ended_at,
+      last_activity_at,
       duration_seconds,
       created_at,
       host:profiles!host_id ( full_name, avatar_url )
@@ -272,6 +278,9 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
     host_id: string;
     team_id: string | null;
     status: string;
+    starts_at: string | null;
+    ends_at: string | null;
+    last_activity_at: string | null;
     started_at: string | null;
     ended_at: string | null;
     duration_seconds: number | null;
@@ -290,8 +299,11 @@ export async function getMeetingInfo(meetingId: string): Promise<Meeting | null>
     hostId: row.host_id,
     teamId: row.team_id,
     status: row.status as Meeting["status"],
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    lastActivityAt: row.last_activity_at,
     durationSeconds: row.duration_seconds,
     createdAt: row.created_at,
     hostName: row.host?.full_name ?? null,
@@ -316,7 +328,7 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     .from("meetings")
     .select(`
       id, org_id, title, room_id, meeting_type, host_id, team_id, status,
-      starts_at, ends_at, started_at, ended_at, duration_seconds, created_at, client_id, booking_uid, timezone, notes,
+      starts_at, ends_at, started_at, ended_at, last_activity_at, duration_seconds, created_at, client_id, booking_uid, timezone, notes,
       client:clients ( name, company_name ),
       team:teams ( name )
     `)
@@ -348,16 +360,16 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
   // Check conflicts
   const upcoming = data.filter((row) => getMeetingDisplayStatus({
     status: row.status as Meeting["status"], endedAt: row.ended_at, endsAt: row.ends_at,
-    startsAt: row.starts_at, createdAt: row.created_at,
-  }) !== "past");
+    startsAt: row.starts_at, createdAt: row.created_at, lastActivityAt: row.last_activity_at,
+  }) === row.status);
   
   // Find all active meetings to check for busy team members
   const { data: activeMeetings } = await supabase
     .from("meetings")
-    .select("id, team_id, status")
+    .select("id, team_id, status, starts_at, ends_at, ended_at, last_activity_at")
     .eq("org_id", access.membership.orgId)
     .in("status", ["active", "in_progress"]);
-  const activeTeamIds = new Set((activeMeetings || []).map(m => m.team_id).filter(Boolean));
+  const activeTeamIds = new Set((activeMeetings || []).filter(m => getMeetingDisplayStatus({ status: m.status, startsAt: m.starts_at, endsAt: m.ends_at, endedAt: m.ended_at, lastActivityAt: m.last_activity_at }) === m.status).map(m => m.team_id).filter(Boolean));
 
   return upcoming.map((row: any) => ({
     id: row.id,
@@ -372,6 +384,7 @@ export async function getUpcomingClientMeetings(): Promise<(Meeting & { clientNa
     endsAt: row.ends_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    lastActivityAt: row.last_activity_at,
     durationSeconds: row.duration_seconds,
     createdAt: row.created_at,
     clientId: row.client_id,

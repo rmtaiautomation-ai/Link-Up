@@ -293,6 +293,30 @@ test.describe("Attachments (spec §11, §12)", () => {
     await expect(pageA.getByText(fileName, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(pageB.getByText(fileName, { exact: true })).toBeVisible({ timeout: 10_000 });
 
+    // A visible filename is not evidence that the stored attachment can be read.
+    // Prove the recipient can retrieve the original bytes through the private
+    // Drive proxy and open it, while an anonymous caller is denied.
+    const link = pageB.getByRole("link").filter({ hasText: fileName });
+    await expect(link).toHaveAttribute("href", /^\/api\/attachments\//);
+    const path = (await link.getAttribute("href"))!;
+    const response = await ctxB.request.get(new URL(path, pageB.url()).toString());
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toBe("attachment content for the e2e suite");
+    const outsider = await browser.newContext();
+    try {
+      const denied = await outsider.request.get(new URL(path, pageB.url()).toString(), { maxRedirects: 0 });
+      // The Next.js proxy requires login before the route's own 401 guard.
+      expect(denied.status()).toBe(307);
+      expect(denied.headers().location).toContain("/login?next=");
+    } finally {
+      await outsider.close();
+    }
+    const opened = ctxB.waitForEvent("page");
+    await link.click();
+    const filePage = await opened;
+    await expect(filePage.locator("body")).toHaveText("attachment content for the e2e suite");
+    await filePage.close();
+
     await ctxA.close();
     await ctxB.close();
   });
@@ -335,6 +359,9 @@ test.describe("Voice messages (spec §17, §18, §19)", () => {
     await openDirectChat(pageA, /Alan Turing/i);
     await openDirectChat(pageB, /Ada Lovelace/i);
 
+    await expect(pageB.getByText("Loading audio…", { exact: true })).toHaveCount(0);
+    const previousAudioCount = await pageB.locator("audio").count();
+
     await pageA.getByRole("button", { name: "Record a voice message" }).click();
     await expect(pageA.getByText(/Recording/i)).toBeVisible({ timeout: 5_000 });
     await pageA.waitForTimeout(1200);
@@ -345,8 +372,28 @@ test.describe("Voice messages (spec §17, §18, §19)", () => {
     await expect(pageA.locator("audio").last()).toBeVisible();
 
     await pageA.getByRole("button", { name: "Send voice message" }).click();
+    // Existing history can already contain Voice Message labels. Wait for this
+    // upload's successful completion before checking for its new recipient player.
+    await expect(pageA.getByRole("button", { name: "Record a voice message", exact: true }))
+      .toBeVisible({ timeout: 15_000 });
     await expect(pageA.getByText("Voice Message").last()).toBeVisible({ timeout: 15_000 });
     await expect(pageB.getByText("Voice Message").last()).toBeVisible({ timeout: 15_000 });
+
+    await expect(pageB.locator("audio")).toHaveCount(previousAudioCount + 1, { timeout: 15_000 });
+
+    const receivedAudio = pageB.locator("audio").last();
+    await expect(receivedAudio).toHaveAttribute("src", /^\/api\/attachments\//);
+    const audioPath = (await receivedAudio.getAttribute("src"))!;
+    const audioResponse = await ctxB.request.get(new URL(audioPath, pageB.url()).toString());
+    expect(audioResponse.status()).toBe(200);
+    expect((await audioResponse.body()).length).toBeGreaterThan(0);
+    expect(await receivedAudio.evaluate(async (element) => {
+      const audio = element as HTMLAudioElement;
+      await audio.play();
+      const playing = !audio.paused;
+      audio.pause();
+      return playing;
+    })).toBe(true);
 
     await ctxA.close();
     await ctxB.close();

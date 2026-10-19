@@ -1,3 +1,4 @@
+import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { notFound } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { getMeetingInfo } from "@/lib/meetings/queries";
@@ -24,7 +25,9 @@ export default async function MeetingPage(props: {
     notFound();
   }
 
+  const isExpired = getMeetingDisplayStatus(meeting) === "past";
   const isEnded =
+    isExpired ||
     meeting.status === "ended" ||
     meeting.status === "cancelled" ||
     meeting.status === "declined" ||
@@ -37,7 +40,7 @@ export default async function MeetingPage(props: {
         <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/20 text-red-400 mb-6 border border-red-500/30">
           <PhoneIcon width={36} height={36} className="rotate-[135deg]" />
         </div>
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Meeting Concluded</h1>
+        <h1 className="text-3xl font-bold tracking-tight mb-2">{isExpired ? "Meeting Expired" : "Meeting Concluded"}</h1>
         <p className="text-slate-400 max-w-md mb-8">
           This meeting ({meeting.title}) has already concluded and is no longer joinable.
         </p>

@@ -55,8 +55,10 @@ type RecorderState = "idle" | "recording" | "preview";
 export function VoiceRecorder({
   conversationId,
   onActiveChange,
+  onSent,
 }: {
   conversationId: string;
+  onSent?: () => void;
   /** Fires with true once recording starts, false once back to idle — lets the
    *  composer make room by hiding the text field and Send button while this is active. */
   onActiveChange?: (active: boolean) => void;
@@ -174,6 +176,7 @@ export function VoiceRecorder({
         return;
       }
       discard();
+      onSent?.();
     });
   }
 

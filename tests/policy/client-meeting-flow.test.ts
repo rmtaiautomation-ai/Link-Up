@@ -186,7 +186,7 @@ describe("Client Meeting Flow — Zero Friction Join & Lookup", () => {
 
   test("an actual in-progress meeting is retained after its scheduled end", async () => {
     mockClients = [{ id: "client", email: "client@example.com" }];
-    mockMeetings = [{ id: "live", client_id: "client", booking_uid: "still-live", status: "in_progress",
+    mockMeetings = [{ id: "live", client_id: "client", booking_uid: "still-live", status: "in_progress", last_activity_at: new Date(Date.now()-30_000).toISOString(),
       starts_at: new Date(Date.now() - 10800000).toISOString(), ends_at: new Date(Date.now() - 7200000).toISOString() }];
     expect((await lookupMeetingByEmail("client@example.com")).bookingUid).toBe("still-live");
   });

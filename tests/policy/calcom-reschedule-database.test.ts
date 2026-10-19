@@ -15,6 +15,7 @@ let meetingId: string;
 let oldUid: string;
 let newUid: string;
 let foreignUid: string;
+const timestamps = new Map<string,string>();
 const startTime = "2026-10-30T08:00:00Z";
 const endTime = "2026-10-30T09:00:00Z";
 beforeAll(async () => {
@@ -37,7 +38,9 @@ beforeAll(async () => {
 afterAll(async () => { if (world) await tearDownWorld(); });
 
 async function deliver(payload: Record<string, unknown>, triggerEvent = "BOOKING_RESCHEDULED") {
-  const body = JSON.stringify({ triggerEvent, payload });
+  const key = JSON.stringify({ triggerEvent, payload });
+  if (!timestamps.has(key)) timestamps.set(key,new Date(Date.now()-60000+timestamps.size*1000).toISOString());
+  const body = JSON.stringify({ triggerEvent, payload, createdAt: timestamps.get(key) });
   return POST(new Request("http://localhost/api/webhooks/calcom", { method: "POST", body,
     headers: { "x-cal-signature-256": createHmac("sha256", "qa-reschedule-secret").update(body).digest("hex") } }));
 }
@@ -49,16 +52,18 @@ async function current() {
 
 test("signed Cal.com rotation updates the real meeting, preserving its client, room and row count", async () => {
   const before = await current();
-  expect((await deliver({ uid: newUid, rescheduleUid: oldUid, startTime, endTime })).status).toBe(200);
+  expect((await deliver({ uid: newUid, rescheduleUid: oldUid, startTime, endTime, responses: { company: "QA Synced Company" } })).status).toBe(200);
   expect(await current()).toMatchObject({ id: before.id, client_id: before.client_id, room_id: before.room_id,
     booking_uid: newUid, status: "scheduled" });
   expect(Date.parse((await current()).starts_at)).toBe(Date.parse(startTime));
   expect(Date.parse((await current()).ends_at)).toBe(Date.parse(endTime));
+  const syncedClient = await admin.from("clients").select("company_name").eq("id",clientId).single();
+  expect(syncedClient.error).toBeNull(); expect(syncedClient.data?.company_name).toBe("QA Synced Company");
   const meetings = await admin.from("meetings").select("id").eq("client_id", clientId);
   expect(meetings.error).toBeNull(); expect(meetings.data).toHaveLength(1);
 });
 test("replay, cancellation by the new uid and another replay leave the real meeting cancelled", async () => {
-  const payload = { uid: newUid, rescheduleUid: oldUid, startTime, endTime };
+  const payload = { uid: newUid, rescheduleUid: oldUid, startTime, endTime, responses: { company: "QA Synced Company" } };
   expect((await deliver(payload)).status).toBe(200);
   expect((await deliver({ uid: newUid }, "BOOKING_CANCELLED")).status).toBe(200);
   expect((await current()).status).toBe("cancelled");

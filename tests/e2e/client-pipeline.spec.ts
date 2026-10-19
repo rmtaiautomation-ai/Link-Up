@@ -52,6 +52,8 @@ test("manual pipeline saves survive refresh, returning to the board and signing 
   await expect(page.getByText("Meeting Scheduled / 1")).toBeVisible();
   await expect(page.getByRole("link", { name: /QA Pipeline Company/ })).toBeVisible();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
+  // The logout action revokes sessions. Finish it before creating the next one.
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await signInQa(page, world.administrator.email, "TestPassw0rd!never-used-in-production");
   await page.goto(`/meetings/clients/${clientId}`);
   await expect(stage).toHaveValue("meeting_scheduled");

@@ -11,6 +11,8 @@ type MeetingRoomProps = {
   email: string;
   jwt?: string | null;
   onLeave: () => void | boolean | Promise<void | boolean>;
+  onJoined?: () => void;
+  onDisconnected?: () => void;
   controls?: {
     isHost: boolean;
     onEndMeeting: () => Promise<void | boolean>;
@@ -35,6 +37,8 @@ export function MeetingRoom({
   email,
   jwt,
   onLeave,
+  onJoined,
+  onDisconnected,
   controls,
 }: MeetingRoomProps) {
   const [duration, setDuration] = useState(0);
@@ -55,14 +59,18 @@ export function MeetingRoom({
   }, [isJoined]);
 
   const handleReadyToClose = () => {
+    onDisconnected?.();
     if (!endingRef.current) void onLeave();
   };
 
   const handleVideoConferenceJoined = () => {
     setIsJoined(true);
+    onJoined?.();
   };
 
   const handleVideoConferenceLeft = () => {
+    setIsJoined(false);
+    onDisconnected?.();
     if (!endingRef.current) void onLeave();
   };
 

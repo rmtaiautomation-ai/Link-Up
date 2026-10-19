@@ -8,12 +8,15 @@ export type GuestLookupResult = { ok: boolean; error?: string; bookingUid?: stri
 export type GuestResult = { ok: true; meeting: GuestMeetingView } | { ok: false; error: string };
 
 export function guestBookingStatus(row: {
-  status: string; starts_at?: string | null; ends_at?: string | null; ended_at?: string | null;
+  status: string; starts_at?: string | null; ends_at?: string | null; ended_at?: string | null; last_activity_at?: string | null;
 }, now = Date.now()): GuestStatus {
   if (row.status === "cancelled") return "cancelled";
   if (row.ended_at || row.status === "ended") return "ended";
   if (["declined", "missed"].includes(row.status)) return "expired";
-  if (["in_progress", "active"].includes(row.status)) return "in_progress";
+  if (["in_progress", "active"].includes(row.status)) {
+    return getMeetingDisplayStatus({ status: row.status as MeetingStatus, startsAt: row.starts_at,
+      endsAt: row.ends_at, lastActivityAt: row.last_activity_at }, now) === "past" ? "expired" : "in_progress";
+  }
   if (!["scheduled", "waiting"].includes(row.status)) return "expired";
   const start = row.starts_at ? Date.parse(row.starts_at) : NaN;
   const end = row.ends_at ?? (Number.isFinite(start) ? new Date(start + 3600000).toISOString() : null);
