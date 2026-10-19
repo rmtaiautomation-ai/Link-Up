@@ -13,7 +13,7 @@ const client="20000000-0000-4000-8000-000000000001",otherClient="20000000-0000-4
 const id="30000000-0000-4000-8000-000000000001";
 const fault=vi.hoisted(()=>({company:false}));
 vi.mock("@/lib/env",()=>({serverEnv:()=>({CALCOM_WEBHOOK_SECRET:"local-company-secret",CALCOM_ORG_ID:org})}));
-vi.mock("@/lib/supabase/admin",()=>({createAdminClient:()=>calcomSqlTransport(db,name=>fault.company&&name==="sync_calcom_booking_company"?{code:"XX000"}:null)}));
+vi.mock("@/lib/supabase/admin",()=>({createAdminClient:()=>calcomSqlTransport(db,name=>fault.company&&["sync_calcom_booking_company","create_calcom_booking"].includes(name)?{code:"XX000"}:null)}));
 vi.mock("@/components/accessibility/ReadAloud",()=>({ReadAloudButton:()=>null}));
 vi.mock("next/link",()=>({default:({children,href,target,rel}:React.ComponentProps<"a">)=>createElement("a",{href,target,rel},children)}));
 import { POST } from "@/app/api/webhooks/calcom/route";
@@ -135,7 +135,7 @@ test("delayed creation of superseded UID cannot duplicate a meeting or overwrite
   expect((await deliver({uid:"old-booking",attendees:[{email:"qa@example.com"}],responses:{company:"Older"}},"BOOKING_CREATED",new Date(time-1000).toISOString())).status).toBe(200);
   expect((await company()).company_name).toBe("Latest");expect((await rows("select count(*)::int n from meetings"))[0]!.n).toBe(1);
 });
-test("creation retry recovers company failure after the meeting exists",async()=>{
+test("creation retry recovers a failed atomic request without duplicate booking notifications",async()=>{
   const payload={uid:"created-booking",attendees:[{name:"QA",email:"qa@example.com",timeZone:"UTC"}],responses:{company:"Creation Company"},startTime:start,endTime:end,title:"Created QA"};
   fault.company=true;expect((await deliver(payload,"BOOKING_CREATED")).status).toBe(500);
   fault.company=false;expect((await deliver(payload,"BOOKING_CREATED")).status).toBe(200);

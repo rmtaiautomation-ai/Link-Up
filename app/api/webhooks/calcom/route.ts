@@ -81,72 +81,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: !answer.ok ? answer.error : "Company changes require a valid event createdAt" }, { status: 400 });
       }
       const extractedCompany = answer.company;
-      const syncCompany = async () => !extractedCompany ? null : (await supabase.rpc("sync_calcom_booking_company", {
-        p_org_id: orgId, p_booking_uid: bookingUid, p_company: extractedCompany, p_event_at: eventAt,
-      })).error;
-      // Check if meeting already exists (Idempotency)
-      const { data: existingMeeting, error: existingMeetingError } = await supabase
-        .from("meetings")
-        .select("id, company_sync_pending")
-        .eq("org_id", orgId)
-        .eq("booking_uid", bookingUid)
-        .maybeSingle();
-      if (existingMeetingError) return NextResponse.json({ error: "Failed to find booking" }, { status: 500 });
-      
-      if (existingMeeting) {
-        if (existingMeeting.company_sync_pending) {
-          if (!extractedCompany) return NextResponse.json({ error: "Retry the original company-bearing booking event" }, { status: 409 });
-          if (await syncCompany()) return NextResponse.json({ error: "Failed to synchronize company; retry delivery" }, { status: 500 });
-        }
-        return NextResponse.json({ success: true, message: "Duplicate booking ignored" });
-      }
-      const { data: superseded, error: aliasError } = await supabase.from("calcom_booking_aliases")
-        .select("meeting_id").eq("org_id", orgId).eq("booking_uid", bookingUid).maybeSingle();
-      if (aliasError) return NextResponse.json({ error: "Failed to verify booking identity" }, { status: 500 });
-      if (superseded) return NextResponse.json({ success: true, message: "Superseded booking ignored" });
-
-      // 1. Find or create client
-      let clientId: string;
-      const attendeeEmail = (attendee.email || "").trim().toLowerCase();
-      const { data: existingClient, error: existingClientError } = await supabase
-        .from("clients")
-        .select("id")
-        .eq("org_id", orgId)
-        .ilike("email", attendeeEmail)
-        .maybeSingle();
-      if (existingClientError) return NextResponse.json({ error: "Failed to find client" }, { status: 500 });
-
-      if (existingClient) {
-        clientId = existingClient.id;
-        await supabase
-          .from("clients")
-          .update({
-            name: attendee.name || undefined,
-            // Company ordering is handled after the booking link exists.
-            email: attendeeEmail || undefined,
-            last_activity_at: new Date().toISOString(),
-          })
-          .eq("id", existingClient.id);
-      } else {
-        const { data: newClient, error: clientError } = await supabase
-          .from("clients")
-          .insert({
-            org_id: orgId,
-            name: attendee.name || "Unknown",
-            email: attendeeEmail,
-            company_name: null,
-          })
-          .select("id")
-          .single();
-        
-        if (clientError || !newClient) {
-          console.error("Error creating client:", clientError);
-          return NextResponse.json({ error: "Failed to create client" }, { status: 500 });
-        }
-        clientId = newClient.id;
-      }
-
-      // 2. Resolve Team Assignment
+      // Resolve the configured team, then create/link the client and meeting in
+      // one database transaction. Separate HTTP reads/inserts raced in live delivery.
       let teamId: string | null = null;
       if (payload.type) {
         const { data: mapping } = await supabase
@@ -161,34 +97,23 @@ export async function POST(request: Request) {
         }
       }
 
-      // 3. Create Meeting
       const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
       const extractedNotes = payload.responses?.notes || payload.description || "";
-
-      const { data: meeting, error: meetingError } = await supabase
-        .from("meetings")
-        .insert({
-          org_id: orgId,
-          title: payload.title || "Client Meeting",
-          client_id: clientId,
-          booking_uid: bookingUid,
-          meeting_type: "client",
-          status: "scheduled",
-          starts_at: payload.startTime,
-          ends_at: payload.endTime,
-          timezone: attendee.timeZone || "UTC",
-          notes: extractedNotes,
-          room_id: roomId,
-          team_id: teamId,
-          company_sync_pending: Boolean(extractedCompany),
-        })
-        .select("id")
-        .single();
-
-      if (meetingError) {
-        console.error("Error creating meeting:", meetingError);
-        return NextResponse.json({ error: "Failed to create meeting" }, { status: 500 });
+      const { data: created, error: createError } = await supabase.rpc("create_calcom_booking", {
+        p_org_id: orgId, p_booking_uid: bookingUid,
+        p_attendee_email: typeof attendee.email === "string" ? attendee.email : null,
+        p_attendee_name: typeof attendee.name === "string" ? attendee.name : null,
+        p_company: extractedCompany, p_event_at: eventAt,
+        p_title: payload.title || "Client Meeting", p_starts_at: payload.startTime ?? null, p_ends_at: payload.endTime ?? null,
+        p_timezone: attendee.timeZone || "UTC", p_notes: extractedNotes, p_team_id: teamId, p_room_id: roomId,
+      });
+      if (createError || !created) {
+        return NextResponse.json({ error: "Failed to create booking; retry delivery" },
+          { status: createError?.code === "40001" || createError?.code === "23505" ? 409 : 500 });
       }
+      if (created.outcome !== "created") return NextResponse.json({ success: true,
+        message: created.outcome === "superseded" ? "Superseded booking ignored" : "Duplicate booking ignored" });
+      const meeting = { id: created.meetingId as string };
 
       // 4. Fire Notifications
       // Find Primary Admin
@@ -234,8 +159,6 @@ export async function POST(request: Request) {
         await supabase.from("notifications").insert(notifications);
       }
       
-      if (await syncCompany()) return NextResponse.json({ error: "Failed to synchronize company; retry delivery" }, { status: 500 });
-
       return NextResponse.json({ success: true, meetingId: meeting.id });
 
     } else if (triggerEvent === "BOOKING_RESCHEDULED" || triggerEvent === "BOOKING_CANCELLED") {

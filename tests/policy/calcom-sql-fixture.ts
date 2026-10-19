@@ -36,7 +36,7 @@ export async function createCalcomTestDb() {
   await db.exec(notification.match(/create or replace function public.create_notification\([\s\S]*?\$\$;/)![0]);
   const hardening=readFileSync("supabase/migrations/20261012000100_module12_security_hardening.sql","utf8");
   await db.exec(hardening.slice(hardening.indexOf("create or replace function public.guard_meeting_identity()"),hardening.indexOf("-- These are implementation helpers")));
-  for (const file of ["20261015000100_booking_alerts_and_email_jobs.sql","20261019000100_meeting_activity_lifecycle.sql","20261019000200_calcom_company_sync.sql"]) {
+  for (const file of ["20261015000100_booking_alerts_and_email_jobs.sql","20261019000100_meeting_activity_lifecycle.sql","20261019000200_calcom_company_sync.sql","20261020000100_calcom_atomic_booking_create.sql"]) {
     await db.exec(readFileSync(`supabase/migrations/${file}`,"utf8"));
   }
   return db;
