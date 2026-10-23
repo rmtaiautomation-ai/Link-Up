@@ -6,6 +6,7 @@ import type { createDailyAudioCall, DailyJoinCredential } from "@/lib/daily/audi
 
 export type DailyAudioRoomProps = {
   endpoint: string;
+  autoJoin?: boolean;
   onJoined?: () => void;
   onDisconnected?: () => void;
   onLeave: () => void | boolean | Promise<void | boolean>;
@@ -32,6 +33,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
   const callRef = useRef<AudioCall | null>(null);
   const cleanup = useRef<Promise<unknown>>(Promise.resolve());
   const [attempt, setAttempt] = useState(0);
+  const joinAttempt = attempt + (props.autoJoin ? 1 : 0);
   const [status, setStatus] = useState("Ready to join");
   const [joined, setJoined] = useState(false);
   const [participants, setParticipants] = useState<DailyParticipant[]>([]);
@@ -39,7 +41,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!attempt) return;
+    if (!joinAttempt) return;
     let disposed = false;
     let call: AudioCall | undefined;
     const abort = new AbortController();
@@ -60,7 +62,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
     void (async () => {
       setError(null); setStatus("Connecting…"); setMuted(false);
       try {
-        // Credentials are fetched afresh on every deliberate rejoin, never from a
+        // Credentials are fetched on accepted-call entry and each deliberate retry, never from a
         // URL, browser storage or the server-rendered page payload.
         const response = await fetch(props.endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
           body: "{}", credentials: "same-origin", cache: "no-store", redirect: "error", signal: abort.signal });
@@ -85,7 +87,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
       const old = call;
       cleanup.current = old.leave().catch(() => {}).then(() => old.destroy()).catch(() => {});
     };
-  }, [attempt, props.endpoint]);
+  }, [joinAttempt, props.endpoint]);
   const leave = async (end: boolean) => {
     if (busy) return;
     setBusy(true); setError(null);
@@ -107,7 +109,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
       </li>)}
     </ul>
     <div className="mt-6 flex flex-wrap gap-3">
-      {!joined && <button disabled={busy || status === "Connecting…"} className="min-h-11 rounded bg-blue-700 px-5 py-3 disabled:opacity-50" onClick={() => setAttempt(n => n + 1)}>{attempt ? "Rejoin meeting" : "Join audio meeting"}</button>}
+      {!joined && status !== "Connecting…" && !(props.autoJoin && status === "Ready to join") && <button disabled={busy} className="min-h-11 rounded bg-blue-700 px-5 py-3 disabled:opacity-50" onClick={() => setAttempt(n => n + 1)}>{joinAttempt ? "Rejoin meeting" : "Join audio meeting"}</button>}
       {joined && <button disabled={busy} aria-pressed={muted} className="min-h-11 rounded border px-5 py-3" onClick={() => {
         try { callRef.current?.setMuted(!muted); setMuted(!muted); } catch { setError("Could not change your microphone. Please try again."); }
       }}>{muted ? "Unmute microphone" : "Mute microphone"}</button>}

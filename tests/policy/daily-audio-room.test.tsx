@@ -47,3 +47,18 @@ test("failed authorized End keeps the meeting mounted and reports a retryable er
   const end = vi.fn().mockResolvedValue(false), p = props(); render(<DailyAudioRoom {...p} controls={{ isHost: true, onEndMeeting: end }} />);
   fireEvent.click(screen.getByText("End meeting")); await screen.findByRole("alert"); expect(p.onLeave).not.toHaveBeenCalled();
 });
+test("accepted call starts audio without a second click and rerenders do not join twice", async () => {
+  const p=props(),view=render(<DailyAudioRoom {...p} autoJoin />);
+  await waitFor(()=>expect(state.join).toHaveBeenCalledOnce());expect(p.onJoined).not.toHaveBeenCalled();
+  view.rerender(<DailyAudioRoom {...p} autoJoin />);expect(fetch).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button",{name:"Join audio meeting"})).toBeNull();
+});
+test("ringing to answered transition starts audio once", async () => {
+  const p=props(),view=render(<DailyAudioRoom {...p} autoJoin={false} />);expect(fetch).not.toHaveBeenCalled();
+  view.rerender(<DailyAudioRoom {...p} autoJoin />);await waitFor(()=>expect(state.join).toHaveBeenCalledOnce());
+});
+test("failed automatic entry requires a manual retry rather than an automatic retry loop", async () => {
+  const p=props();vi.mocked(fetch).mockRejectedValueOnce(new Error("Microphone or network unavailable"));
+  render(<DailyAudioRoom {...p} autoJoin />);await screen.findByRole("alert");expect(fetch).toHaveBeenCalledTimes(1);expect(state.create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Rejoin meeting"}));await waitFor(()=>expect(state.join).toHaveBeenCalledOnce());expect(fetch).toHaveBeenCalledTimes(2);
+});

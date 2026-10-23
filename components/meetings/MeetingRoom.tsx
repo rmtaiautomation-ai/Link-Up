@@ -8,6 +8,7 @@ import { DailyAudioRoom } from "./DailyAudioRoom";
 
 type MeetingRoomProps = {
   dailyEndpoint?: string;
+  dailyAutoJoin?: boolean;
   roomId: string;
   displayName: string;
   email: string;
@@ -34,7 +35,7 @@ interface JitsiExternalApi {
 }
 
 export function MeetingRoom(props: MeetingRoomProps) {
-  if (props.dailyEndpoint) return <DailyAudioRoom endpoint={props.dailyEndpoint} onLeave={props.onLeave}
+  if (props.dailyEndpoint) return <DailyAudioRoom endpoint={props.dailyEndpoint} autoJoin={props.dailyAutoJoin} onLeave={props.onLeave}
     onJoined={props.onJoined} onDisconnected={props.onDisconnected} controls={props.controls} />;
   return <JitsiRoom {...props} />;
 }

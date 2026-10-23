@@ -31,3 +31,18 @@ The earlier two-person group and direct-call results are owner-reported acceptan
 of those exact flows. Fresh group creation, team alerts, dashboard state, recovery,
 device/accessibility limits and usage review remain later checks. The basic audio
 interface remains as deployed; the requested visual redesign is separate work.
+
+## Direct-call entry after Answer
+
+Direct calls now automatically request fresh Daily credentials and connect when
+the meeting reaches accepted/active state. This covers the callee arriving after
+Answer and the caller observing acceptance through realtime/polling. Ringing does
+not initiate audio; declined/canceled/missed/ended calls unmount the room. Group,
+instant and client meeting entry is unchanged by this specific UI adjustment.
+
+There is no second Join audio meeting click on a successful direct call. Browser
+microphone permission can still require consent; browser playback restrictions
+retain the Enable meeting audio fallback. Connection/permission failure or later
+disconnection offers deliberate Rejoin instead of automatically looping. Only the
+actual provider joined event starts the activity heartbeat. No tokens are added
+to navigation URLs/storage, and no new SQL or environment setting is needed.
