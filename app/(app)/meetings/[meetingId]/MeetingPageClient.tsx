@@ -55,11 +55,15 @@ export function MeetingPageClient({
   const [closeAttempted, setCloseAttempted] = useState(false);
   const [currentStatus, setCurrentStatus] = useState(meetingStatus);
   const [endError, setEndError] = useState<string | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [cleanupPending, setCleanupPending] = useState(false);
   const endConfirmed = useRef(false);
-  const providerClosing = useRef(false);
+  const ownEndRequest = useRef(false);
+  const terminalObserved = useRef(false);
+  const refreshMeeting = useRef<() => Promise<void>>(async () => {});
   const endingRequest = useRef<ReturnType<typeof endMeeting> | null>(null);
   const recordActivity = useCallback(async () => (await recordMeetingActivity(meetingId)).ok, [meetingId]);
-  const activity = useConferenceActivity(recordActivity, !meetingEnded);
+  const activity = useConferenceActivity(recordActivity, !meetingEnded && !ending);
 
   // Synchronize meeting closure in real-time so non-host participants are immediately blocked
   useEffect(() => {
@@ -84,7 +88,8 @@ export function MeetingPageClient({
             row.status === "missed" ||
             Boolean(row.ended_at)
           ) {
-            if (providerClosing.current) return;
+            if (!dailyEndpoint && ownEndRequest.current) return;
+            terminalObserved.current = true;
             setEndedReason("host_ended");
             setMeetingEnded(true);
           }
@@ -93,39 +98,47 @@ export function MeetingPageClient({
       .subscribe();
 
     // Fallback polling every 4s
-    const pollInterval = setInterval(async () => {
-      const { data } = await supabase
-        .from("meetings")
-        .select("status, ended_at, starts_at, ends_at, created_at, last_activity_at")
-        .eq("id", meetingId)
-        .single();
-      if (data) setCurrentStatus(data.status);
-      const expired = data && getMeetingDisplayStatus({ status: data.status, endedAt: data.ended_at, startsAt: data.starts_at,
-        endsAt: data.ends_at, createdAt: data.created_at, lastActivityAt: data.last_activity_at }) === "past";
+    const refresh = async () => {
+      if (terminalObserved.current) return;
+      try {
+        const { data } = await supabase
+          .from("meetings")
+          .select("status, ended_at, starts_at, ends_at, created_at, last_activity_at")
+          .eq("id", meetingId)
+          .single();
+        if (data) setCurrentStatus(data.status);
+        const expired = data && getMeetingDisplayStatus({ status: data.status, endedAt: data.ended_at, startsAt: data.starts_at,
+          endsAt: data.ends_at, createdAt: data.created_at, lastActivityAt: data.last_activity_at }) === "past";
 
-      if (
-        data?.status === "ended" ||
-        data?.status === "cancelled" ||
-        data?.status === "declined" ||
-        data?.status === "missed" ||
-        Boolean(data?.ended_at) ||
-        expired
-      ) {
-        if (providerClosing.current) return;
-        setEndedReason(expired ? "expired" : "host_ended");
-        setMeetingEnded(true);
+        if (
+          data?.status === "ended" ||
+          data?.status === "cancelled" ||
+          data?.status === "declined" ||
+          data?.status === "missed" ||
+          Boolean(data?.ended_at) ||
+          expired
+        ) {
+          if (!dailyEndpoint && ownEndRequest.current) return;
+          terminalObserved.current = true;
+          setEndedReason(expired ? "expired" : "host_ended");
+          setMeetingEnded(true);
+        }
       }
-    }, 4000);
+      catch { /* The next poll can recover a transient status-read failure. */ }
+    };
+    refreshMeeting.current = refresh;
+    const pollInterval = setInterval(refresh, 4000);
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
+      refreshMeeting.current = async () => {};
     };
-  }, [meetingId]);
+  }, [meetingId, dailyEndpoint]);
 
   // Host sweeps any un-answered signals past 40s to notify offline members
   useEffect(() => {
-    if (!isHost || meetingType !== "team_meeting") return;
+    if (!isHost || meetingType !== "team_meeting" || ending || meetingEnded) return;
 
     const initialTimer = setTimeout(() => {
       void sweepStaleSignals(meetingId);
@@ -139,7 +152,7 @@ export function MeetingPageClient({
       clearTimeout(initialTimer);
       clearInterval(intervalTimer);
     };
-  }, [isHost, meetingType, meetingId]);
+  }, [isHost, meetingType, meetingId, ending, meetingEnded]);
 
   const tryCloseTab = () => {
     setCloseAttempted(true);
@@ -148,7 +161,7 @@ export function MeetingPageClient({
 
   // Smart 3-second auto-close countdown when meeting concludes
   useEffect(() => {
-    if (!meetingEnded || !isAutoClosing) return;
+    if (!meetingEnded || !isAutoClosing || cleanupPending) return;
 
     if (countdown <= 0) {
       const closeTimer = setTimeout(() => {
@@ -163,30 +176,39 @@ export function MeetingPageClient({
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [meetingEnded, isAutoClosing, countdown]);
+  }, [meetingEnded, isAutoClosing, countdown, cleanupPending]);
 
   const confirmEnd = async () => {
     if (endConfirmed.current) return true;
+    ownEndRequest.current = true;
+    if (dailyEndpoint) {
+      // Unmount the audio immediately, but do not claim server success yet.
+      setEnding(true); setCleanupPending(true); setEndError(null);
+      activity.onDisconnected();
+    }
     try {
       endingRequest.current ??= endMeeting(meetingId);
       const result = await endingRequest.current;
       if (!result.ok) { setEndError(result.error); return false; }
       endConfirmed.current = true;
       setEndError(null);
+      setCleanupPending(false);
+      if (dailyEndpoint) {
+        terminalObserved.current = true;
+        setEndedReason(isHost ? "host_ended" : "user_left"); setMeetingEnded(true);
+      }
       return true;
     } catch { setEndError("Could not end the meeting. Please try again."); return false; }
-    finally { endingRequest.current = null; }
+    finally { endingRequest.current = null; ownEndRequest.current = false; }
   };
 
   const handleLeave = async () => {
     if (meetingType === "call" || isHost) {
-      if (dailyEndpoint) providerClosing.current = true;
       if (!await confirmEnd()) return false;
     }
     activity.onDisconnected();
     setEndedReason(isHost ? "host_ended" : "user_left");
     setMeetingEnded(true);
-    providerClosing.current = false;
     return true;
   };
 
@@ -214,9 +236,16 @@ export function MeetingPageClient({
               : "You have left the meeting."}
           </p>
 
+          {cleanupPending && <div className="mb-6 w-full rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
+            <p role={endError ? "alert" : "status"} className={endError ? "text-red-300" : "text-slate-300"}>
+              {endError || "The meeting has ended in Robots Helper. Finishing audio service cleanup…"}
+            </p>
+            {endError && <button className="mt-3 min-h-11 rounded-lg bg-red-600 px-5 py-3 font-semibold" onClick={() => void confirmEnd()}>Retry cleanup</button>}
+          </div>}
+
           {/* Auto-close status banner */}
           <div className="w-full mb-6 p-4 rounded-xl border border-slate-800 bg-slate-900/80 backdrop-blur-sm text-sm">
-            {isAutoClosing ? (
+            {cleanupPending ? <p className="text-slate-400">Auto-close will continue when cleanup is confirmed.</p> : isAutoClosing ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-slate-300">
                   <span className="relative flex h-2.5 w-2.5">
@@ -272,6 +301,14 @@ export function MeetingPageClient({
     );
   }
 
+  if (ending) return <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+    <div aria-hidden="true" className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-500/10 text-red-400 motion-safe:animate-pulse"><PhoneIcon width={36} height={36} className="rotate-[135deg]" /></div>
+    <h1 className="mb-3 text-3xl font-semibold">{endError ? "Could not confirm meeting end" : "Ending meeting…"}</h1>
+    {endError ? <><p role="alert" className="mb-6 max-w-md text-red-300">{endError}</p>
+      <button className="min-h-11 rounded-lg bg-red-600 px-5 py-3 font-semibold" onClick={() => void confirmEnd()}>Retry ending meeting</button></>
+      : <p role="status" className="max-w-md text-slate-400">You’ve left the audio. Confirming the meeting has ended for everyone…</p>}
+  </div>;
+
   return (
     <div className="h-dvh w-full relative">
       {endError && <div role="alert" className="absolute left-4 right-4 top-20 z-50 rounded-xl bg-red-950 p-4 text-base text-red-100">
@@ -294,13 +331,11 @@ export function MeetingPageClient({
         jwt={jwt}
         onLeave={handleLeave}
         onJoined={activity.onJoined}
-        onDisconnected={activity.onDisconnected}
+        onDisconnected={() => { activity.onDisconnected(); void refreshMeeting.current(); }}
         controls={{
           isHost,
           onEndMeeting: async () => {
-            providerClosing.current = true;
             const confirmed = await confirmEnd();
-            if (!confirmed && !dailyEndpoint) providerClosing.current = false;
             return confirmed;
           },
         }}

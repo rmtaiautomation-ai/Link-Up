@@ -874,14 +874,16 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     return { ok: false, error: "You do not have permission to end this meeting." };
   }
 
-  // Fetch any un-responded ringing signals for notification
-  const { data: remainingSignals } = await supabase
+  // Notification reads must not delay the authoritative End CAS/realtime event.
+  const readRemainingSignals = async () => (await supabase
     .from("call_signals")
     .select("id, caller_id, callee_id, meeting_id")
     .eq("meeting_id", parsedId.data)
-    .eq("status", "ringing");
+    .eq("status", "ringing")).data;
 
   if (m.status === "ended") {
+    const providerClosure = closeSelectedDailyMeeting(m.org_id, m.id);
+    const remainingSignals = await readRemainingSignals();
     // Idempotent — already ended, but ensure signals are cleaned up
     if (remainingSignals && remainingSignals.length > 0) {
       await supabase
@@ -903,7 +905,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
         });
       }
     }
-    return closeSelectedDailyMeeting(m.org_id, m.id);
+    return providerClosure;
   }
 
   if (["cancelled", "declined", "missed"].includes(m.status) || m.ended_at) {
@@ -936,6 +938,11 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     const { data: latest } = await supabase.from("meetings").select("status").eq("id", parsedId.data).maybeSingle();
     return latest?.status === "ended" ? closeSelectedDailyMeeting(m.org_id, m.id) : { ok: false, error: "The meeting changed before it could be ended. Refresh and try again." };
   }
+
+  // Audio revocation and notification/chat work are independent after the CAS.
+  // closeSelectedDailyMeeting sanitizes failures and retains durable retry state.
+  const providerClosure = closeSelectedDailyMeeting(m.org_id, m.id);
+  const remainingSignals = await readRemainingSignals();
 
   // Clean up any remaining ringing call signals for this meeting and notify
   if (remainingSignals && remainingSignals.length > 0) {
@@ -995,7 +1002,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   }
 
   revalidatePath("/meetings");
-  return closeSelectedDailyMeeting(m.org_id, m.id);
+  return providerClosure;
 }
 
 // ---------------------------------------------------------------------------

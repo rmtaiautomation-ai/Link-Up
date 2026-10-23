@@ -106,3 +106,21 @@ remain driven by the stored call signal. An unanswered signal lookup shows an
 explicit failure rather than an endless calling screen. Creation/network failure
 closes the temporary tab and reports an error in chat. Answer, team and guest
 connection feedback remain unchanged, and Connected still requires provider join.
+
+## Responsive Daily End
+
+Daily End/host Leave immediately unmounts local audio, stops activity renewal and
+shows Ending meeting. Concluded is shown only after an authoritative terminal
+database update or a successful server End response. The host no longer suppresses
+that terminal event while waiting for provider cleanup. Cleanup progress/errors
+and an authorized Retry cleanup remain available on the concluded screen; auto-close
+pauses until the End request confirms cleanup. An unconfirmed/rejected End shows
+an error and Retry ending meeting, never a false concluded state.
+
+The server commits End before reading notification recipients, then starts provider
+revocation alongside notification/chat work. Fresh access checks, End CAS,
+idempotent cleanup retries and no-rejoin protections remain. A provider disconnect
+also triggers an immediate authoritative status read for participants; an ordinary
+network disconnect on an active meeting is not reported as End. The regular polling
+fallback remains four seconds without increasing idle database traffic. Legacy
+provider command sequencing is retained. No SQL or configuration changes are needed.
