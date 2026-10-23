@@ -37,8 +37,7 @@ interface remains as deployed; the requested visual redesign is separate work.
 Direct calls now automatically request fresh Daily credentials and connect when
 the meeting reaches accepted/active state. This covers the callee arriving after
 Answer and the caller observing acceptance through realtime/polling. Ringing does
-not initiate audio; declined/canceled/missed/ended calls unmount the room. Group,
-instant and client meeting entry is unchanged by this specific UI adjustment.
+not initiate audio; declined/canceled/missed/ended calls unmount the room.
 
 There is no second Join audio meeting click on a successful direct call. Browser
 microphone permission can still require consent; browser playback restrictions
@@ -46,3 +45,21 @@ retain the Enable meeting audio fallback. Connection/permission failure or later
 disconnection offers deliberate Rejoin instead of automatically looping. Only the
 actual provider joined event starts the activity heartbeat. No tokens are added
 to navigation URLs/storage, and no new SQL or environment setting is needed.
+
+## Team entry and connection feedback
+
+Active team and instant meetings now enter automatically when an authorized host
+or member opens Start/Join. Scheduled/waiting states do not start audio. Client
+admission and guest entry remain unchanged. Answer immediately displays Answering
+and prevents duplicate submissions; the temporary tab, route loading boundary and
+audio entry use a consistent dark connecting screen. After ten seconds, audio entry
+shows connection/microphone guidance. A stalled attempt stops after 45 seconds;
+late success cannot mark that attempt connected. Failures offer a deliberate Try again; there
+is no automatic retry loop. Leave stays available during connection.
+
+SDK download and the credential request now overlap; call creation and microphone
+access still wait for successful authorization. This removes one serial download
+step, but real connection time also depends on the network, provider, room setup
+and browser permissions. No measured production speedup is claimed. Only the
+provider joined event reveals participants/microphone controls and starts activity.
+The loader respects reduced motion and announces connection state accessibly.

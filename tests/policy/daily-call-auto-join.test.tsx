@@ -22,7 +22,20 @@ test("callee arriving after Answer enters automatically",()=>{
   render(<MeetingPageClient {...props} isHost={false} meetingType="call" meetingStatus="active" />);
   expect(screen.getByTestId("room").getAttribute("data-auto")).toBe("true");
 });
-test.each(["team_meeting","instant","client"])("%s retains its existing join behavior",meetingType=>{
+test.each(["team_meeting","instant"])("%s Start/Join enters automatically for host and member",meetingType=>{
+  const view=render(<MeetingPageClient {...props} meetingType={meetingType} meetingStatus="active" />);
+  expect(screen.getByTestId("room").getAttribute("data-auto")).toBe("true");
+  view.rerender(<MeetingPageClient {...props} isHost={false} meetingType={meetingType} meetingStatus="active" />);
+  expect(screen.getByTestId("room").getAttribute("data-auto")).toBe("true");
+});
+
+test.each(["scheduled","waiting","ringing"])("team meeting in %s state does not start audio",meetingStatus=>{
+  render(<MeetingPageClient {...props} meetingType="team_meeting" meetingStatus={meetingStatus} />);
+  expect(screen.getByTestId("room").getAttribute("data-auto")).toBe("false");
+});
+
+test("client retains its existing join behavior",()=>{
+  const meetingType="client";
   render(<MeetingPageClient {...props} meetingType={meetingType} meetingStatus="active" />);
   expect(screen.getByTestId("room").getAttribute("data-auto")).toBe("false");
 });

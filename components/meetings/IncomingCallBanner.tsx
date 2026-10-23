@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
 import { setupAudioUnlock } from "@/lib/audio";
+import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
+import { useRouter } from "next/navigation";
 
 const RING_TIMEOUT_MS = 35_000;
 
@@ -16,12 +18,16 @@ export function IncomingCallBanner({
   viewerId: string;
   initialCalls: CallSignal[];
 }) {
+  const router = useRouter();
   const [calls, setCalls] = useState<CallSignal[]>(() =>
     initialCalls.filter(
       (c) => Date.now() - new Date(c.createdAt).getTime() < RING_TIMEOUT_MS
     )
   );
   const [isPending, startTransition] = useTransition();
+  const answering = useRef(false);
+  const [isAnswering, setIsAnswering] = useState(false);
+  const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopRinging = useCallback(() => {
@@ -263,35 +269,31 @@ export function IncomingCallBanner({
   if (!currentCall) return null;
 
   const handleAnswer = () => {
-    const newWindow = window.open('about:blank', '_blank');
-    if (newWindow) {
-      newWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head><title>Connecting...</title></head>
-        <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
-          <div style="display: flex; flex-direction: column; align-items: center;">
-            <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Connecting...</h2>
-            <p style="color: #94a3b8;">Joining meeting...</p>
-          </div>
-        </body>
-        </html>
-      `);
-    }
+    if (answering.current || isPending) return;
+    answering.current = true;
+    setIsAnswering(true);
+    setAnswerError(null);
+    stopRinging();
+    const newWindow = openPendingMeetingTab();
 
     startTransition(async () => {
-      const res = await answerCall(currentCall.id);
-      if (res.ok) {
-        setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
-        const url = `/meetings/${currentCall.meetingId}`;
-        if (newWindow) {
-          newWindow.location.href = url;
+      try {
+        const res = await answerCall(currentCall.id);
+        if (res.ok) {
+          setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
+          const url = `/meetings/${currentCall.meetingId}`;
+          if (newWindow && !newWindow.closed) newWindow.location.href = url;
+          else router.push(`/meetings/${currentCall.meetingId}`);
         } else {
-          window.open(url, '_blank');
+          if (newWindow) newWindow.close();
+          setAnswerError(res.error || "Could not answer this call. Please try again.");
         }
-      } else {
+      } catch {
         if (newWindow) newWindow.close();
-        setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
+        setAnswerError("Could not answer this call. Check your connection and try again.");
+      } finally {
+        answering.current = false;
+        setIsAnswering(false);
       }
     });
   };
@@ -315,20 +317,21 @@ export function IncomingCallBanner({
         </div>
       </div>
       
+      {answerError && <p role="alert" className="text-sm text-red-300">{answerError}</p>}
       <div className="flex gap-2 mt-2">
         <button
           onClick={handleDecline}
-          disabled={isPending}
+          disabled={isPending || isAnswering}
           className="flex-1 rounded-lg bg-slate-800 px-4 py-2.5 font-medium text-white hover:bg-red-600 transition-colors disabled:opacity-50"
         >
           Decline
         </button>
         <button
           onClick={handleAnswer}
-          disabled={isPending}
+          disabled={isPending || isAnswering}
           className="flex-1 rounded-lg bg-green-600 px-4 py-2.5 font-bold text-white hover:bg-green-500 shadow-md shadow-green-900/20 transition-all active:scale-95 disabled:opacity-50"
         >
-          Answer
+          {isAnswering ? "Answering…" : "Answer"}
         </button>
       </div>
     </div>

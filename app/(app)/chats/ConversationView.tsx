@@ -14,6 +14,7 @@ import {
   fetchConversation,
 } from "@/lib/chat/actions";
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
+import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import {
   SendIcon,
@@ -440,21 +441,7 @@ export function ConversationView({
                 }
                 setIsCalling(true);
                 
-                const newWindow = window.open('about:blank', '_blank');
-                if (newWindow) {
-                  newWindow.document.write(`
-                    <!DOCTYPE html>
-                    <html>
-                    <head><title>Calling ${title}...</title></head>
-                    <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
-                      <div style="display: flex; flex-direction: column; align-items: center;">
-                        <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Calling ${title}...</h2>
-                        <p style="color: #94a3b8;">Initializing...</p>
-                      </div>
-                    </body>
-                    </html>
-                  `);
-                }
+                const newWindow = openPendingMeetingTab();
 
                 const res = await createCall(targetId);
                 setIsCalling(false);
@@ -504,21 +491,7 @@ export function ConversationView({
                 }
                 setIsCalling(true);
                 
-                const newWindow = window.open('about:blank', '_blank');
-                if (newWindow) {
-                  newWindow.document.write(`
-                    <!DOCTYPE html>
-                    <html>
-                    <head><title>Starting team meeting...</title></head>
-                    <body style="background-color: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: system-ui, sans-serif; margin: 0;">
-                      <div style="display: flex; flex-direction: column; align-items: center;">
-                        <h2 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Starting team meeting...</h2>
-                        <p style="color: #94a3b8;">Initializing...</p>
-                      </div>
-                    </body>
-                    </html>
-                  `);
-                }
+                const newWindow = openPendingMeetingTab();
 
                 const res = await createTeamMeeting(targetId);
                 setIsCalling(false);

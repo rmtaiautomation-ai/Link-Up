@@ -287,7 +287,7 @@ export function MeetingPageClient({
       {meetingType === "call" && isHost && <CallingOverlay meetingId={meetingId} />}
       <MeetingRoom
         dailyEndpoint={dailyEndpoint}
-        dailyAutoJoin={meetingType === "call" && ["active", "in_progress"].includes(currentStatus)}
+        dailyAutoJoin={["call", "team_meeting", "instant"].includes(meetingType) && ["active", "in_progress"].includes(currentStatus)}
         roomId={roomId}
         displayName={displayName}
         email={email}
