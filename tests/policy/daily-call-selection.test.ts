@@ -18,7 +18,19 @@ function db(){return {from:(table:string)=>{
 }} as unknown as SupabaseClient;}
 beforeEach(()=>{
   vi.stubEnv("DAILY_BACKEND_ORG_ID",org);vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_QA_CALL_USER_IDS",`${mike},${rommel}`);
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","false");
   meeting={id,org_id:org,meeting_type:"call",host_id:mike};signal={meeting_id:id,caller_id:mike,callee_id:rommel};failed=false;rooms=[];reads.mockClear();retire.mockReset().mockResolvedValue(undefined);
+});
+test.each(["call","instant","team_meeting"])("normal rollout selects new %s IDs without a QA pair or meeting allowlist",async type=>{
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");vi.stubEnv("DAILY_QA_CALL_USER_IDS","");
+  meeting!.meeting_type=type;signal=null;
+  expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(true);
+  expect(await closeSelectedDailyMeeting(org,id)).toEqual({ok:true});expect(retire).toHaveBeenCalledTimes(1);
+});
+test("normal rollout excludes appointments and foreign organizations",async()=>{
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");meeting!.meeting_type="client";
+  expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(false);
+  expect(await dailyMemberMeetingSelected(db(),foreign,id)).toBe(false);
 });
 afterEach(()=>vi.unstubAllEnvs());
 test("both call directions choose Daily using stored caller/callee identity",async()=>{

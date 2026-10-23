@@ -3,8 +3,14 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DailyError } from "./api";
 import { dailyBackendSelected } from "./rooms";
+import { dailyTokensEnabled } from "./tokens";
 
 type SelectionDb = Pick<SupabaseClient, "from">;
+
+/** Normal internal rollout uses the existing organization and token settings. */
+export function dailyInternalMeetingsEnabled(orgId: string) {
+  return process.env.DAILY_BACKEND_ORG_ID?.trim() === orgId && dailyTokensEnabled();
+}
 
 /** Temporary two-account QA scope. Empty means no dynamic call selection. */
 export function dailyQaCallPair(orgId: string) {
@@ -19,18 +25,21 @@ export function dailyQaCallPair(orgId: string) {
 /** Provider choice only; existing membership/meeting authorization is mandatory. */
 export async function dailyMemberMeetingSelected(db: SelectionDb, orgId: string, meetingId: string) {
   if (dailyBackendSelected(orgId, meetingId)) return true;
-  const pair = dailyQaCallPair(orgId);
-  if (!pair) return false;
+  const internal = dailyInternalMeetingsEnabled(orgId);
+  const pair = internal ? null : dailyQaCallPair(orgId);
+  if (!internal && !pair) return false;
   const meeting = await db.from("meetings").select("id,org_id,meeting_type,host_id")
     .eq("id", meetingId).eq("org_id", orgId).maybeSingle();
   if (meeting.error) throw new DailyError("database");
-  if (!meeting.data || meeting.data.org_id !== orgId || meeting.data.meeting_type !== "call") return false;
+  if (!meeting.data || meeting.data.org_id !== orgId || meeting.data.id !== meetingId) return false;
+  if (internal) return ["call", "instant", "team_meeting"].includes(meeting.data.meeting_type);
+  if (meeting.data.meeting_type !== "call") return false;
   const signal = await db.from("call_signals").select("meeting_id,caller_id,callee_id")
     .eq("meeting_id", meetingId).maybeSingle();
   if (signal.error) throw new DailyError("database");
   const row = signal.data;
   return Boolean(row && row.meeting_id === meetingId && row.caller_id === meeting.data.host_id &&
-    row.caller_id !== row.callee_id && pair.includes(row.caller_id) && pair.includes(row.callee_id));
+    row.caller_id !== row.callee_id && pair!.includes(row.caller_id) && pair!.includes(row.callee_id));
 }
 
 /** Retry only already-reserved call resources, never arbitrary call history. */

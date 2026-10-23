@@ -16,7 +16,8 @@ let db: PGlite;
 let provider: ReturnType<typeof dailyProviderFixture>;
 const transport = () => calcomSqlTransport(db);
 beforeAll(async () => { db = await createDailyTestDb(true); await db.exec(migration);
-  await db.exec(readFileSync("supabase/migrations/20261023000200_daily_booking_lifecycle.sql", "utf8")); });
+  await db.exec(readFileSync("supabase/migrations/20261023000200_daily_booking_lifecycle.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261023000300_daily_internal_rollout.sql", "utf8")); });
 afterAll(async () => { await db?.close(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 beforeEach(async () => {
@@ -25,6 +26,7 @@ beforeEach(async () => {
   vi.stubEnv("DAILY_API_KEY", "test-only"); vi.stubEnv("DAILY_DOMAIN", domain);
   vi.stubEnv("DAILY_BACKEND_ORG_ID", org); vi.stubEnv("DAILY_BACKEND_MEETING_IDS", "");
   vi.stubEnv("DAILY_BOOKING_POC_ORG_ID", ""); vi.stubEnv("DAILY_BOOKING_POC_UID", "");
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED", "false");
   provider = dailyProviderFixture(domain); vi.stubGlobal("fetch", provider.fetcher);
 });
 async function seed(type = "instant") {
@@ -148,4 +150,19 @@ test("two workers share retirement leases and converge on one retired identity",
   const id=await seed();await end(id);
   await Promise.all([runDailyLifecycleWorker(transport()),runDailyLifecycleWorker(transport())]);
   expect((await room(id)).status).toBe("retired");expect(provider.rooms.size).toBe(0);
+});
+test("normal rollout discovers internal cleanup with no meeting allowlist and excludes clients",async()=>{
+  const internalIds=[];
+  for(const type of ["call","instant","team_meeting"]){const id=await seed(type);await end(id);internalIds.push(id);}
+  const client=await seed("client");await end(client);
+  vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
+  expect(await runDailyLifecycleWorker(transport())).toEqual({checked:3,retired:3,pending:0});
+  for(const id of internalIds)expect((await room(id)).status).toBe("retired");
+  expect((await room(client)).status).toBe("ready");
+  expect((await transport().rpc("list_daily_internal_lifecycle_work",{p_org_id:foreign})).data).toEqual([]);
+});
+test.each(["anon","authenticated"])("%s cannot discover organization-wide internal lifecycle work",async role=>{
+  await db.exec(`set role ${role}`);
+  try{expect((await transport().rpc("list_daily_internal_lifecycle_work",{p_org_id:org})).error).toHaveProperty("code","42501");}
+  finally{await db.exec("reset role");}
 });

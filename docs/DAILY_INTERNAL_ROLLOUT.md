@@ -1,0 +1,33 @@
+# Normal internal Daily calling
+
+October 23, 2026. The owner authorized replacing per-meeting and per-pair QA
+selection with normal internal Daily calling. For the organization named by
+`DAILY_BACKEND_ORG_ID`, existing `DAILY_CONFERENCE_TOKENS_ENABLED=true` now selects
+all `call`, `instant` and `team_meeting` records. The page, credential endpoint and
+authorized End action share this choice. No new environment variable is required.
+
+Existing membership, team/call visibility, incoming signaling, duplicate guards,
+token rechecks, joined-event activity and terminal-state protections remain. Daily
+failures do not silently switch to Jitsi. Client/Cal.com appointments remain under
+their separate explicit selectors and later acceptance scope. Existing exact QA
+IDs and the old QA pair setting are no longer required for ordinary internal
+meetings; the pair fallback is relevant only when normal internal tokens are off.
+Retain org, credentials and token settings as the normal configuration.
+
+Apply `20261023000300_daily_internal_rollout.sql` after Phase 7 SQL for cleanup
+discovery. It adds one service-only function returning at most three eligible
+reserved internal resources in the configured org, without an arbitrary cap on
+the total number of meetings. It checks latest generations, backoff, leases and
+current availability; client meetings and other organizations are excluded. It
+does not rewrite meeting data, start a scheduler or make provider requests.
+
+Successful authorized End continues to delete the provider room immediately via
+existing SQL. Unattended recovery/expiry requires the scheduled lifecycle POST,
+its dedicated bearer secret and the new cleanup SQL. Scheduler activation remains
+pending and is not implied by deploying this change. The owner can test normal
+calls/meetings without assigning a new UUID in Vercel for each attempt.
+
+The earlier two-person group and direct-call results are owner-reported acceptance
+of those exact flows. Fresh group creation, team alerts, dashboard state, recovery,
+device/accessibility limits and usage review remain later checks. The basic audio
+interface remains as deployed; the requested visual redesign is separate work.

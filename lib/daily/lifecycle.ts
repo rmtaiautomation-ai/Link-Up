@@ -3,14 +3,14 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dailyBackendSelected, dailyRpc, reconcileDailyRoom, retireDailyRoom, type DailyDb } from "./rooms";
 import { DailyError } from "./api";
-import { dailyMemberMeetingSelected, dailyQaCallWorkIds } from "./selection";
+import { dailyInternalMeetingsEnabled, dailyMemberMeetingSelected, dailyQaCallWorkIds } from "./selection";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Called only after the server action's management check and end CAS. */
 export async function closeSelectedDailyMeeting(orgId: string, meetingId: string) {
   try {
     // Avoid constructing service access for an entirely disabled selection.
-    if (!dailyBackendSelected(orgId, meetingId) && !process.env.DAILY_QA_CALL_USER_IDS?.trim()) return { ok: true as const };
+    if (!dailyBackendSelected(orgId, meetingId) && !dailyInternalMeetingsEnabled(orgId) && !process.env.DAILY_QA_CALL_USER_IDS?.trim()) return { ok: true as const };
     const db = createAdminClient();
     if (!await dailyMemberMeetingSelected(db, orgId, meetingId)) return { ok: true as const };
     await retireDailyRoom(db, orgId, meetingId);
@@ -27,7 +27,8 @@ export async function runDailyLifecycleWorker(db: DailyDb) {
   const orgId = process.env.DAILY_BACKEND_ORG_ID?.trim() || process.env.DAILY_BOOKING_POC_ORG_ID?.trim();
   let ids = (process.env.DAILY_BACKEND_MEETING_IDS ?? "").split(",").map(s => s.trim()).filter(Boolean);
   if (orgId && ids.length && ids.some(id => !dailyBackendSelected(orgId, id))) throw new DailyError("configuration");
-  if (orgId) ids = [...new Set([...ids, ...await dailyQaCallWorkIds(db as DailyDb & Pick<SupabaseClient, "from">, orgId)])];
+  const internal = orgId && dailyInternalMeetingsEnabled(orgId);
+  if (orgId && !internal) ids = [...new Set([...ids, ...await dailyQaCallWorkIds(db as DailyDb & Pick<SupabaseClient, "from">, orgId)])];
   const selector = process.env.DAILY_BOOKING_POC_UID?.trim();
   if (orgId && selector && process.env.DAILY_BOOKING_POC_ORG_ID?.trim() === orgId) {
     const selected = z.array(z.uuid()).max(1).parse(await dailyRpc(db, "resolve_daily_booking_selection", {
@@ -35,11 +36,14 @@ export async function runDailyLifecycleWorker(db: DailyDb) {
     }));
     ids = [...new Set([...ids, ...selected])];
   }
-  if (!orgId || !ids.length) return { checked: 0, retired: 0, pending: 0 };
+  if (!orgId || (!ids.length && !internal)) return { checked: 0, retired: 0, pending: 0 };
   if (!z.uuid().safeParse(orgId).success || ids.length > 20 || ids.some(id => !z.uuid().safeParse(id).success)) throw new DailyError("configuration");
-  const candidates = z.array(z.uuid()).max(3).refine(values => values.every(id => ids.includes(id))).parse(await dailyRpc(db, "list_daily_lifecycle_work", {
+  const explicit = !ids.length ? [] : z.array(z.uuid()).max(3).refine(values => values.every(id => ids.includes(id))).parse(await dailyRpc(db, "list_daily_lifecycle_work", {
     p_org_id: orgId, p_meeting_ids: [...new Set(ids)],
   }));
+  const internalIds = !internal ? [] : z.array(z.uuid()).max(3).parse(await dailyRpc(db, "list_daily_internal_lifecycle_work", {p_org_id:orgId}));
+  // Explicit targets are primarily the client booking QA scope, kept separate.
+  const candidates = [...new Set([...internalIds, ...explicit])].slice(0,3);
   const counts = { checked: candidates.length, retired: 0, pending: 0 };
   // At most three selected resources; API operations retain their 8s timeouts.
   await Promise.all(candidates.map(async meetingId => {

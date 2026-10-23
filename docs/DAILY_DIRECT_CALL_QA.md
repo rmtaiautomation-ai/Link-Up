@@ -1,5 +1,9 @@
 # Controlled Daily direct-call QA
 
+Superseded for normal internal calling by `DAILY_INTERNAL_ROLLOUT.md`: the existing
+org/token settings now select all internal calls/meetings after owner approval.
+The pair-specific behavior below remains a fallback when normal tokens are off.
+
 October 23, 2026. The first production audio check covered one exact group meeting.
 A new chat call has a different UUID, so that original meeting allowlist does not
 select it. This setting supports the owner's Mike/Rommel caller/callee test.
