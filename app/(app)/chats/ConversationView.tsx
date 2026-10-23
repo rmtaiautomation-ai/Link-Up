@@ -15,6 +15,7 @@ import {
 } from "@/lib/chat/actions";
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
+import { openOutgoingCall } from "@/lib/meetings/outgoing-call";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import {
   SendIcon,
@@ -441,22 +442,10 @@ export function ConversationView({
                 }
                 setIsCalling(true);
                 
-                const newWindow = openPendingMeetingTab();
-
-                const res = await createCall(targetId);
+                const returnTo = window.location.pathname + window.location.search;
+                const res = await openOutgoingCall(title, () => createCall(targetId), returnTo);
                 setIsCalling(false);
-                
-                if (res.ok && res.data) {
-                  const meetingId = res.data.meetingId;
-                  const returnTo = window.location.pathname + window.location.search;
-                  const url = `/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`;
-                  if (newWindow) {
-                    newWindow.location.href = url;
-                  } else {
-                    window.open(url, '_blank');
-                  }
-                } else if (!res.ok) {
-                  if (newWindow) newWindow.close();
+                if (!res.ok) {
                   setCallNotice(res.error || "Failed to start call");
                   setTimeout(() => setCallNotice(null), 4000);
                 }

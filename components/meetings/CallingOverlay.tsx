@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cancelCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
+import { CallingPlaceholder } from "./CallingPlaceholder";
 
 export function CallingOverlay({ meetingId }: { meetingId: string }) {
   const router = useRouter();
@@ -14,6 +15,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
   const [signal, setSignal] = useState<CallSignal | null>(null);
   const [calleeName, setCalleeName] = useState<string>("Someone");
   const [isCancelling, setIsCancelling] = useState(false);
+  const [signalUnavailable, setSignalUnavailable] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -120,9 +122,9 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
             router.replace(returnTo as Route);
           }
         }
-      }
+      } else { setSignalUnavailable(true); }
     }
-    load();
+    void load().catch(() => setSignalUnavailable(true));
 
     // Subscribe to changes
     const channel = supabase
@@ -151,9 +153,16 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
     };
   }, [meetingId, router, returnTo]);
 
-  if (!signal) return null; // Still loading
+  if (!signal) return (
+    <div className="absolute inset-0 z-50 flex flex-col rounded-lg bg-slate-900">
+      {signalUnavailable ? <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center text-white">
+        <p>Could not load this call. Check your connection and try again.</p>
+        <button className="rounded-full bg-slate-700 px-8 py-3" onClick={() => router.refresh()}>Try again</button>
+      </div> : <CallingPlaceholder />}
+    </div>
+  );
 
-  // Once answered, the overlay disappears and the Jitsi room underneath takes over
+  // Once answered, the overlay disappears and the selected audio provider takes over.
   if (signal.status === "answered") return null;
 
   const handleCancel = async () => {

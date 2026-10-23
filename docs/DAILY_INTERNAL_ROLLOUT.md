@@ -94,3 +94,15 @@ downloads code only: no call object, camera, microphone or pre-answer join start
 Browser microphone permission and deliberate retry semantics remain unchanged.
 No new migration, environment flag or per-meeting configuration is required.
 No production latency improvement in seconds is asserted before owner use.
+
+## Outgoing call presentation
+
+The direct-call button immediately opens a contact calling view while creation is
+pending. Contact names are inserted as text nodes, never HTML. Successful creation
+navigates with a cosmetic `outgoing=1` hint so route loading continues showing a
+calling view. The page/endpoint still authorize the meeting independently; this
+hint grants no access. Actual ringing/waiting-for-answer and the existing ringback
+remain driven by the stored call signal. An unanswered signal lookup shows an
+explicit failure rather than an endless calling screen. Creation/network failure
+closes the temporary tab and reports an error in chat. Answer, team and guest
+connection feedback remain unchanged, and Connected still requires provider join.
