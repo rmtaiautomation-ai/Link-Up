@@ -32,6 +32,14 @@ test("normal rollout excludes appointments and foreign organizations",async()=>{
   expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(false);
   expect(await dailyMemberMeetingSelected(db(),foreign,id)).toBe(false);
 });
+
+test("normal selection reuses a freshly authorized server meeting without another database read",async()=>{
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
+  expect(await dailyMemberMeetingSelected(db(),org,id,{id,org_id:org,meeting_type:"team_meeting",host_id:mike})).toBe(true);
+  expect(reads).not.toHaveBeenCalled();
+  expect(await dailyMemberMeetingSelected(db(),org,id,{id:other,org_id:org,meeting_type:"call",host_id:mike})).toBe(false);
+  expect(await dailyMemberMeetingSelected(db(),org,id,{id,org_id:foreign,meeting_type:"call",host_id:mike})).toBe(false);
+});
 afterEach(()=>vi.unstubAllEnvs());
 test("both call directions choose Daily using stored caller/callee identity",async()=>{
   expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(true);

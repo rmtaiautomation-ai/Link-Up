@@ -83,15 +83,17 @@ export async function memberDailyConference(request: Request, meetingId: string)
     const db = await createClient();
     const authorize = async () => {
       // Fresh membership also catches a removal racing provider HTTP and cached access.
-      const membership = await db.from("org_members").select("user_id,role")
-        .eq("org_id", access.membership.orgId).eq("user_id", access.viewer.userId).eq("status", "active")
-        .is("removed_at", null).maybeSingle();
+      const [membership, found] = await Promise.all([
+        db.from("org_members").select("user_id,role")
+          .eq("org_id", access.membership.orgId).eq("user_id", access.viewer.userId).eq("status", "active")
+          .is("removed_at", null).maybeSingle(),
+        db.from("meetings")
+          .select("id,org_id,meeting_type,team_id,host_id,status,ended_at,starts_at,ends_at,created_at,last_activity_at")
+          .eq("id", meetingId).maybeSingle(),
+      ]);
       if (membership.error || !membership.data) throw new AccessError(403);
       const role = z.enum(["primary_admin", "administrator", "team_leader", "team_member"]).safeParse(membership.data.role);
       if (!role.success) throw new AccessError(403);
-      const found = await db.from("meetings")
-        .select("id,org_id,meeting_type,team_id,host_id,status,ended_at,starts_at,ends_at,created_at,last_activity_at")
-        .eq("id", meetingId).maybeSingle();
       const meeting = found.data as MemberMeeting | null;
       if (found.error || !meeting || !await canAccessMeeting(db, meeting, access.viewer, { ...access.membership, role: role.data })) throw new AccessError(404);
       const state = getMeetingDisplayStatus({ status: meeting.status, endedAt: meeting.ended_at,
@@ -101,7 +103,7 @@ export async function memberDailyConference(request: Request, meetingId: string)
       return meeting;
     };
     const meeting = await authorize();
-    if (!await dailyMemberMeetingSelected(db, meeting.org_id, meeting.id)) throw new AccessError(404);
+    if (!await dailyMemberMeetingSelected(db, meeting.org_id, meeting.id, meeting)) throw new AccessError(404);
     if (dailyTokensEnabled()) {
       return response(await issueDailyJoin(createAdminClient(), meeting.org_id, meeting.id,
         { kind: "member", identity: access.viewer.userId, displayName: access.viewer.fullName ?? "Team member" }, authorize), 200);

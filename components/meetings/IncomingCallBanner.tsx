@@ -8,6 +8,7 @@ import type { CallSignal } from "@/lib/meetings/types";
 import { setupAudioUnlock } from "@/lib/audio";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { useRouter } from "next/navigation";
+import { preloadDailyAudio } from "@/lib/daily/preload";
 
 const RING_TIMEOUT_MS = 35_000;
 
@@ -29,6 +30,10 @@ export function IncomingCallBanner({
   const [isAnswering, setIsAnswering] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const hasCalls = calls.length > 0;
+  useEffect(() => {
+    if (hasCalls) preloadDailyAudio();
+  }, [hasCalls]);
 
   const stopRinging = useCallback(() => {
     if (audioRef.current) {

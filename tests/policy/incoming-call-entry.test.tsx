@@ -6,6 +6,7 @@ const state=vi.hoisted(()=>({answer:vi.fn()}));
 vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
 vi.mock("@/lib/meetings/actions",()=>({answerCall:state.answer,declineCall:vi.fn(),missCall:vi.fn()}));
 vi.mock("@/lib/audio",()=>({setupAudioUnlock:vi.fn()}));
+vi.mock("@/lib/daily/preload",()=>({preloadDailyAudio:vi.fn()}));
 vi.mock("@/lib/supabase/client",()=>({createClient:()=>{
   const channel={on:()=>channel,subscribe:()=>channel};
   return {channel:()=>channel,removeChannel:vi.fn()};

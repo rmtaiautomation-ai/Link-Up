@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DailyParticipant } from "@daily-co/daily-js";
 import type { createDailyAudioCall, DailyJoinCredential } from "@/lib/daily/audio-client";
 import { MeetingConnecting } from "./MeetingConnecting";
+import { loadDailyAudio, preloadDailyAudio } from "@/lib/daily/preload";
 
 export type DailyAudioRoomProps = {
   endpoint: string;
@@ -29,6 +30,8 @@ function RemoteAudio({ track }: { track: MediaStreamTrack }) {
 }
 
 export function DailyAudioRoom(props: DailyAudioRoomProps) {
+  // The caller's room mounts while ringing, before autoJoin becomes true.
+  useEffect(() => { preloadDailyAudio(); }, []);
   const callbacks = useRef(props);
   useEffect(() => { callbacks.current = props; });
   const callRef = useRef<AudioCall | null>(null);
@@ -84,7 +87,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
         const [response, sdk] = await Promise.all([
           fetch(props.endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
             body: "{}", credentials: "same-origin", cache: "no-store", redirect: "error", signal: abort.signal }),
-          import("@/lib/daily/audio-client"),
+          loadDailyAudio(),
         ]);
         if (response.status !== 200) throw new Error("Join unavailable");
         const credential = await response.json() as DailyJoinCredential;

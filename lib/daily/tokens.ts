@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { DailyError, dailyRequest } from "./api";
-import { dailyRpc, ensureDailyRoom, parseReservation, prepareDailyAudioRoom, type DailyDb, type DailyReservation } from "./rooms";
+import { DailyApi, DailyError, dailyConfig, dailyRequest } from "./api";
+import { dailyRpc, ensureDailyRoom, parseReservation, prepareDailyAudioRoom, waitForDailyRoom, type DailyDb, type DailyReservation } from "./rooms";
 
 export const DAILY_TOKEN_LIFETIME_SECONDS = 120;
 export type DailyActor = { kind: "member" | "guest"; identity: string; displayName: string };
@@ -54,24 +54,44 @@ async function mintDailyToken(room: DailyReservation, actor: DailyActor) {
 /** Trusted callers supply a fresh authorization callback, run before and after HTTP. */
 export async function issueDailyJoin(db: DailyDb, orgId: string, meetingId: string, actor: DailyActor, authorize: () => Promise<unknown>) {
   await authorize();
-  const current = await dailyRpc(db, "read_daily_conference_room", { p_org_id: orgId, p_meeting_id: meetingId });
-  const room = current.outcome === "absent" ? await ensureDailyRoom(db, orgId, meetingId) :
-    current.outcome === "found" ? parseReservation(current, orgId, meetingId) : null;
-  if (!room) throw new DailyError("unavailable");
+  const { room, verified } = await waitForDailyRoom(async () => {
+    const current = await dailyRpc(db, "read_daily_conference_room", { p_org_id: orgId, p_meeting_id: meetingId });
+    if (current.outcome === "absent") return { room: await ensureDailyRoom(db, orgId, meetingId), verified: false };
+    if (current.outcome !== "found") throw new DailyError("unavailable");
+    const saved = parseReservation(current, orgId, meetingId);
+    if (saved.domain !== dailyConfig().domain) throw new DailyError("configuration");
+    if (saved.status === "provisioning" || saved.status === "pending") {
+      // An expired interrupted lease can be reclaimed using the existing SQL;
+      // a live lease returns busy and is given a short bounded wait.
+      return { room: await ensureDailyRoom(db, orgId, meetingId), verified: false };
+    }
+    if (saved.status !== "ready" || Date.parse(saved.expires_at) <= Date.now() + 5 * 60_000) {
+      return { room: await prepareDailyAudioRoom(db, orgId, meetingId), verified: true };
+    }
+    return { room: saved, verified: false };
+  });
   const subjectHash = createHash("sha256").update(`${actor.kind}:${actor.identity}`).digest("hex");
   const args = { p_org_id: orgId, p_meeting_id: meetingId, p_generation: room.generation, p_subject_hash: subjectHash };
-  const claim = await dailyRpc(db, "claim_daily_conference_token", args);
-  if (claim.outcome !== "claimed") throw new DailyError(claim.outcome === "backoff" || claim.outcome === "busy" ? claim.outcome : "unavailable");
+  const claim = await waitForDailyRoom(async () => {
+    const result = await dailyRpc(db, "claim_daily_conference_token", args);
+    if (result.outcome !== "claimed") throw new DailyError(result.outcome === "backoff" || result.outcome === "busy" ? result.outcome : "unavailable");
+    return result;
+  });
   if (!z.uuid().safeParse(claim.lease_id).success) throw new DailyError("database");
   const lease = { ...args, p_lease_id: claim.lease_id };
   try {
-    await authorize();
-    const prepared = await prepareDailyAudioRoom(db, orgId, meetingId);
-    if (prepared.generation !== room.generation) throw new DailyError("conflict");
-    const credential = await mintDailyToken(prepared, actor);
+    // Renewal already verified the exact provider identity and policy.
+    // Ready rooms are checked, not rewritten, alongside token minting. Neither
+    // response can escape before both checks and final access/lifecycle CAS pass.
+    const [credential] = await Promise.all([
+      mintDailyToken(room, actor),
+      verified ? Promise.resolve() : new DailyApi().get(room).then(actual => {
+        if (!actual) throw new DailyError("provider_unavailable");
+      }),
+    ]);
     await authorize();
     if (await dailyRpc(db, "finish_daily_conference_token", { ...lease, p_expires_at: credential.expiresAt }) !== true) throw new DailyError("conflict");
-    return { provider: "daily" as const, joinReady: true as const, roomUrl: prepared.room_url!,
+    return { provider: "daily" as const, joinReady: true as const, roomUrl: room.room_url!,
       token: credential.token, expiresAt: credential.expiresAt };
   } catch (error) {
     try { await dailyRpc(db, "release_daily_conference_token", lease); } catch { /* Rate gate persists on failure. */ }

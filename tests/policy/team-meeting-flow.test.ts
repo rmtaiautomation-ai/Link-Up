@@ -1,6 +1,8 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { getNotificationTargetHref } from "@/lib/notifications/types";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
+const preparation=vi.hoisted(()=>({schedule:vi.fn(),cleanup:vi.fn()}));
+vi.mock("@/lib/daily/prewarm",()=>({scheduleDailyRoomPreparation:preparation.schedule,scheduleDailyRoomCleanup:preparation.cleanup}));
 
 const TEAM_ID = "123e4567-e89b-12d3-a456-426614174000";
 const HOST_ID = "user-host-1";
@@ -209,8 +211,11 @@ describe("Team Meeting & Notification Flow Verification", () => {
     expect(second.ok).toBe(true);
     expect(second.data?.meetingId).toBe(first.data?.meetingId);
     expect(mockMeetings.size).toBe(1);
+    expect(preparation.schedule).toHaveBeenCalledOnce();
+    expect(preparation.schedule).toHaveBeenCalledWith("org-1",first.data!.meetingId,HOST_ID);
   });
   beforeEach(() => {
+    preparation.schedule.mockClear();preparation.cleanup.mockClear();
     mockNotifications.length = 0;
     mockMeetings.clear();
     mockCallSignals.clear();
@@ -354,6 +359,7 @@ describe("Team Meeting & Notification Flow Verification", () => {
     const meeting = mockMeetings.get(directMeetingId);
     expect(meeting.status).toBe("missed");
     expect(meeting.ended_at).toBeDefined();
+    expect(preparation.cleanup).toHaveBeenCalledWith("org-1",directMeetingId);
   });
 
   test("5. Everyone is blocked only after the host selects End Meeting", async () => {

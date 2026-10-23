@@ -63,3 +63,34 @@ step, but real connection time also depends on the network, provider, room setup
 and browser permissions. No measured production speedup is claimed. Only the
 provider joined event reveals participants/microphone controls and starts activity.
 The loader respects reduced motion and announces connection state accessibly.
+
+## Connection-path optimization (October 24)
+
+Successful internal call/team/instant creation schedules room preparation with
+Next `after`, so returning the calling response does not wait on Daily. The task
+rechecks the host's membership and exact stored meeting, then uses the existing
+durable reservation/lease workflow. It opens no media and issues no credentials.
+Preparation is bounded best effort, not a new queue or scheduler; ordinary joins
+still prepare on demand if it has not completed. Unanswered direct-call terminal
+actions schedule authoritative unavailable-room cleanup. Existing durable retry
+and scheduled-worker requirements remain for interrupted creation or failed deletion.
+
+Joining a ready room now verifies provider identity, privacy, expiry and audio
+policy with GET instead of POSTing an update for every participant. Verification
+and token minting overlap; credentials are withheld until both complete, final
+fresh membership/access checks pass and SQL confirms current lifecycle/generation.
+Renewal or failed policy preparation still uses the fixed-policy update and lease.
+There is no cross-request cache of authorization, provider policy or tokens.
+
+The redundant middle authorization read was removed; initial and final checks
+remain. Independent membership/meeting reads overlap. Page/endpoint provider
+selection reuses their freshly authorized meeting rather than reading it again.
+Short contention on preparation may wait up to four seconds with bounded backoff;
+rate limits, ended/retired rooms and provider errors are not automatically retried.
+Multiple ready-room participants no longer serialize per-participant room updates.
+
+Incoming-call and caller-room views preload the audio module while ringing. This
+downloads code only: no call object, camera, microphone or pre-answer join starts.
+Browser microphone permission and deliberate retry semantics remain unchanged.
+No new migration, environment flag or per-meeting configuration is required.
+No production latency improvement in seconds is asserted before owner use.

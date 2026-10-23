@@ -24,6 +24,7 @@ import { canAccessMeeting, canManageMeeting } from "@/lib/meetings/access";
 import { guestBookingStatus } from "@/lib/meetings/guest-state";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
+import { scheduleDailyRoomCleanup, scheduleDailyRoomPreparation } from "@/lib/daily/prewarm";
 
 /** Renew only from a joined conference, using authenticated, server-timed SQL. */
 export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {
@@ -152,6 +153,7 @@ export async function createCall(
   }
 
   // Add call_log to chat
+  scheduleDailyRoomPreparation(membership.orgId, meetingId, callerId);
   const { data: convId } = await supabase.rpc("open_direct_conversation", {
     p_other_user_id: calleeId,
   });
@@ -248,6 +250,8 @@ export async function createTeamMeeting(
   }
 
   const meetingId = (meeting as { id: string }).id;
+
+  scheduleDailyRoomPreparation(membership.orgId, meetingId, viewer.userId);
 
   // Add host as first participant
   await supabase
@@ -348,6 +352,8 @@ export async function createInstantMeeting(): Promise<
   }
 
   const meetingId = (meeting as { id: string }).id;
+
+  scheduleDailyRoomPreparation(membership.orgId, meetingId, viewer.userId);
 
   await supabase
     .from("meeting_participants")
@@ -551,6 +557,7 @@ export async function declineCall(
       .from("meetings")
       .update({ status: "declined", ended_at: new Date().toISOString() })
       .eq("id", sig.meeting_id);
+    scheduleDailyRoomCleanup(access.membership.orgId, sig.meeting_id);
   }
 
   return { ok: true };
@@ -614,6 +621,7 @@ export async function cancelCall(
       .from("meetings")
       .update({ status: "ended", ended_at: new Date().toISOString() })
       .eq("id", sig.meeting_id);
+    scheduleDailyRoomCleanup(access.membership.orgId, sig.meeting_id);
 
     // Add call_log to chat
     const { data: convId } = await supabase.rpc("open_direct_conversation", {
@@ -692,6 +700,7 @@ export async function missCall(
       .update({ status: "missed", ended_at: new Date().toISOString() })
       .eq("id", sig.meeting_id)
       .eq("status", "ringing");
+    scheduleDailyRoomCleanup(access.membership.orgId, sig.meeting_id);
 
     // Add call_log to direct chat
     const { data: convId } = await supabase.rpc("open_direct_conversation", {

@@ -40,12 +40,61 @@ test.each(["member","guest"] as const)("%s gets one scoped audio-only non-owner 
   expect(p.exp-p.nbf).toBe(125);expect(p.user_id).toBe(dailyParticipantId(id,who));expect(p.user_id).not.toContain(who.identity);
   const saved=JSON.stringify((await db.query("select * from daily_conference_token_requests")).rows);
   expect(saved).not.toContain(credential.token);expect(saved).not.toContain(who.identity);
-  expect(authorize).toHaveBeenCalledTimes(3);
+  expect(authorize).toHaveBeenCalledTimes(2);
 });
 
 test("repeat token requests are rate limited before extra provider work",async()=>{
   await join();const calls=fetchMock.mock.calls.length;
   await expect(join()).rejects.toHaveProperty("code","backoff");expect(fetchMock).toHaveBeenCalledTimes(calls);
+});
+
+test("a prewarmed room is verified and minted concurrently without a room update",async()=>{
+  await ensureDailyRoom(transport(),org,id);fetchMock.mockClear();
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  let verificationStarted=false,tokenStarted=false;
+  fetchMock.mockImplementation(async(input,init)=>{
+    if(String(input).endsWith("meeting-tokens"))tokenStarted=true;
+    else if(!init?.method){verificationStarted=true;await held;}
+    return provider.fetcher(input,init);
+  });
+  const waiting=join();
+  await vi.waitFor(()=>{expect(tokenStarted).toBe(true);expect(verificationStarted).toBe(true);});
+  expect((await db.query("select issued_at from daily_conference_token_requests")).rows[0]).toHaveProperty("issued_at",null);
+  release();await waiting;
+  expect(fetchMock.mock.calls.filter(([url,init])=>String(url).includes("/rooms")&&init?.method==="POST")).toHaveLength(0);
+  expect(fetchMock.mock.calls).toHaveLength(2);
+});
+
+test("different participants can join a ready room simultaneously without exclusive room updates",async()=>{
+  await ensureDailyRoom(transport(),org,id);fetchMock.mockClear();
+  const credentials=await Promise.all([join(),join({...actor,identity:randomUUID()}),join({...actor,identity:randomUUID()})]);
+  expect(credentials).toHaveLength(3);expect(provider.tokens).toHaveLength(3);expect(provider.rooms.size).toBe(1);
+  expect(fetchMock.mock.calls.some(([url,init])=>String(url).includes("/rooms")&&init?.method==="POST")).toBe(false);
+});
+
+test("joining during prewarm waits for the same durable room rather than creating a duplicate",async()=>{
+  let release!:()=>void,creating=false,readCount=0;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  fetchMock.mockImplementation(async(input,init)=>{
+    if(String(input).endsWith("/rooms")&&init?.method==="POST"){creating=true;await held;}
+    return provider.fetcher(input,init);
+  });
+  const warming=ensureDailyRoom(transport(),org,id);
+  await vi.waitFor(()=>expect(creating).toBe(true));
+  const waiting=issueDailyJoin(calcomSqlTransport(db,name=>{if(name==="read_daily_conference_room")readCount++;return null;}),org,id,actor,authorize);
+  await vi.waitFor(()=>expect(readCount).toBeGreaterThan(0));
+  expect(provider.tokens).toHaveLength(0);
+  release();const [room,credential]=await Promise.all([warming,waiting]);
+  expect(credential.roomUrl).toBe(room.room_url);expect(provider.rooms.size).toBe(1);
+  expect(fetchMock.mock.calls.filter(([url,init])=>String(url).endsWith("/rooms")&&init?.method==="POST")).toHaveLength(1);
+});
+
+test("room policy drift fails closed even when token creation succeeds",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id);
+  provider.rooms.get(room.room_name)!.config.permissions.canSend=["audio","video"];
+  await expect(join()).rejects.toHaveProperty("code","provider_invalid_response");
+  expect((await db.query("select issued_at from daily_conference_token_requests")).rows[0]).toHaveProperty("issued_at",null);
 });
 test("simultaneous requests cannot mint multiple tokens for one actor",async()=>{
   await ensureDailyRoom(transport(),org,id);
@@ -115,6 +164,8 @@ test("published room disappearance is never repaired by creating an old room nam
 });
 test("failed fixed-policy update can recover without replacing a published identity",async()=>{
   const room=await ensureDailyRoom(transport(),org,id);
+  // A normal ready room no longer needs an update; force the renewal path.
+  await db.exec("update daily_meeting_rooms set expires_at=now()+interval '1 minute'");
   fetchMock.mockImplementation((input,init)=>String(input).endsWith(room.room_name)&&init?.method==="POST"?Promise.resolve(Response.json({},{status:500})):provider.fetcher(input,init));
   await expect(join()).rejects.toHaveProperty("code","provider_unavailable");
   await db.exec("update daily_meeting_rooms set retry_at=now()-interval '1 second';update daily_conference_token_requests set next_request_at=now()-interval '1 second'");

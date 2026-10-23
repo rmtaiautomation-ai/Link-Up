@@ -6,6 +6,7 @@ import { dailyBackendSelected } from "./rooms";
 import { dailyTokensEnabled } from "./tokens";
 
 type SelectionDb = Pick<SupabaseClient, "from">;
+type KnownMeeting = { id: string; org_id: string; meeting_type: string; host_id: string | null };
 
 /** Normal internal rollout uses the existing organization and token settings. */
 export function dailyInternalMeetingsEnabled(orgId: string) {
@@ -23,12 +24,14 @@ export function dailyQaCallPair(orgId: string) {
 }
 
 /** Provider choice only; existing membership/meeting authorization is mandatory. */
-export async function dailyMemberMeetingSelected(db: SelectionDb, orgId: string, meetingId: string) {
+export async function dailyMemberMeetingSelected(db: SelectionDb, orgId: string, meetingId: string, known?: KnownMeeting) {
   if (dailyBackendSelected(orgId, meetingId)) return true;
   const internal = dailyInternalMeetingsEnabled(orgId);
   const pair = internal ? null : dailyQaCallPair(orgId);
   if (!internal && !pair) return false;
-  const meeting = await db.from("meetings").select("id,org_id,meeting_type,host_id")
+  // Only pass a meeting just read and authorized on the server. This is provider
+  // selection, not an authorization shortcut or browser-supplied data.
+  const meeting = known ? { data: known, error: null } : await db.from("meetings").select("id,org_id,meeting_type,host_id")
     .eq("id", meetingId).eq("org_id", orgId).maybeSingle();
   if (meeting.error) throw new DailyError("database");
   if (!meeting.data || meeting.data.org_id !== orgId || meeting.data.id !== meetingId) return false;

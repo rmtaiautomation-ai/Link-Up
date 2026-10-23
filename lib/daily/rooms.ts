@@ -29,6 +29,22 @@ export function parseReservation(data: unknown, orgId: string, meetingId: string
   return parsed.data;
 }
 
+/** Share durable room preparation across instances without retrying rate limits.
+ * Each provider call is separately bounded; this wait covers only a busy lease.
+ */
+export async function waitForDailyRoom<T>(work: () => Promise<T>): Promise<T> {
+  const until = Date.now() + 4_000;
+  let delay = 150;
+  for (;;) {
+    try { return await work(); }
+    catch (error) {
+      if (!(error instanceof DailyError) || error.code !== "busy" || Date.now() >= until) throw error;
+      await new Promise(resolve => setTimeout(resolve, Math.min(delay, until - Date.now())));
+      delay = Math.min(delay * 2, 1_000);
+    }
+  }
+}
+
 /** Reassert policy and renew an eligible live room's provider join window. */
 export async function prepareDailyAudioRoom(db: DailyDb, orgId: string, meetingId: string) {
   const args = { p_org_id: orgId, p_meeting_id: meetingId, p_domain: dailyConfig().domain };
