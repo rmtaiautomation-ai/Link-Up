@@ -24,7 +24,11 @@ export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);
   const path = request.nextUrl.pathname;
 
-  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  // Guest access is authenticated by the current booking capability/admission
+  // inside this exact POST handler; guests do not have Supabase account cookies.
+  const guestConference = request.method === "POST" && /^\/api\/guest\/meetings\/[a-zA-Z0-9_-]{8,128}\/conference$/.test(path);
+  const dailyWorker = request.method === "POST" && path === "/api/cron/daily-lifecycle";
+  const isPublic = dailyWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

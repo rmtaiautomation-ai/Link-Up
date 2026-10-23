@@ -4,7 +4,8 @@ import { MeetingRoom } from "@/components/meetings/MeetingRoom";
 import { guestCheckStatus, recordGuestMeetingActivity } from "../actions";
 import { useConferenceActivity } from "@/components/meetings/useConferenceActivity";
 
-export function GuestConferenceClient({ bookingUid, roomId, jwt, displayName }: {
+export function GuestConferenceClient({ bookingUid, roomId, jwt, displayName, dailyEndpoint }: {
+  dailyEndpoint?: string;
   bookingUid: string; roomId: string; jwt: string | null; displayName: string;
 }) {
   const [message, setMessage] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function GuestConferenceClient({ bookingUid, roomId, jwt, displayName }: 
     </div></main>;
   return <div className="h-dvh">
     {activity.activityError && <p role="alert" className="absolute top-20 left-4 z-50 rounded-xl bg-red-950 p-4 text-red-100">Could not verify conference activity. Check your connection.</p>}
-    <MeetingRoom roomId={roomId} jwt={jwt} displayName={displayName} email=""
+    <MeetingRoom dailyEndpoint={dailyEndpoint} roomId={roomId} jwt={jwt} displayName={displayName} email=""
     onJoined={activity.onJoined} onDisconnected={activity.onDisconnected}
     onLeave={() => { activity.onDisconnected(); setLeft(true); }} /></div>;
 }

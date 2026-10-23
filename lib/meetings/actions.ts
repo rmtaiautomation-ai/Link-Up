@@ -23,6 +23,7 @@ import type { RoomInfo } from "@/lib/meetings/types";
 import { canAccessMeeting, canManageMeeting } from "@/lib/meetings/access";
 import { guestBookingStatus } from "@/lib/meetings/guest-state";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
+import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
 
 /** Renew only from a joined conference, using authenticated, server-timed SQL. */
 export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {
@@ -893,7 +894,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
         });
       }
     }
-    return { ok: true };
+    return closeSelectedDailyMeeting(m.org_id, m.id);
   }
 
   if (["cancelled", "declined", "missed"].includes(m.status) || m.ended_at) {
@@ -924,7 +925,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
 
   if (!endedMeeting) {
     const { data: latest } = await supabase.from("meetings").select("status").eq("id", parsedId.data).maybeSingle();
-    return latest?.status === "ended" ? { ok: true } : { ok: false, error: "The meeting changed before it could be ended. Refresh and try again." };
+    return latest?.status === "ended" ? closeSelectedDailyMeeting(m.org_id, m.id) : { ok: false, error: "The meeting changed before it could be ended. Refresh and try again." };
   }
 
   // Clean up any remaining ringing call signals for this meeting and notify
@@ -985,7 +986,7 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
   }
 
   revalidatePath("/meetings");
-  return { ok: true };
+  return closeSelectedDailyMeeting(m.org_id, m.id);
 }
 
 // ---------------------------------------------------------------------------

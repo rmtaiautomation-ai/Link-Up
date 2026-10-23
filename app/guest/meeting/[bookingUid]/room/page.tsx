@@ -9,5 +9,5 @@ export default async function GuestConferencePage({ params }: { params: Promise<
       <p role="alert" className="mb-6 text-base">{access.error}</p>
       <a className="inline-flex min-h-11 items-center underline" href={`/guest/meeting/${encodeURIComponent(bookingUid)}`}>Back to your booking</a>
     </div></main>;
-  return <GuestConferenceClient bookingUid={bookingUid} roomId={access.roomId} jwt={access.jwt} displayName={access.displayName} />;
+  return <GuestConferenceClient dailyEndpoint={access.dailyEndpoint} bookingUid={bookingUid} roomId={access.roomId} jwt={access.jwt} displayName={access.displayName} />;
 }

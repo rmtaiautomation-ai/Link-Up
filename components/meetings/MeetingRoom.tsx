@@ -4,8 +4,10 @@ import { useEffect, useState, useRef } from "react";
 
 import { JitsiMeeting, JaaSMeeting } from "@jitsi/react-sdk";
 import { getJitsiConfig, JITSI_DOMAIN } from "@/lib/meetings/jitsi-config";
+import { DailyAudioRoom } from "./DailyAudioRoom";
 
 type MeetingRoomProps = {
+  dailyEndpoint?: string;
   roomId: string;
   displayName: string;
   email: string;
@@ -31,7 +33,13 @@ interface JitsiExternalApi {
   executeCommand: (command: string) => void;
 }
 
-export function MeetingRoom({
+export function MeetingRoom(props: MeetingRoomProps) {
+  if (props.dailyEndpoint) return <DailyAudioRoom endpoint={props.dailyEndpoint} onLeave={props.onLeave}
+    onJoined={props.onJoined} onDisconnected={props.onDisconnected} controls={props.controls} />;
+  return <JitsiRoom {...props} />;
+}
+
+function JitsiRoom({
   roomId,
   displayName,
   email,

@@ -13,6 +13,7 @@ import { PhoneIcon } from "@/components/icons";
 import { ClientAdmissionControls } from "@/components/meetings/ClientAdmissionControls";
 
 type MeetingPageClientProps = {
+  dailyEndpoint?: string;
   meetingId: string;
   roomId: string;
   displayName: string;
@@ -35,6 +36,7 @@ function closeMeetingTab() {
 }
 
 export function MeetingPageClient({
+  dailyEndpoint,
   meetingId,
   roomId,
   displayName,
@@ -178,6 +180,7 @@ export function MeetingPageClient({
 
   const handleLeave = async () => {
     if (meetingType === "call" || isHost) {
+      if (dailyEndpoint) providerClosing.current = true;
       if (!await confirmEnd()) return false;
     }
     activity.onDisconnected();
@@ -283,6 +286,7 @@ export function MeetingPageClient({
       )}
       {meetingType === "call" && isHost && <CallingOverlay meetingId={meetingId} />}
       <MeetingRoom
+        dailyEndpoint={dailyEndpoint}
         roomId={roomId}
         displayName={displayName}
         email={email}
@@ -295,7 +299,7 @@ export function MeetingPageClient({
           onEndMeeting: async () => {
             providerClosing.current = true;
             const confirmed = await confirmEnd();
-            if (!confirmed) providerClosing.current = false;
+            if (!confirmed && !dailyEndpoint) providerClosing.current = false;
             return confirmed;
           },
         }}

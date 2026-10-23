@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, expect, test, vi } from "vitest";
-const state = vi.hoisted(() => ({ read: vi.fn(), sign: vi.fn() }));
+const state = vi.hoisted(() => ({ read: vi.fn(), sign: vi.fn(), daily: false }));
+vi.mock("@/lib/daily/rooms", () => ({ dailyBackendSelected: () => state.daily }));
 vi.mock("@/lib/meetings/guest", async (original) => ({ ...await original<object>(), readGuestBooking: state.read }));
 vi.mock("@/lib/meetings/jaas-jwt", () => ({ generateJaasJwt: state.sign }));
 import { getGuestConferenceAccess } from "@/lib/meetings/guest-conference";
@@ -8,7 +9,22 @@ const row: GuestBookingRow = { id: "qa-meeting", org_id: "qa-org", client_id: "q
   status: "in_progress", room_id: "same-host-room", title: "QA", team_id: null,
   starts_at: "2026-10-19T05:00:00Z", ends_at: "2026-10-19T06:00:00Z", ended_at: null, timezone: "UTC", client: { name: "QA", email: "qa@example.com" } };
 beforeEach(() => { row.last_activity_at = new Date(Date.now()-30_000).toISOString(); vi.stubEnv("NEXT_PUBLIC_JAAS_APP_ID", "qa-app"); state.read.mockReset().mockResolvedValue(row); state.sign.mockReset().mockReturnValue("signed-guest-token"); });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { state.daily = false; vi.unstubAllEnvs(); });
+
+test("selected Daily guest view returns only an authorized endpoint and never mints JaaS credentials", async () => {
+  state.daily = true;
+  expect(await getGuestConferenceAccess("qa-booking")).toEqual({ ok: true, roomId: row.room_id, jwt: null, displayName: "QA",
+    dailyEndpoint: "/api/guest/meetings/qa-booking/conference" });
+  expect(state.sign).not.toHaveBeenCalled();
+});
+test.each(["waiting", "cancelled"])("Daily selection cannot bypass %s guest access", async status => {
+  state.daily = true; state.read.mockResolvedValue({ ...row, status });
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false); expect(state.sign).not.toHaveBeenCalled();
+});
+test("cancellation racing the Daily page guard prevents the endpoint being returned", async () => {
+  state.daily = true; state.read.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, status: "cancelled" });
+  expect((await getGuestConferenceAccess("qa-booking")).ok).toBe(false); expect(state.sign).not.toHaveBeenCalled();
+});
 
 test.each(["scheduled", "waiting", "ended", "cancelled", "missed", "declined"])("%s guests cannot obtain conference credentials", async (status) => {
   state.read.mockResolvedValue({ ...row, status });

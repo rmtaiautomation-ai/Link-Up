@@ -1,0 +1,80 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { DailyError, dailyRequest } from "./api";
+import { dailyRpc, ensureDailyRoom, parseReservation, prepareDailyAudioRoom, type DailyDb, type DailyReservation } from "./rooms";
+
+export const DAILY_TOKEN_LIFETIME_SECONDS = 120;
+export type DailyActor = { kind: "member" | "guest"; identity: string; displayName: string };
+
+export function dailyTokensEnabled() {
+  const value = process.env.DAILY_CONFERENCE_TOKENS_ENABLED?.trim();
+  if (value && value !== "true" && value !== "false") throw new DailyError("configuration");
+  return value === "true";
+}
+
+export function dailyParticipantId(meetingId: string, actor: DailyActor) {
+  const hex = createHash("sha256").update(`${meetingId}:${actor.kind}:${actor.identity}`).digest("hex");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
+}
+
+function tokenProperties(room: DailyReservation, actor: DailyActor, now: number) {
+  const exp = Math.min(now + DAILY_TOKEN_LIFETIME_SECONDS, Math.floor(Date.parse(room.expires_at) / 1000));
+  if (exp <= now + 10) throw new DailyError("unavailable");
+  return { room_name: room.room_name, user_id: dailyParticipantId(room.meeting_id, actor),
+    user_name: actor.displayName.replace(/[\u0000-\u001f\u007f]/g, "").slice(0,96) || "Participant",
+    nbf: now - 5, exp, eject_at_token_exp: false, is_owner: false,
+    start_video_off: true, start_audio_off: false, enable_prejoin_ui: false,
+    enable_screenshare: false, enable_recording: false, enable_recording_ui: false,
+    start_cloud_recording: false, auto_start_transcription: false,
+    permissions: { canSend: ["audio"], canAdmin: false } };
+}
+
+// Daily returns signed JWTs with compressed property names. Decode only the
+// authenticated provider response to reject a scope/policy mismatch; this is
+// not a general-purpose verifier and never accepts browser-supplied tokens.
+const claimsSchema = z.object({ r: z.string(), ud: z.string(), nbf: z.number(), exp: z.number(),
+  ejt: z.literal(false), o: z.literal(false), vo: z.literal(true), ao: z.literal(false),
+  epui: z.literal(false), ss: z.literal(false), er: z.literal(""), erui: z.literal(false),
+  sr: z.literal(false), ast: z.literal(false), p: z.object({ cs: z.literal("a"), ca: z.literal(false) }) });
+
+async function mintDailyToken(room: DailyReservation, actor: DailyActor) {
+  const properties = tokenProperties(room, actor, Math.floor(Date.now() / 1000));
+  const response = await dailyRequest("/meeting-tokens", { method: "POST", body: JSON.stringify({ properties }) });
+  if (!response.ok) throw new DailyError(response.status === 401 || response.status === 403 ? "provider_auth" :
+    response.status === 429 ? "provider_rate_limit" : "provider_unavailable");
+  try {
+    const { token } = z.object({ token: z.string().min(30).max(16000).regex(/^[\w-]+\.[\w-]+\.[\w-]+$/) }).parse(await response.json());
+    const claims = claimsSchema.parse(JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8")));
+    if (claims.r !== properties.room_name || claims.ud !== properties.user_id || claims.nbf !== properties.nbf || claims.exp !== properties.exp) throw new Error();
+    return { token, expiresAt: new Date(properties.exp * 1000).toISOString() };
+  } catch { throw new DailyError("provider_invalid_response"); }
+}
+
+/** Trusted callers supply a fresh authorization callback, run before and after HTTP. */
+export async function issueDailyJoin(db: DailyDb, orgId: string, meetingId: string, actor: DailyActor, authorize: () => Promise<unknown>) {
+  await authorize();
+  const current = await dailyRpc(db, "read_daily_conference_room", { p_org_id: orgId, p_meeting_id: meetingId });
+  const room = current.outcome === "absent" ? await ensureDailyRoom(db, orgId, meetingId) :
+    current.outcome === "found" ? parseReservation(current, orgId, meetingId) : null;
+  if (!room) throw new DailyError("unavailable");
+  const subjectHash = createHash("sha256").update(`${actor.kind}:${actor.identity}`).digest("hex");
+  const args = { p_org_id: orgId, p_meeting_id: meetingId, p_generation: room.generation, p_subject_hash: subjectHash };
+  const claim = await dailyRpc(db, "claim_daily_conference_token", args);
+  if (claim.outcome !== "claimed") throw new DailyError(claim.outcome === "backoff" || claim.outcome === "busy" ? claim.outcome : "unavailable");
+  if (!z.uuid().safeParse(claim.lease_id).success) throw new DailyError("database");
+  const lease = { ...args, p_lease_id: claim.lease_id };
+  try {
+    await authorize();
+    const prepared = await prepareDailyAudioRoom(db, orgId, meetingId);
+    if (prepared.generation !== room.generation) throw new DailyError("conflict");
+    const credential = await mintDailyToken(prepared, actor);
+    await authorize();
+    if (await dailyRpc(db, "finish_daily_conference_token", { ...lease, p_expires_at: credential.expiresAt }) !== true) throw new DailyError("conflict");
+    return { provider: "daily" as const, joinReady: true as const, roomUrl: prepared.room_url!,
+      token: credential.token, expiresAt: credential.expiresAt };
+  } catch (error) {
+    try { await dailyRpc(db, "release_daily_conference_token", lease); } catch { /* Rate gate persists on failure. */ }
+    throw error;
+  }
+}

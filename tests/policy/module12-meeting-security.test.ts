@@ -8,7 +8,9 @@ const fixtures = vi.hoisted(() => ({
   meeting: {} as Record<string, unknown>,
   updates: [] as Record<string, unknown>[],
   zeroUpdate: false,
+  closure: vi.fn(async () => ({ ok: true as boolean, error: undefined as string | undefined })),
 }));
+vi.mock("@/lib/daily/lifecycle", () => ({ closeSelectedDailyMeeting: fixtures.closure }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/access", () => ({
@@ -50,6 +52,7 @@ beforeEach(() => {
   fixtures.role = "team_member";
   fixtures.updates = [];
   fixtures.zeroUpdate = false;
+  fixtures.closure.mockReset().mockResolvedValue({ ok: true, error: undefined });
   fixtures.meeting = {
     id: "123e4567-e89b-42d3-a456-426614174002", org_id: "org-a", room_id: "private-room",
     meeting_type: "team_meeting", team_id: "team-a", host_id: "host", status: "active",
@@ -88,11 +91,25 @@ describe("Module 12 meeting direct access", () => {
     fixtures.member = true;
     expect((await endMeeting(String(fixtures.meeting.id))).ok).toBe(false);
     expect(fixtures.updates).toHaveLength(0);
+    expect(fixtures.closure).not.toHaveBeenCalled();
   });
   test("the host can end their meeting", async () => {
     fixtures.meeting.host_id = fixtures.viewerId;
     expect((await endMeeting(String(fixtures.meeting.id))).ok).toBe(true);
     expect(fixtures.updates.some((row) => row.status === "ended")).toBe(true);
+    expect(fixtures.closure).toHaveBeenCalledWith(fixtures.meeting.org_id, fixtures.meeting.id);
+  });
+  test("provider closure failure is reported after app end; authorized repeated End retries", async () => {
+    fixtures.meeting.host_id = fixtures.viewerId;
+    fixtures.closure.mockResolvedValueOnce({ ok: false, error: "Audio closure pending." });
+    expect(await endMeeting(String(fixtures.meeting.id))).toEqual({ ok: false, error: "Audio closure pending." });
+    expect(fixtures.updates.some(row => row.status === "ended")).toBe(true);
+    fixtures.meeting.status = "ended";
+    fixtures.meeting.ended_at = new Date().toISOString();
+    fixtures.updates = [];
+    expect((await endMeeting(String(fixtures.meeting.id))).ok).toBe(true);
+    expect(fixtures.closure).toHaveBeenCalledTimes(2);
+    expect(fixtures.updates).toHaveLength(0);
   });
   test("a member cannot resurrect a cancelled meeting with a direct status update", async () => {
     fixtures.member = true;

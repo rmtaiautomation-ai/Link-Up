@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { readGuestBooking, guestMeetingView } from "./guest";
 import { generateJaasJwt } from "./jaas-jwt";
+import { dailyBackendSelected } from "@/lib/daily/rooms";
 
 /** Every conference render rechecks this booking's admission before minting credentials. */
 export async function getGuestConferenceAccess(bookingUid: string) {
@@ -11,6 +12,14 @@ export async function getGuestConferenceAccess(bookingUid: string) {
       return { ok: false as const, error: "You must be admitted to an available meeting before joining." };
     }
     const name = guestMeetingView(meeting).clientName;
+    if (dailyBackendSelected(meeting.org_id, meeting.id)) {
+      const latest = await readGuestBooking(bookingUid);
+      if (!latest || latest.id !== meeting.id || latest.org_id !== meeting.org_id || guestMeetingView(latest).status !== "in_progress") {
+        return { ok: false as const, error: "This meeting is no longer available." };
+      }
+      return { ok: true as const, roomId: meeting.room_id, jwt: null, displayName: name,
+        dailyEndpoint: `/api/guest/meetings/${encodeURIComponent(bookingUid)}/conference` };
+    }
     const jwt = generateJaasJwt({ roomId: meeting.room_id, ttlSeconds: 600,
       user: { id: `guest-${randomUUID()}`, name, email: "", isModerator: false, isGuest: true } });
     // Never silently put the client on a different provider when JaaS is misconfigured.

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { getMeetingInfo } from "@/lib/meetings/queries";
 import { generateJaasJwt } from "@/lib/meetings/jaas-jwt";
+import { dailyBackendSelected } from "@/lib/daily/rooms";
 import { MeetingPageClient } from "./MeetingPageClient";
 import type { Metadata } from "next";
 
@@ -60,7 +61,8 @@ export default async function MeetingPage(props: {
   // Generate JaaS JWT if configured
   const canModerate = meeting.hostId === access.viewer.userId ||
     (meeting.meetingType === "client" && ["primary_admin", "administrator", "team_leader"].includes(access.membership.role));
-  const jaasJwt = generateJaasJwt({
+  const dailySelected = dailyBackendSelected(meeting.orgId, meeting.id);
+  const jaasJwt = dailySelected ? null : generateJaasJwt({
     roomId: meeting.roomId,
     user: {
       id: access.viewer.userId,
@@ -69,12 +71,13 @@ export default async function MeetingPage(props: {
       isModerator: canModerate,
     },
   });
-  if (process.env.NEXT_PUBLIC_JAAS_APP_ID && !jaasJwt) {
+  if (!dailySelected && process.env.NEXT_PUBLIC_JAAS_APP_ID && !jaasJwt) {
     return <main className="flex min-h-dvh items-center justify-center p-6"><p role="alert" className="text-base">The meeting service is unavailable. Please contact your administrator.</p></main>;
   }
 
   return (
     <MeetingPageClient
+      dailyEndpoint={dailySelected ? `/api/meetings/${meeting.id}/conference` : undefined}
       meetingId={meeting.id}
       roomId={meeting.roomId}
       displayName={displayName}

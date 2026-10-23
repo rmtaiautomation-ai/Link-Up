@@ -3,6 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { serverEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readCompanyAnswer } from "@/lib/calcom/company";
+import { DailyBookingError, provisionDailyBookingPoc, reconcileDailyBooking } from "@/lib/daily/booking-poc";
 
 export async function POST(request: Request) {
   try {
@@ -111,9 +112,24 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Failed to create booking; retry delivery" },
           { status: createError?.code === "40001" || createError?.code === "23505" ? 409 : 500 });
       }
-      if (created.outcome !== "created") return NextResponse.json({ success: true,
-        message: created.outcome === "superseded" ? "Superseded booking ignored" : "Duplicate booking ignored" });
+      if (created.outcome === "superseded") return NextResponse.json({ success: true, message: "Superseded booking ignored" });
       const meeting = { id: created.meetingId as string };
+
+      // Provisioning happens after the atomic booking commits. A provider failure
+      // requests redelivery; the duplicate path must retry Daily without re-creating
+      // the client/appointment or sending another booking notification.
+      const finishBooking = async () => {
+        try {
+          const dailyRoom = await provisionDailyBookingPoc(supabase, orgId, meeting.id, bookingUid);
+          return NextResponse.json({ success: true, meetingId: meeting.id,
+            ...(created.outcome === "duplicate" ? { message: "Duplicate booking ignored" } : {}),
+            ...(dailyRoom ? { dailyRoom } : {}) });
+        } catch (error) {
+          if (!(error instanceof DailyBookingError)) throw error;
+          return NextResponse.json({ error: error.message, code: error.code, bookingSaved: true, meetingId: meeting.id }, { status: 503 });
+        }
+      };
+      if (created.outcome === "duplicate") return await finishBooking();
 
       // 4. Fire Notifications
       // Find Primary Admin
@@ -159,7 +175,7 @@ export async function POST(request: Request) {
         await supabase.from("notifications").insert(notifications);
       }
       
-      return NextResponse.json({ success: true, meetingId: meeting.id });
+      return await finishBooking();
 
     } else if (triggerEvent === "BOOKING_RESCHEDULED" || triggerEvent === "BOOKING_CANCELLED") {
       const bookingUid = payload.uid;
@@ -193,7 +209,13 @@ export async function POST(request: Request) {
           ? "Booking event conflicts with current state; inspect or retry delivery" : "Failed to apply booking event" }, { status });
       }
       if (!data) return NextResponse.json({ error: "Booking update was not confirmed" }, { status: 500 });
-      return NextResponse.json({ success: true, ...data });
+      try {
+        const dailyRoom = await reconcileDailyBooking(supabase, orgId, data.meetingId);
+        return NextResponse.json({ success: true, ...data, ...(dailyRoom ? { dailyRoom } : {}) });
+      } catch (failure) {
+        if (!(failure instanceof DailyBookingError)) throw failure;
+        return NextResponse.json({ error: failure.message, code: failure.code, bookingSaved: true, meetingId: data.meetingId }, { status: 503 });
+      }
     }
 
     return NextResponse.json({ success: true, message: "Unhandled event type" });
