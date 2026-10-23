@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getAccessState } from "@/lib/auth/access";
 import { getMeetingInfo } from "@/lib/meetings/queries";
 import { generateJaasJwt } from "@/lib/meetings/jaas-jwt";
-import { dailyBackendSelected } from "@/lib/daily/rooms";
+import { dailyMemberMeetingSelected } from "@/lib/daily/selection";
+import { createClient } from "@/lib/supabase/server";
 import { MeetingPageClient } from "./MeetingPageClient";
 import type { Metadata } from "next";
 
@@ -61,7 +62,7 @@ export default async function MeetingPage(props: {
   // Generate JaaS JWT if configured
   const canModerate = meeting.hostId === access.viewer.userId ||
     (meeting.meetingType === "client" && ["primary_admin", "administrator", "team_leader"].includes(access.membership.role));
-  const dailySelected = dailyBackendSelected(meeting.orgId, meeting.id);
+  const dailySelected = await dailyMemberMeetingSelected(await createClient(), meeting.orgId, meeting.id);
   const jaasJwt = dailySelected ? null : generateJaasJwt({
     roomId: meeting.roomId,
     user: {

@@ -14,7 +14,9 @@ vi.mock("@/lib/auth/access", () => ({ getAccessState: async () => ({ kind: state
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: (table: string) => {
   const q = { select: () => q, eq: () => q, is: () => q, or: () => q, maybeSingle: async () => ({ error: state.readsFail ? {} : null,
     data: table === "org_members" ? state.member ? { user_id: userId, role: state.role } : null : table === "meetings" ? state.meeting :
-      table === "team_members" ? state.team ? { id: "membership" } : null : table === "call_signals" ? state.signal ? { id: "signal" } : null : null }) };
+      table === "team_members" ? state.team ? { id: "membership" } : null : table === "call_signals" ? state.signal ? {
+        id: "signal", meeting_id: meetingId, caller_id: userId, callee_id: "b0000000-0000-4000-8000-000000000002",
+      } : null : null }) };
   return q;
 } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -48,6 +50,7 @@ test.each(["http://qa.example", "https://qa.example/path", "https://qa.example/"
 beforeEach(() => {
   state.accessKind = "allowed"; state.member = true; state.team = true; state.signal = true; state.readsFail = false;
   state.role = "team_member"; state.cachedRole = "team_member";
+  vi.stubEnv("DAILY_QA_CALL_USER_IDS", "");
   state.meeting = { id: meetingId, org_id: org, meeting_type: "team_meeting", team_id: "team", host_id: "someone-else",
     status: "active", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3_600_000).toISOString(),
     created_at: new Date().toISOString(), ended_at: null, last_activity_at: null };
@@ -148,6 +151,14 @@ test("elapsed meeting and unanswered callee are blocked", async () => {
 test("unselected meetings stay on their existing integration", async () => {
   vi.stubEnv("DAILY_BACKEND_MEETING_IDS", "");
   expect((await memberPost(request(), memberContext)).status).toBe(404); expect(ensure).not.toHaveBeenCalled();
+});
+test("selected caller pair obtains fresh Daily credentials for a newly created call UUID", async () => {
+  vi.stubEnv("DAILY_BACKEND_MEETING_IDS", "");
+  vi.stubEnv("DAILY_QA_CALL_USER_IDS", `${userId},b0000000-0000-4000-8000-000000000002`);
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED", "true");state.meeting!.meeting_type="call";state.meeting!.host_id=userId;
+  issue.mockResolvedValue({provider:"daily",joinReady:true,token:"memory-only-test-credential"});
+  expect((await memberPost(request(),memberContext)).status).toBe(200);expect(issue).toHaveBeenCalledTimes(1);
+  state.member=false;await expect(issue.mock.calls[0]![4]()).rejects.toBeInstanceOf(Error);
 });
 
 test("membership removal during provisioning withholds room details", async () => {

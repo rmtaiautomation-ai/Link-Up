@@ -10,6 +10,7 @@ import type { MeetingStatus } from "@/lib/meetings/types";
 import { DailyError } from "./api";
 import { dailyTokensEnabled, issueDailyJoin } from "./tokens";
 import { dailyBackendSelected, ensureDailyRoom, type DailyReservation } from "./rooms";
+import { dailyMemberMeetingSelected } from "./selection";
 
 class AccessError extends Error {
   constructor(public readonly status: number) { super("Meeting access is unavailable."); }
@@ -100,7 +101,7 @@ export async function memberDailyConference(request: Request, meetingId: string)
       return meeting;
     };
     const meeting = await authorize();
-    if (!dailyBackendSelected(meeting.org_id, meeting.id)) throw new AccessError(404);
+    if (!await dailyMemberMeetingSelected(db, meeting.org_id, meeting.id)) throw new AccessError(404);
     if (dailyTokensEnabled()) {
       return response(await issueDailyJoin(createAdminClient(), meeting.org_id, meeting.id,
         { kind: "member", identity: access.viewer.userId, displayName: access.viewer.fullName ?? "Team member" }, authorize), 200);

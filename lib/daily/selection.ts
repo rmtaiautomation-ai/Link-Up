@@ -1,0 +1,51 @@
+import "server-only";
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { DailyError } from "./api";
+import { dailyBackendSelected } from "./rooms";
+
+type SelectionDb = Pick<SupabaseClient, "from">;
+
+/** Temporary two-account QA scope. Empty means no dynamic call selection. */
+export function dailyQaCallPair(orgId: string) {
+  if (process.env.DAILY_BACKEND_ORG_ID?.trim() !== orgId) return null;
+  const raw = process.env.DAILY_QA_CALL_USER_IDS?.trim();
+  if (!raw) return null;
+  const pair = raw.split(",").map(value => value.trim());
+  if (pair.length !== 2 || pair[0] === pair[1] || pair.some(id => !z.uuid().safeParse(id).success)) throw new DailyError("configuration");
+  return pair;
+}
+
+/** Provider choice only; existing membership/meeting authorization is mandatory. */
+export async function dailyMemberMeetingSelected(db: SelectionDb, orgId: string, meetingId: string) {
+  if (dailyBackendSelected(orgId, meetingId)) return true;
+  const pair = dailyQaCallPair(orgId);
+  if (!pair) return false;
+  const meeting = await db.from("meetings").select("id,org_id,meeting_type,host_id")
+    .eq("id", meetingId).eq("org_id", orgId).maybeSingle();
+  if (meeting.error) throw new DailyError("database");
+  if (!meeting.data || meeting.data.org_id !== orgId || meeting.data.meeting_type !== "call") return false;
+  const signal = await db.from("call_signals").select("meeting_id,caller_id,callee_id")
+    .eq("meeting_id", meetingId).maybeSingle();
+  if (signal.error) throw new DailyError("database");
+  const row = signal.data;
+  return Boolean(row && row.meeting_id === meetingId && row.caller_id === meeting.data.host_id &&
+    row.caller_id !== row.callee_id && pair.includes(row.caller_id) && pair.includes(row.callee_id));
+}
+
+/** Retry only already-reserved call resources, never arbitrary call history. */
+export async function dailyQaCallWorkIds(db: SelectionDb, orgId: string) {
+  const pair = dailyQaCallPair(orgId);
+  if (!pair) return [];
+  const result = await db.from("daily_meeting_rooms")
+    .select("meeting_id,meetings!inner(org_id,meeting_type,call_signals!inner(caller_id,callee_id))")
+    .eq("org_id", orgId).neq("status", "retired")
+    .eq("meetings.org_id", orgId).eq("meetings.meeting_type", "call")
+    .in("meetings.call_signals.caller_id", pair).in("meetings.call_signals.callee_id", pair).limit(21);
+  if (result.error) throw new DailyError("database");
+  const ids = [...new Set(z.array(z.object({ meeting_id: z.uuid() })).parse(result.data).map(row => row.meeting_id))];
+  if (ids.length > 20) throw new DailyError("configuration");
+  // Recheck each trusted identity, rather than treating a join filter as authority.
+  const checked = await Promise.all(ids.map(async id => await dailyMemberMeetingSelected(db, orgId, id) ? id : null));
+  return checked.filter((id): id is string => id !== null);
+}

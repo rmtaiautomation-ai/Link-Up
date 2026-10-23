@@ -3,12 +3,17 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dailyBackendSelected, dailyRpc, reconcileDailyRoom, retireDailyRoom, type DailyDb } from "./rooms";
 import { DailyError } from "./api";
+import { dailyMemberMeetingSelected, dailyQaCallWorkIds } from "./selection";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Called only after the server action's management check and end CAS. */
 export async function closeSelectedDailyMeeting(orgId: string, meetingId: string) {
   try {
-    if (!dailyBackendSelected(orgId, meetingId)) return { ok: true as const };
-    await retireDailyRoom(createAdminClient(), orgId, meetingId);
+    // Avoid constructing service access for an entirely disabled selection.
+    if (!dailyBackendSelected(orgId, meetingId) && !process.env.DAILY_QA_CALL_USER_IDS?.trim()) return { ok: true as const };
+    const db = createAdminClient();
+    if (!await dailyMemberMeetingSelected(db, orgId, meetingId)) return { ok: true as const };
+    await retireDailyRoom(db, orgId, meetingId);
     return { ok: true as const };
   } catch {
     // Terminal state blocks fresh tokens; the worker or an authorized retry
@@ -22,6 +27,7 @@ export async function runDailyLifecycleWorker(db: DailyDb) {
   const orgId = process.env.DAILY_BACKEND_ORG_ID?.trim() || process.env.DAILY_BOOKING_POC_ORG_ID?.trim();
   let ids = (process.env.DAILY_BACKEND_MEETING_IDS ?? "").split(",").map(s => s.trim()).filter(Boolean);
   if (orgId && ids.length && ids.some(id => !dailyBackendSelected(orgId, id))) throw new DailyError("configuration");
+  if (orgId) ids = [...new Set([...ids, ...await dailyQaCallWorkIds(db as DailyDb & Pick<SupabaseClient, "from">, orgId)])];
   const selector = process.env.DAILY_BOOKING_POC_UID?.trim();
   if (orgId && selector && process.env.DAILY_BOOKING_POC_ORG_ID?.trim() === orgId) {
     const selected = z.array(z.uuid()).max(1).parse(await dailyRpc(db, "resolve_daily_booking_selection", {
