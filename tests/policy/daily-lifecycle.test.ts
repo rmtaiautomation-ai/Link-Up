@@ -17,7 +17,8 @@ let provider: ReturnType<typeof dailyProviderFixture>;
 const transport = () => calcomSqlTransport(db);
 beforeAll(async () => { db = await createDailyTestDb(true); await db.exec(migration);
   await db.exec(readFileSync("supabase/migrations/20261023000200_daily_booking_lifecycle.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20261023000300_daily_internal_rollout.sql", "utf8")); });
+  await db.exec(readFileSync("supabase/migrations/20261023000300_daily_internal_rollout.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261026000100_daily_client_rollout.sql", "utf8")); });
 afterAll(async () => { await db?.close(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 beforeEach(async () => {
@@ -157,8 +158,10 @@ test("normal rollout discovers internal cleanup with no meeting allowlist and ex
   const client=await seed("client");await end(client);
   vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
   expect(await runDailyLifecycleWorker(transport())).toEqual({checked:3,retired:3,pending:0});
+  expect((await transport().rpc("list_daily_internal_lifecycle_work",{p_org_id:org})).data).not.toContain(client);
+  expect(await runDailyLifecycleWorker(transport())).toEqual({checked:1,retired:1,pending:0});
   for(const id of internalIds)expect((await room(id)).status).toBe("retired");
-  expect((await room(client)).status).toBe("ready");
+  expect((await room(client)).status).toBe("retired");
   expect((await transport().rpc("list_daily_internal_lifecycle_work",{p_org_id:foreign})).data).toEqual([]);
 });
 test.each(["anon","authenticated"])("%s cannot discover organization-wide internal lifecycle work",async role=>{

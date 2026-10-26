@@ -1,24 +1,27 @@
 # Robots Helper — combined Daily implementation plan
 
-Prepared October 22, 2026; updated October 23, 2026 (Asia/Manila). Version 1.8.
+Prepared October 22, 2026; updated October 26, 2026 (Asia/Manila). Version 1.9.
 
-**Current position: Phases 1–4 complete in their recorded scope.** The owner
-applied both incremental SQL files; 11 actual hosted authorization/concurrency/
-provider checks passed on October 22 at 23:08 Asia/Manila, with exact fixture
-cleanup confirmed. Phase 4's October 23 follow-up recorded successful automatic
-signed Cal.com creation of a real private Daily audio-only room, concurrent replay
-without duplicate records, automatic cancellation and exact cleanup. Its resident
-runner's notification-count assertion failed; the corrected check and subsequent
-five-case read-only acceptance audit passed. The failure is retained and no second
-full resident-run pass is claimed. Phase 5's meeting tab is implemented, and Phase 6's
-internal lifecycle implementation is locally verified. Human app audio testing
-remains pending.
-Phase 6 SQL is owner-applied with bounded read-only hosted availability/anonymous
-denial checks. Phase 7 booking reconciliation is implemented locally; its new SQL,
-scheduled retry setup and live vendor/mail/provider acceptance remain pending.
-See [Phase 6 details](DAILY_INTERNAL_LIFECYCLE_PHASE6.md) and
-[Phase 7 details](DAILY_BOOKING_LIFECYCLE_PHASE7.md). Production
-deployment remains subject to the later release gate.
+**Current position: normal internal Daily calling is deployed; Phase 7 client
+rollout has passed local/provider tests and hosted migration checks, pending deployment.**
+Phases 1–4 retain their dated evidence. Phases 5–6 now include owner-reported
+Mike/Rommel production audio, leave/rejoin and End checks, plus deployed automatic
+entry, preparation/preloading, caller feedback and responsive End improvements.
+The latest internal production commit is `02ba999`.
+
+The Phase 7 original SQL is already owner-applied. The October 26 continuation
+aligns normal client webhook, host and guest selection and adds assigned-client
+worker discovery with a durable rollout boundary. Its new migration
+`20261026000100_daily_client_rollout.sql` is owner-applied; six bounded read-only
+hosted availability/anonymous denial checks passed. A fresh real Daily
+API acceptance passed with local candidate SQL and signed fixture delivery,
+including reschedule/cancel deletion and exact provider cleanup; this does not
+claim actual vendor delivery, received mail or human audio.
+Scheduled unattended recovery, final usage review and full migration closure
+remain pending. See [current Phase 7 details](DAILY_BOOKING_LIFECYCLE_PHASE7.md)
+and [deployed internal behavior](DAILY_INTERNAL_ROLLOUT.md). Later sections retain
+historical implementation instructions; this dated status takes precedence.
+
 See [Phase 2 results](../output/daily-migration/phase2/RESULTS.md) and
 [Phase 3 results](../output/daily-migration/phase3/RESULTS.md).
 See [Phase 4 setup and owner decisions](DAILY_CALCOM_PHASE4.md). The owner allowed
@@ -58,7 +61,7 @@ of a person's identity.
 | Shared backend verification | 271 tests across 11 suites pass. One bounded real Daily API acceptance passes: signed local webhook/local SQL, create/get/replay/fixed-policy update/retire, confirmed cleanup. No conference join or actual Cal.com vendor delivery in that check. |
 | Audio/token verification | Phase 3 issues scoped non-owner tokens; controlled real Chromium SDK joins verify two-party remote audio tracks, no camera/screen capture requests and rejected anonymous/wrong-room/tampered/expired tokens. The production meeting tab, human audio quality and provider billing classification remain pending. |
 | Hosted shared/audio schema | Both migrations available after owner application; 11 actual hosted checks pass, including authenticated RLS, service-only grants, independent concurrent claims, actual Daily token issuance, removal/cancellation/source-change fences and cleanup. No conference joins in this hosted run. |
-| Production app | Existing Jitsi integration remains deployed. Daily credentials in `.env.local` do not configure Vercel. |
+| Production app | Internal Daily calling and UI improvements deployed. Client rollout candidate pending its October 26 migration/deployment. |
 
 The prior trial is useful feasibility evidence. It does not certify the final
 app's permission enforcement, billing classification or booking automation.
@@ -98,11 +101,11 @@ app's permission enforcement, billing classification or booking automation.
 | 2 | Shared backend room service and reviewed data model | Complete in recorded local/provider/hosted scope; no UI cutover |
 | 3 | Strict audio-only permissions, tokens and access enforcement | Complete in recorded local/SDK/hosted scope; later lifecycle/revocation and release gates remain |
 | 4 | Controlled Cal.com-to-Daily room proof of concept | Complete in recorded automatic vendor/hosted/provider scope; cleanup confirmed; initial runner failure retained |
-| 5 | Daily embedded in the existing Robots Helper meeting tab | Implemented behind existing exact QA selectors; local UI/access regression and build pass; app media/human verification pending |
-| 6 | Internal calls/team meetings and shared meeting lifecycle | Implemented behind exact selectors; SQL owner-applied with bounded hosted availability/anonymous denial checks; scheduler and real app/provider acceptance pending |
-| 7 | Full client booking lifecycle, link delivery and revocation | Implemented behind exact selectors; local SQL/handler/guest/reminder checks pass; Phase 7 SQL, actual vendor/mail/provider and scheduler acceptance pending |
+| 5 | Daily embedded in the existing Robots Helper meeting tab | Deployed for normal internal meetings; owner-reported two-person audio/rejoin/End acceptance recorded |
+| 6 | Internal calls/team meetings and shared meeting lifecycle | Normal internal rollout deployed and original SQL applied; unattended scheduled recovery and broader acceptance remain |
+| 7 | Full client booking lifecycle, link delivery and revocation | Normal client candidate prepared; original SQL applied; October 26 SQL verified; deployment and new vendor/mail/media acceptance pending |
 | 8 | Usage monitoring, regression and human acceptance | Pending |
-| 9 | Final evidence/report, reviewed rollout and production verification | Pending; release gate applies |
+| 9 | Final evidence/report, reviewed rollout and production verification | Internal deployment done; final whole-migration report and closure pending |
 
 ### Phase 1 — account and credential verification: complete
 

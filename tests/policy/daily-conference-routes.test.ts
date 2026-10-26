@@ -6,7 +6,7 @@ const org = "a0000000-0000-4000-8000-000000000001", foreign = "a0000000-0000-400
 const meetingId = "c0000000-0000-4000-8000-000000000001", userId = "b0000000-0000-4000-8000-000000000001";
 const state = vi.hoisted(() => ({ accessKind: "allowed", member: true, team: true, signal: true,
   meeting: null as Record<string, any> | null, guest: null as Record<string, any> | null, readsFail: false,
-  role: "team_member", cachedRole: "team_member" }));
+  role: "team_member", cachedRole: "team_member", assigned: false }));
 const ensure = vi.hoisted(() => vi.fn());
 const issue = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/access", () => ({ getAccessState: async () => ({ kind: state.accessKind,
@@ -16,10 +16,12 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: (ta
     data: table === "org_members" ? state.member ? { user_id: userId, role: state.role } : null : table === "meetings" ? state.meeting :
       table === "team_members" ? state.team ? { id: "membership" } : null : table === "call_signals" ? state.signal ? {
         id: "signal", meeting_id: meetingId, caller_id: userId, callee_id: "b0000000-0000-4000-8000-000000000002",
-      } : null : null }) };
+      } : null : table === "daily_meeting_rooms" && state.assigned ? {meeting_id:meetingId,org_id:org} : null }) , limit: () => q };
   return q;
 } }) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({from:()=>{
+  const q={select:()=>q,eq:()=>q,limit:()=>q,maybeSingle:async()=>({data:state.assigned?{meeting_id:meetingId,org_id:org}:null,error:state.readsFail?{}:null})};return q;
+}}) }));
 vi.mock("@/lib/meetings/guest", () => ({ readGuestBooking: async (uid: string) => uid === "controlled-booking" ? state.guest : null,
   guestMeetingView: (row: Record<string, any>) => ({ status: guestBookingStatus(row as any), clientName: "Guest" }) }));
 vi.mock("@/lib/daily/rooms", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/daily/rooms")>(), ensureDailyRoom: ensure }));
@@ -50,6 +52,7 @@ test.each(["http://qa.example", "https://qa.example/path", "https://qa.example/"
 beforeEach(() => {
   state.accessKind = "allowed"; state.member = true; state.team = true; state.signal = true; state.readsFail = false;
   state.role = "team_member"; state.cachedRole = "team_member";
+  state.assigned = false;
   vi.stubEnv("DAILY_QA_CALL_USER_IDS", "");
   state.meeting = { id: meetingId, org_id: org, meeting_type: "team_meeting", team_id: "team", host_id: "someone-else",
     status: "active", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3_600_000).toISOString(),
@@ -72,6 +75,19 @@ test.each(["member", "guest"])("selected %s receives a non-cached credential onl
   const callback = issue.mock.calls[0]![4];
   if (kind === "member") state.member = false; else state.guest!.status = "cancelled";
   await expect(callback()).rejects.toBeInstanceOf(Error);
+});
+
+test.each(["member","guest"])("normal assigned client %s gets Daily without an exact test ID",async kind=>{
+  vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
+  state.assigned=true;state.meeting!.meeting_type="client";state.meeting!.status="in_progress";
+  issue.mockResolvedValue({provider:"daily",joinReady:true,token:"private-credential"});
+  const response=kind==="member"?await memberPost(request(),memberContext):await guestPost(request(),guestContext);
+  expect(response.status).toBe(200);expect(issue).toHaveBeenCalledOnce();
+});
+
+test("normal guest cannot join an unassigned legacy client via the Daily endpoint",async()=>{
+  vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
+  expect((await guestPost(request(),guestContext)).status).toBe(404);expect(issue).not.toHaveBeenCalled();
 });
 
 test("a demoted administrator cannot retain cached client access when issuing credentials", async () => {

@@ -9,11 +9,11 @@ const org="a0000000-0000-4000-8000-000000000001",foreign="a0000000-0000-4000-800
 const mike="b0000000-0000-4000-8000-000000000001",rommel="b0000000-0000-4000-8000-000000000002",other="b0000000-0000-4000-8000-000000000003";
 const id="c0000000-0000-4000-8000-000000000001";
 let meeting:Record<string,unknown>|null,signal:Record<string,unknown>|null;
-let failed=false,rooms:{meeting_id:string}[]=[];
+let failed=false,rooms:{meeting_id:string;org_id?:string}[]=[];
 const reads=vi.fn();
 function db(){return {from:(table:string)=>{
   reads(table);const q={select:()=>q,eq:()=>q,neq:()=>q,in:()=>q,limit:()=>q,
-    maybeSingle:async()=>({data:table==="meetings"?meeting:signal,error:failed?{}:null}),
+    maybeSingle:async()=>({data:table==="meetings"?meeting:table==="daily_meeting_rooms"?rooms[0]??null:signal,error:failed?{}:null}),
     then:(resolve:(value:unknown)=>unknown)=>Promise.resolve({data:rooms,error:failed?{}:null}).then(resolve)};return q;
 }} as unknown as SupabaseClient;}
 beforeEach(()=>{
@@ -31,6 +31,12 @@ test("normal rollout excludes appointments and foreign organizations",async()=>{
   vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");meeting!.meeting_type="client";
   expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(false);
   expect(await dailyMemberMeetingSelected(db(),foreign,id)).toBe(false);
+});
+
+test("an assigned client uses Daily even after retirement and foreign metadata cannot select it",async()=>{
+  vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");meeting!.meeting_type="client";
+  rooms=[{meeting_id:id,org_id:org}];expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(true);
+  rooms=[{meeting_id:id,org_id:foreign}];expect(await dailyMemberMeetingSelected(db(),org,id)).toBe(false);
 });
 
 test("normal selection reuses a freshly authorized server meeting without another database read",async()=>{

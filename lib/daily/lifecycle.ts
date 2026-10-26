@@ -42,8 +42,10 @@ export async function runDailyLifecycleWorker(db: DailyDb) {
     p_org_id: orgId, p_meeting_ids: [...new Set(ids)],
   }));
   const internalIds = !internal ? [] : z.array(z.uuid()).max(3).parse(await dailyRpc(db, "list_daily_internal_lifecycle_work", {p_org_id:orgId}));
+  const clientIds = !internal ? [] : z.array(z.uuid()).max(3).parse(await dailyRpc(db, "list_daily_client_lifecycle_work", {p_org_id:orgId}));
   // Explicit targets are primarily the client booking QA scope, kept separate.
-  const candidates = [...new Set([...internalIds, ...explicit])].slice(0,3);
+  const interleaved = Array.from({length:3}, (_,i) => [clientIds[i],internalIds[i],explicit[i]]).flat().filter((id):id is string=>Boolean(id));
+  const candidates = [...new Set(interleaved)].slice(0,3);
   const counts = { checked: candidates.length, retired: 0, pending: 0 };
   // At most three selected resources; API operations retain their 8s timeouts.
   await Promise.all(candidates.map(async meetingId => {

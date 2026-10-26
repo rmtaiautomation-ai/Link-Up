@@ -13,6 +13,21 @@ export function dailyInternalMeetingsEnabled(orgId: string) {
   return process.env.DAILY_BACKEND_ORG_ID?.trim() === orgId && dailyTokensEnabled();
 }
 
+/** A persisted assignment survives end/reschedule and never falls back to Jitsi.
+ * Older appointments without an assignment retain their current provider.
+ * Call only after authorizing the member or current guest booking.
+ */
+export async function dailyClientMeetingSelected(db: SelectionDb, orgId: string, meetingId: string) {
+  if (dailyBackendSelected(orgId, meetingId)) return true;
+  const normal = dailyInternalMeetingsEnabled(orgId);
+  const poc = process.env.DAILY_BOOKING_POC_ORG_ID?.trim() === orgId && Boolean(process.env.DAILY_BOOKING_POC_UID?.trim());
+  if (!normal && !poc) return false;
+  const saved = await db.from("daily_meeting_rooms").select("meeting_id,org_id")
+    .eq("meeting_id", meetingId).eq("org_id", orgId).limit(1).maybeSingle();
+  if (saved.error) throw new DailyError("database");
+  return saved.data?.meeting_id === meetingId && saved.data?.org_id === orgId;
+}
+
 /** Temporary two-account QA scope. Empty means no dynamic call selection. */
 export function dailyQaCallPair(orgId: string) {
   if (process.env.DAILY_BACKEND_ORG_ID?.trim() !== orgId) return null;
@@ -28,15 +43,17 @@ export async function dailyMemberMeetingSelected(db: SelectionDb, orgId: string,
   if (dailyBackendSelected(orgId, meetingId)) return true;
   const internal = dailyInternalMeetingsEnabled(orgId);
   const pair = internal ? null : dailyQaCallPair(orgId);
-  if (!internal && !pair) return false;
+  const poc = process.env.DAILY_BOOKING_POC_ORG_ID?.trim() === orgId && Boolean(process.env.DAILY_BOOKING_POC_UID?.trim());
+  if (!internal && !pair && !poc) return false;
   // Only pass a meeting just read and authorized on the server. This is provider
   // selection, not an authorization shortcut or browser-supplied data.
   const meeting = known ? { data: known, error: null } : await db.from("meetings").select("id,org_id,meeting_type,host_id")
     .eq("id", meetingId).eq("org_id", orgId).maybeSingle();
   if (meeting.error) throw new DailyError("database");
   if (!meeting.data || meeting.data.org_id !== orgId || meeting.data.id !== meetingId) return false;
+  if (meeting.data.meeting_type === "client") return dailyClientMeetingSelected(db, orgId, meetingId);
   if (internal) return ["call", "instant", "team_meeting"].includes(meeting.data.meeting_type);
-  if (meeting.data.meeting_type !== "call") return false;
+  if (!pair || meeting.data.meeting_type !== "call") return false;
   const signal = await db.from("call_signals").select("meeting_id,caller_id,callee_id")
     .eq("meeting_id", meetingId).maybeSingle();
   if (signal.error) throw new DailyError("database");

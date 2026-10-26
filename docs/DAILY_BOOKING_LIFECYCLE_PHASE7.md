@@ -1,5 +1,61 @@
 # Daily booking lifecycle — Phase 7
 
+## October 26 continuation: normal client rollout candidate
+
+The normal client integration is ready for deployment. The owner applied
+`20261026000100_daily_client_rollout.sql`; six bounded read-only hosted checks
+passed for service availability and anonymous denial. Authenticated-role denial
+is covered by the local SQL tests, not a fresh hosted session. The earlier
+PGRST202 readiness result is retained as history. See
+`output/daily-migration/phase7-rollout/hosted-migration-verification.json`.
+
+New client bookings in the configured Daily org/token rollout use the shared
+private/audio backend. The new SQL captures a one-time rollout timestamp so
+replayed historical create events do not switch legacy appointments. The boundary
+is preserved on SQL reapplication. An already assigned Daily booking stays selected
+across reschedules, cancellation and retirement; it never falls back to Jitsi.
+Host selection, guest page and credential endpoint now agree on that persisted
+assignment. Admission, current UID, membership and post-mint checks remain required.
+
+The new worker function discovers assigned client resources needing recovery or
+retirement, with latest-generation, org, lease and backoff checks. Work is interleaved
+with internal and explicit targets, still capped at three total per invocation.
+The migration does not change existing booking/client records, rewrite legacy
+room IDs, alter mail timing, call a provider or activate a scheduler.
+
+A fresh real Daily API acceptance passed using candidate SQL and signed fixture
+webhooks locally: one room, replay identity, host/guest selection, actual scoped
+audio token, reschedule deletion/replacement and cancellation deletion. Both exact
+disposable provider resources were confirmed absent afterward. There were no
+media joins or emails. This is not a new actual Cal.com delivery or a hosted SQL
+acceptance; those remain separate release checks. See
+`output/daily-migration/phase7-rollout/provider-acceptance.json`.
+
+Cal.com's configured event type 7287892 was inspected read-only: its custom link
+targets `robots-helper-two.vercel.app/guest/join`. The Robots Helper message still
+uses the direct current-UID `/guest/meeting/<uid>` link. Actual received calendar
+and email contents must be checked after one controlled booking. A generic join
+link can show the existing email lookup; it is not claimed to be a booking-specific
+one-click link. No Cal.com account, event or webhook settings were modified.
+
+### Owner confirmation and release order
+
+1. Supabase project SQL Editor: run only the new incremental file linked above.
+   Reply that it succeeded or provide its non-secret error. Do not rerun the full
+   schema bundle. The agent then checks service availability and denied roles.
+2. Deploy the reviewed candidate. Existing production Daily credentials/org/token
+   settings suffice; no per-booking ID or new provider key is needed.
+3. Create one labeled QA booking, inspect its Robots Helper Client Meetings entry
+   and assigned room, then check the received guest link and host admission.
+4. Confirm audio on two real devices. Reschedule the same QA booking; verify the
+   current link/time and old-link behavior when UID changes. Cancel it and verify
+   access is unavailable and the current provider room is deleted.
+
+Final vendor/mail/media acceptance and activation of unattended scheduled recovery
+remain open until observed. Passing local tests does not close those gates.
+
+## Original October 23 implementation record
+
 October 23, 2026. Implemented behind the existing exact meeting and single-booking
 selectors. Local verification is recorded in
 `output/daily-migration/phase7/results-summary.json`. This is not a production

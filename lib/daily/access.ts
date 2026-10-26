@@ -9,8 +9,8 @@ import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import type { MeetingStatus } from "@/lib/meetings/types";
 import { DailyError } from "./api";
 import { dailyTokensEnabled, issueDailyJoin } from "./tokens";
-import { dailyBackendSelected, ensureDailyRoom, type DailyReservation } from "./rooms";
-import { dailyMemberMeetingSelected } from "./selection";
+import { ensureDailyRoom, type DailyReservation } from "./rooms";
+import { dailyClientMeetingSelected, dailyMemberMeetingSelected } from "./selection";
 
 class AccessError extends Error {
   constructor(public readonly status: number) { super("Meeting access is unavailable."); }
@@ -123,7 +123,7 @@ export async function guestDailyConference(request: Request, bookingUid: string)
       return meeting;
     };
     const meeting = await authorize();
-    if (!dailyBackendSelected(meeting.org_id, meeting.id)) throw new AccessError(404);
+    if (!await dailyClientMeetingSelected(createAdminClient(), meeting.org_id, meeting.id)) throw new AccessError(404);
     const reauthorize = async () => {
       const latest = await authorize();
       if (latest.id !== meeting.id || latest.org_id !== meeting.org_id) throw new AccessError(404);

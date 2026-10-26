@@ -44,7 +44,7 @@ export async function createCalcomTestDb() {
 
 /** Replace PostgREST transport only; all booking/transaction logic stays in SQL. */
 export function calcomSqlTransport(db: PGlite, beforeRpc?: (name: string) => { code: string } | null) {
-  const allowed=new Set(["organizations","meetings","clients","booking_type_mappings","org_members","team_members","notifications","calcom_booking_aliases"]);
+  const allowed=new Set(["organizations","meetings","clients","booking_type_mappings","org_members","team_members","notifications","calcom_booking_aliases","daily_meeting_rooms"]);
   function identifier(value:string) { if(!/^[a-z_]+$/.test(value)) throw new Error("Unsupported QA identifier"); return `"${value}"`; }
   return {
     async rpc(name:string,args:Record<string,unknown>) {

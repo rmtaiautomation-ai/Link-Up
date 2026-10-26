@@ -9,6 +9,9 @@ import { runDailyLifecycleWorker } from "@/lib/daily/lifecycle";
 import { reconcileDailyRoom } from "@/lib/daily/rooms";
 import { readGuestBooking } from "@/lib/meetings/guest";
 import { buildBookingEmail } from "@/lib/booking-email/template";
+import { dailyClientMeetingSelected, dailyMemberMeetingSelected } from "@/lib/daily/selection";
+import { getGuestConferenceAccess } from "@/lib/meetings/guest-conference";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const org="a0000000-0000-4000-8000-000000000001", foreign="a0000000-0000-4000-8000-000000000002";
 const originalUid="phase7-original-booking", uidB="phase7-rescheduled-booking", uidC="phase7-rescheduled-again";
@@ -52,7 +55,7 @@ async function reschedule(uid=uidB,prior=originalUid,offset=24){
   return deliver("BOOKING_RESCHEDULED",{...payload(uid),rescheduleUid:prior,
     startTime:new Date(Date.parse(start)+offset*3600000).toISOString(),endTime:new Date(Date.parse(end)+offset*3600000).toISOString()});
 }
-beforeAll(async()=>{db=await createDailyTestDb(true);for(const file of ["20261023000100_daily_lifecycle_worker.sql","20261023000200_daily_booking_lifecycle.sql"]){await db.exec(readFileSync(`supabase/migrations/${file}`,"utf8"));}});
+beforeAll(async()=>{db=await createDailyTestDb(true);for(const file of ["20261023000100_daily_lifecycle_worker.sql","20261023000200_daily_booking_lifecycle.sql","20261023000300_daily_internal_rollout.sql","20261026000100_daily_client_rollout.sql"]){await db.exec(readFileSync(`supabase/migrations/${file}`,"utf8"));}});
 afterAll(async()=>{await db?.close();});
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 beforeEach(async()=>{
@@ -63,6 +66,89 @@ beforeEach(async()=>{
   vi.stubEnv("DAILY_BACKEND_ORG_ID","");vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");
   vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");vi.stubEnv("DAILY_CONFERENCE_PUBLIC_ORIGIN","");
   provider=dailyProviderFixture(domain);vi.stubGlobal("fetch",provider.fetcher);tick=0;
+});
+
+function normalRollout(){vi.stubEnv("DAILY_BACKEND_ORG_ID",org);vi.stubEnv("DAILY_BOOKING_POC_ORG_ID","");vi.stubEnv("DAILY_BOOKING_POC_UID","");}
+
+test("normal booking rollout aligns webhook, host page, guest page and guarded guest token without per-ID settings",async()=>{
+  normalRollout();const id=await create();
+  const selected=transport() as unknown as Pick<SupabaseClient,"from">;
+  expect(await dailyMemberMeetingSelected(selected,org,id)).toBe(true);
+  expect(await dailyClientMeetingSelected(selected,org,id)).toBe(true);
+  expect(await getGuestConferenceAccess(originalUid)).toMatchObject({ok:false});
+  await db.query("update meetings set status='in_progress',starts_at=now(),ends_at=now()+interval '1 hour' where id=$1",[id]);
+  // Represent the admitted meeting's same schedule before provisioning access.
+  await db.exec("update daily_meeting_rooms r set source_hash=public.daily_meeting_source_hash(m) from meetings m where m.id=r.meeting_id");
+  const access=await getGuestConferenceAccess(originalUid);
+  expect(access).toMatchObject({ok:true,jwt:null,dailyEndpoint:`/api/guest/meetings/${originalUid}/conference`});
+  const response=await guestJoin(new Request("https://app.example/api/conference",{method:"POST",body:"{}"}),{params:Promise.resolve({bookingUid:originalUid})});
+  expect(response.status).toBe(200);expect(provider.tokens.at(-1)).toMatchObject({is_owner:false,permissions:{canSend:["audio"],canAdmin:false}});
+});
+
+test("normal client cancellation deletes its assigned room and blocks both guest paths",async()=>{
+  normalRollout();await create();expect((await deliver("BOOKING_CANCELLED",{uid:originalUid})).status).toBe(200);
+  expect(provider.rooms.size).toBe(0);expect(await getGuestConferenceAccess(originalUid)).toMatchObject({ok:false});
+  expect((await guestJoin(new Request("https://app.example/api/conference",{method:"POST"}),{params:Promise.resolve({bookingUid:originalUid})})).status).toBe(404);
+});
+
+test("normal reschedule recovers the assigned client generation with no UID allowlist",async()=>{
+  normalRollout();const id=await create();expect((await reschedule()).status).toBe(503);await drainCooldown();
+  expect(await runDailyLifecycleWorker(transport())).toEqual({checked:1,retired:0,pending:0});
+  expect((await current()).id).toBe(id);expect((await resources()).at(-1)).toMatchObject({generation:2,status:"ready"});
+  expect(await readGuestBooking(originalUid)).toBeNull();expect((await readGuestBooking(uidB))?.id).toBe(id);
+  expect(await dailyClientMeetingSelected(transport() as unknown as Pick<SupabaseClient,"from">,org,id)).toBe(true);
+});
+
+test("a canceled booking's duplicate create replay never recreates its room",async()=>{
+  normalRollout();await create();await deliver("BOOKING_CANCELLED",{uid:originalUid});
+  expect((await deliver("BOOKING_CREATED",payload())).status).toBe(200);expect(provider.rooms.size).toBe(0);
+  expect((await resources()).at(-1)).toMatchObject({status:"retired"});
+});
+
+test("legacy unassigned client appointment is not migrated by reschedule",async()=>{
+  // Created before normal client selection, with no exact/POC selector.
+  vi.stubEnv("DAILY_BOOKING_POC_UID","");const id=await create();expect(await resources()).toHaveLength(0);
+  normalRollout();expect((await reschedule()).status).toBe(200);expect(provider.rooms.size).toBe(0);
+  expect(await dailyMemberMeetingSelected(transport() as unknown as Pick<SupabaseClient,"from">,org,id)).toBe(false);
+});
+
+test.each(["anon","authenticated"])("%s cannot discover client cleanup work",async role=>{
+  await db.exec(`set role ${role}`);
+  try{
+    expect((await transport().rpc("list_daily_client_lifecycle_work",{p_org_id:org})).error).toHaveProperty("code","42501");
+    expect((await transport().rpc("daily_client_booking_eligible",{p_org_id:org,p_meeting_id:"00000000-0000-4000-8000-000000000000"})).error).toHaveProperty("code","42501");
+    await expect(db.query("select * from daily_client_rollout_boundary")).rejects.toHaveProperty("code","42501");
+  }
+  finally{await db.exec("reset role");}
+});
+
+test("a replayed legacy create cannot switch provider; new-booking reservation failures remain eligible",async()=>{
+  vi.stubEnv("DAILY_BOOKING_POC_UID","");const id=await create();
+  await db.query("update meetings set created_at='2020-01-01T00:00:00Z' where id=$1",[id]);normalRollout();
+  expect((await deliver("BOOKING_CREATED",payload())).status).toBe(200);expect(await resources()).toHaveLength(0);
+  const before=(await db.query("select * from daily_client_rollout_boundary")).rows;
+  await db.exec(readFileSync("supabase/migrations/20261026000100_daily_client_rollout.sql","utf8"));
+  expect((await db.query("select * from daily_client_rollout_boundary")).rows).toEqual(before);
+  const fresh=await deliver("BOOKING_CREATED",payload("fresh-normal-booking"));expect(fresh.status).toBe(200);
+  expect(await resources()).toHaveLength(1);
+});
+
+test("normal failed provisioning before a reservation recovers on duplicate delivery",async()=>{
+  normalRollout();vi.stubEnv("DAILY_API_KEY","");
+  expect((await deliver("BOOKING_CREATED",payload())).status).toBe(503);expect(await resources()).toHaveLength(0);
+  vi.stubEnv("DAILY_API_KEY","test-provider-key");
+  expect((await deliver("BOOKING_CREATED",payload())).status).toBe(200);expect(await resources()).toHaveLength(1);
+  expect((await db.query("select id from meetings")).rows).toHaveLength(1);
+});
+
+test("client cleanup discovery excludes other organizations and unassigned appointments and can be reapplied",async()=>{
+  normalRollout();const id=await create();
+  await db.query("update meetings set status='cancelled' where id=$1",[id]);
+  await drainCooldown();
+  expect((await transport().rpc("list_daily_client_lifecycle_work",{p_org_id:foreign})).data).toEqual([]);
+  expect((await transport().rpc("list_daily_client_lifecycle_work",{p_org_id:org})).data).toEqual([id]);
+  const before=await resources();await db.exec(readFileSync("supabase/migrations/20261026000100_daily_client_rollout.sql","utf8"));
+  expect(await resources()).toEqual(before);
 });
 
 test("cancel automatically deletes the exact room and blocks guest access and fresh credentials",async()=>{

@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, test, vi } from "vitest";
 const state = vi.hoisted(() => ({ read: vi.fn(), sign: vi.fn(), daily: false }));
-vi.mock("@/lib/daily/rooms", () => ({ dailyBackendSelected: () => state.daily }));
+vi.mock("@/lib/daily/selection", () => ({ dailyClientMeetingSelected: async () => state.daily }));
 vi.mock("@/lib/meetings/guest", async (original) => ({ ...await original<object>(), readGuestBooking: state.read }));
 vi.mock("@/lib/meetings/jaas-jwt", () => ({ generateJaasJwt: state.sign }));
 import { getGuestConferenceAccess } from "@/lib/meetings/guest-conference";

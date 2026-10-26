@@ -38,7 +38,8 @@ async function counts() {
 }
 const migration = () => readFileSync("supabase/migrations/20261022000200_daily_shared_backend.sql", "utf8");
 
-beforeAll(async () => { db = await createDailyTestDb(); });
+beforeAll(async () => { db = await createDailyTestDb();
+  await db.exec(readFileSync("supabase/migrations/20261023000200_daily_booking_lifecycle.sql","utf8")); });
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec("truncate organizations,clients,meetings,org_members,notifications,booking_email_jobs,booking_email_provider_events cascade");
@@ -227,7 +228,7 @@ test.each(["cancelled", "ended"])("late BOOKING_CREATED for a %s appointment doe
   await db.query("update meetings set status=$1", [status]);
   vi.stubEnv("DAILY_BOOKING_POC_UID", uid);
   const response = await deliver();
-  expect(await response.json()).toMatchObject({ success: true, dailyRoom: { status: "unavailable" } });
+  expect(await response.json()).toMatchObject({ success: true, dailyRoom: { status: "retired" } });
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
