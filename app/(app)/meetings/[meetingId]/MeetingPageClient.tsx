@@ -203,11 +203,16 @@ export function MeetingPageClient({
   };
 
   const handleLeave = async () => {
-    if (meetingType === "call" || isHost) {
+    if (terminalObserved.current) return true;
+    // Leaving an admitted client appointment disconnects only this participant.
+    // The separate End control is responsible for closing it for everyone.
+    const leavingClientMeeting = meetingType === "client" && !endConfirmed.current;
+    if (meetingType === "call" || (isHost && !leavingClientMeeting)) {
       if (!await confirmEnd()) return false;
     }
     activity.onDisconnected();
-    setEndedReason(isHost ? "host_ended" : "user_left");
+    if (leavingClientMeeting) setIsAutoClosing(false);
+    setEndedReason(leavingClientMeeting ? "user_left" : isHost ? "host_ended" : "user_left");
     setMeetingEnded(true);
     return true;
   };
@@ -228,12 +233,12 @@ export function MeetingPageClient({
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight mb-2">
-            {endedReason === "expired" ? "Meeting Expired" : isHostEnded ? "Meeting Ended by Host" : "Meeting Concluded"}
+            {endedReason === "expired" ? "Meeting Expired" : isHostEnded ? "Meeting Ended by Host" : meetingType === "client" ? "You left the meeting" : "Meeting Concluded"}
           </h1>
           <p className="text-slate-400 text-base mb-6 leading-relaxed">
             {endedReason === "expired" ? "The scheduled time has passed and recent conference activity could not be verified." : isHostEnded
               ? "The host has concluded this meeting for all participants."
-              : "You have left the meeting."}
+              : meetingType === "client" ? "You have left the audio. You can rejoin while this meeting is still active." : "You have left the meeting."}
           </p>
 
           {cleanupPending && <div className="mb-6 w-full rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
@@ -279,6 +284,10 @@ export function MeetingPageClient({
 
           {/* Action buttons */}
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
+            {meetingType === "client" && endedReason === "user_left" && <a
+              href={`/meetings/${encodeURIComponent(meetingId)}`}
+              className="w-full flex-1 rounded-xl bg-blue-700 hover:bg-blue-600 px-5 py-3 text-center font-semibold text-white"
+            >Rejoin meeting</a>}
             <button
               type="button"
               onClick={tryCloseTab}

@@ -1,5 +1,25 @@
 # Daily booking lifecycle — Phase 7
 
+## Client host Leave correction
+
+The owner clarified that the client saw **Meeting unavailable** after the host
+clicked **Leave meeting**. The page incorrectly called `endMeeting` for every
+host departure, so the client correctly reacted to an unintended terminal state.
+The correction separates Leave from End for client appointments: Leave unmounts
+only the departing member's audio, keeps the appointment active, and offers a
+normal document link back through the guarded meeting page. The left screen does
+not automatically close before reentry. A subsequent terminal update removes
+the rejoin offer. Explicit End retains terminal-state and provider-cleanup behavior.
+Direct-call and internal host Leave semantics are unchanged by this client fix.
+
+The new host/client regression reproduced the unintended End before the fix.
+Afterward, 43 tests across five affected suites passed, along with typecheck,
+scoped ESLint and production build. These are simulated UI/status boundaries,
+not a new human media check. Host Leave → client stays connected → host rejoins
+needs a fresh production confirmation after deployment; the earlier broad owner
+acceptance does not establish that corrected host-specific case. No SQL or new
+environment setting is needed for this correction.
+
 ## October 26 continuation: normal client rollout deployed
 
 The normal client integration is deployed in production at commit `8d6b017`.
