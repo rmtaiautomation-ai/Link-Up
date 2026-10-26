@@ -62,6 +62,19 @@ test("active meetings and recent overrun heartbeats are retained; suspension exp
   // Cleanup changes provider metadata, never bulk-ends historical app records.
   expect((await db.query<{status:string}>("select status from meetings where id=$1",[id])).rows[0]!.status).toBe("active");
 });
+
+test("an admitted client heartbeat preserves an overrun without a connected host, then expires after activity stops",async()=>{
+  const id=await seed("client");
+  vi.stubEnv("DAILY_BACKEND_MEETING_IDS","");vi.stubEnv("DAILY_CONFERENCE_TOKENS_ENABLED","true");
+  await db.query("update meetings set status='in_progress',ends_at=now()-interval '3 minutes',last_activity_at=now()-interval '30 seconds' where id=$1",[id]);
+  // Represent elapsed time on the original schedule, not a source-changing reschedule.
+  await db.exec("update daily_meeting_rooms r set source_hash=public.daily_meeting_source_hash(m) from meetings m where m.id=r.meeting_id");
+  expect(await runDailyLifecycleWorker(transport())).toEqual({checked:0,retired:0,pending:0});
+  expect((await room(id)).status).toBe("ready");expect(provider.rooms.size).toBe(1);
+  await db.query("update meetings set last_activity_at=now()-interval '120 seconds' where id=$1",[id]);
+  expect(await runDailyLifecycleWorker(transport())).toEqual({checked:1,retired:1,pending:0});
+  expect((await db.query<{status:string}>("select status from meetings where id=$1",[id])).rows[0]!.status).toBe("in_progress");
+});
 test("late heartbeat between discovery and claim keeps a legitimate overrun alive", async () => {
   const id=await seed();
   await db.query("update meetings set ends_at=now()-interval '3 minutes',last_activity_at=null where id=$1",[id]);

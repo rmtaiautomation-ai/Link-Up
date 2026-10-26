@@ -1,9 +1,10 @@
 # Robots Helper — combined Daily implementation plan
 
-Prepared October 22, 2026; updated October 26, 2026 (Asia/Manila). Version 1.10.
+Prepared October 22, 2026; updated October 26, 2026 (Asia/Manila). Version 2.1.
 
-**Current position: normal internal Daily calling is deployed; Phase 7 client
-rollout is deployed and actual Cal.com create/reschedule/cancel acceptance passed.**
+**Current position: internal/client Daily calling is deployed; Phase 8 scheduled
+recovery is activated and passed real timer/provider acceptance. Overall Phase 8
+verification remains open for billing/manual evidence and unrelated Drive tests.**
 Phases 1–4 retain their dated evidence. Phases 5–6 now include owner-reported
 Mike/Rommel production audio, leave/rejoin and End checks, plus deployed automatic
 entry, preparation/preloading, caller feedback and responsive End improvements.
@@ -21,8 +22,34 @@ Both exact provider room generations were confirmed deleted after cancellation.
 Replacement recovered after the initial 35-second check, without manual repair;
 this is eventual recovery rather than immediate availability. Received mail and
 human host/client audio remain unverified for this client rollout.
-Scheduled unattended recovery, final usage review and full migration closure
-remain pending. See [current Phase 7 details](DAILY_BOOKING_LIFECYCLE_PHASE7.md)
+The owner confirmed new-client Daily routing, two-way audio and both-side rejoin,
+including a deployed correction separating client-host Leave from End. The original
+Cal.com confirmation email's booking details were accepted from an owner screenshot.
+Saved calendar/reschedule message contents and post-End link reentry were not
+independently inspected in that report.
+
+Phase 8 adds protected scheduler dispatch/HTTP diagnostics and a read-only aggregate
+session-usage estimate. Vercel's permanent cron secret is owner-configured; a bounded
+authorized production request returned 200 with no pending work. The new Supabase
+dispatch migration and Vault setup are owner-applied, and actual distinct successful
+minute requests were observed. One labelled QA resource with no media joins was
+preserved while active and deleted by a later scheduled request after End (Daily
+GET 404); its ended history remains. Local extension stubs are separate evidence.
+The owner Overview image confirms 26 sessions and 186 of 10,000 included minutes
+used, reset Nov 01, and zero displayed recording/streaming usage. It does not
+establish charges or the billed audio/video category.
+The full automated baseline passed 1,155 of 1,156 tests; its one unrelated real
+Drive test could not refresh the existing Google credential. Retain that failure,
+and do not weaken the test or claim a complete green regression. The configured
+browser suite passed 115 of 118 cases; its three failures concern Drive-dependent
+file/voice uploads and the real Drive OAuth preflight. Typecheck, zero-warning
+repository lint and production build passed. Focused Phase 8 tests passed 60/60,
+overlapping baseline lifecycle tests; do not sum counts. Detailed outcomes remain
+in the Phase 8 evidence.
+
+Final billing/manual review and full migration closure remain pending.
+See [Phase 8 operations](DAILY_OPERATIONS_PHASE8.md),
+[current Phase 7 details](DAILY_BOOKING_LIFECYCLE_PHASE7.md)
 and [deployed internal behavior](DAILY_INTERNAL_ROLLOUT.md). Later sections retain
 historical implementation instructions; this dated status takes precedence.
 
