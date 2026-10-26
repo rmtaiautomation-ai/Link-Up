@@ -1,8 +1,9 @@
 # Daily booking lifecycle — Phase 7
 
-## October 26 continuation: normal client rollout candidate
+## October 26 continuation: normal client rollout deployed
 
-The normal client integration is ready for deployment. The owner applied
+The normal client integration is deployed in production at commit `8d6b017`.
+The owner applied
 `20261026000100_daily_client_rollout.sql`; six bounded read-only hosted checks
 passed for service availability and anonymous denial. Authenticated-role denial
 is covered by the local SQL tests, not a fresh hosted session. The earlier
@@ -27,9 +28,23 @@ A fresh real Daily API acceptance passed using candidate SQL and signed fixture
 webhooks locally: one room, replay identity, host/guest selection, actual scoped
 audio token, reschedule deletion/replacement and cancellation deletion. Both exact
 disposable provider resources were confirmed absent afterward. There were no
-media joins or emails. This is not a new actual Cal.com delivery or a hosted SQL
-acceptance; those remain separate release checks. See
+media joins or emails in that local/provider check. See
 `output/daily-migration/phase7-rollout/provider-acceptance.json`.
+
+A separate production acceptance then passed through Cal.com's actual API and
+the existing automatic production webhook: create, reschedule with the same
+internal meeting/client, old provider room deletion, replacement generation,
+and cancellation. The booking UID rotated. Replacement recovered automatically
+after the initial 35-second observation window, without manual reconciliation
+or database timestamp changes. This confirms eventual recovery, not immediate
+reschedule availability or a running scheduler. Cancellation denied the guest
+credential endpoint with 404, left no pending reminder jobs, and both exact Daily
+room generations were verified absent. The labeled QA booking is cancelled;
+normal booking/history records remain. See
+`output/daily-migration/phase7-rollout/vendor-production-acceptance.json`.
+
+The deployment and public login/access smoke checks passed. Actual voice quality
+and received email/calendar contents were not inspected in this production run.
 
 Cal.com's configured event type 7287892 was inspected read-only: its custom link
 targets `robots-helper-two.vercel.app/guest/join`. The Robots Helper message still
@@ -38,21 +53,24 @@ and email contents must be checked after one controlled booking. A generic join
 link can show the existing email lookup; it is not claimed to be a booking-specific
 one-click link. No Cal.com account, event or webhook settings were modified.
 
-### Owner confirmation and release order
+### Owner confirmation in the deployed app
 
-1. Supabase project SQL Editor: run only the new incremental file linked above.
-   Reply that it succeeded or provide its non-secret error. Do not rerun the full
-   schema bundle. The agent then checks service availability and denied roles.
-2. Deploy the reviewed candidate. Existing production Daily credentials/org/token
-   settings suffice; no per-booking ID or new provider key is needed.
-3. Create one labeled QA booking, inspect its Robots Helper Client Meetings entry
-   and assigned room, then check the received guest link and host admission.
-4. Confirm audio on two real devices. Reschedule the same QA booking; verify the
-   current link/time and old-link behavior when UID changes. Cancel it and verify
-   access is unavailable and the current provider room is deleted.
+1. Create a fresh labeled client booking through Cal.com. Open Robots Helper →
+   Meetings → Client Meetings as an admin or assigned team member. The automated
+   acceptance booking is already cancelled and cannot be used for a voice check.
+2. Use **Copy Guest Link** on the booking card and open it on a separate device or
+   browser as the client. When the client is waiting, the authorized host selects
+   **Admit & Join Meeting**. Verify both sides hear each other, then leave/rejoin
+   and End meeting. Client audio still uses its guarded join control.
+3. Check received mail/calendar contents separately. Robots Helper's existing
+   five-hour mail schedule is unchanged; this test does not claim immediate mail
+   receipt. The generic Cal.com location can show the existing email lookup.
+4. Existing production Daily credentials/org/token settings suffice; no
+   per-booking ID or new provider key is needed. Do not rerun applied migrations.
 
-Final vendor/mail/media acceptance and activation of unattended scheduled recovery
-remain open until observed. Passing local tests does not close those gates.
+Actual vendor lifecycle acceptance is complete for this labeled QA run. Human
+mail/media acceptance, unattended scheduled recovery activation and usage/billing
+review remain open. The successful webhook retry does not activate the scheduler.
 
 ## Original October 23 implementation record
 

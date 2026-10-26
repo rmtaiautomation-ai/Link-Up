@@ -1,9 +1,9 @@
 # Robots Helper — combined Daily implementation plan
 
-Prepared October 22, 2026; updated October 26, 2026 (Asia/Manila). Version 1.9.
+Prepared October 22, 2026; updated October 26, 2026 (Asia/Manila). Version 1.10.
 
 **Current position: normal internal Daily calling is deployed; Phase 7 client
-rollout has passed local/provider tests and hosted migration checks, pending deployment.**
+rollout is deployed and actual Cal.com create/reschedule/cancel acceptance passed.**
 Phases 1–4 retain their dated evidence. Phases 5–6 now include owner-reported
 Mike/Rommel production audio, leave/rejoin and End checks, plus deployed automatic
 entry, preparation/preloading, caller feedback and responsive End improvements.
@@ -14,9 +14,13 @@ aligns normal client webhook, host and guest selection and adds assigned-client
 worker discovery with a durable rollout boundary. Its new migration
 `20261026000100_daily_client_rollout.sql` is owner-applied; six bounded read-only
 hosted availability/anonymous denial checks passed. A fresh real Daily
-API acceptance passed with local candidate SQL and signed fixture delivery,
-including reschedule/cancel deletion and exact provider cleanup; this does not
-claim actual vendor delivery, received mail or human audio.
+API acceptance passed with local candidate SQL and signed fixture delivery.
+Production commit `8d6b017` then passed actual Cal.com API/automatic webhook
+create, reschedule, replacement and cancellation against hosted SQL and Daily.
+Both exact provider room generations were confirmed deleted after cancellation.
+Replacement recovered after the initial 35-second check, without manual repair;
+this is eventual recovery rather than immediate availability. Received mail and
+human host/client audio remain unverified for this client rollout.
 Scheduled unattended recovery, final usage review and full migration closure
 remain pending. See [current Phase 7 details](DAILY_BOOKING_LIFECYCLE_PHASE7.md)
 and [deployed internal behavior](DAILY_INTERNAL_ROLLOUT.md). Later sections retain
@@ -61,7 +65,7 @@ of a person's identity.
 | Shared backend verification | 271 tests across 11 suites pass. One bounded real Daily API acceptance passes: signed local webhook/local SQL, create/get/replay/fixed-policy update/retire, confirmed cleanup. No conference join or actual Cal.com vendor delivery in that check. |
 | Audio/token verification | Phase 3 issues scoped non-owner tokens; controlled real Chromium SDK joins verify two-party remote audio tracks, no camera/screen capture requests and rejected anonymous/wrong-room/tampered/expired tokens. The production meeting tab, human audio quality and provider billing classification remain pending. |
 | Hosted shared/audio schema | Both migrations available after owner application; 11 actual hosted checks pass, including authenticated RLS, service-only grants, independent concurrent claims, actual Daily token issuance, removal/cancellation/source-change fences and cleanup. No conference joins in this hosted run. |
-| Production app | Internal Daily calling and UI improvements deployed. Client rollout candidate pending its October 26 migration/deployment. |
+| Production app | Internal Daily calling and UI improvements deployed. Client rollout `8d6b017` deployed after the October 26 migration; actual vendor lifecycle and cleanup passed. Client human audio/mail confirmation remains open. |
 
 The prior trial is useful feasibility evidence. It does not certify the final
 app's permission enforcement, billing classification or booking automation.
