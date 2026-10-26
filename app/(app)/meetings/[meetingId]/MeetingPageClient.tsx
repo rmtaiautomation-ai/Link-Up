@@ -223,12 +223,9 @@ export function MeetingPageClient({
     const isHostEnded = endedReason === "host_ended";
 
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white relative overflow-hidden">
-        {/* Soft background ambient gradient */}
-        <div className="absolute inset-0 bg-radial from-slate-900/60 via-slate-950 to-slate-950 pointer-events-none" />
-
-        <div className="relative z-10 max-w-md w-full flex flex-col items-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-red-500/10 text-red-400 mb-6 border border-red-500/20 shadow-lg shadow-red-950/30 animate-in zoom-in-95">
+      <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#090f1d] p-6 text-center text-white">
+        <div className="relative z-10 flex w-full max-w-xl flex-col items-center rounded-2xl border border-slate-700/80 bg-[#141e30] p-6 sm:p-10">
+          <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-red-400/30 bg-red-500/10 text-red-300">
             <PhoneIcon width={36} height={36} className="rotate-[135deg]" />
           </div>
 
@@ -254,7 +251,7 @@ export function MeetingPageClient({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-slate-300">
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping"></span>
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                   </span>
                   <span>
@@ -310,7 +307,7 @@ export function MeetingPageClient({
     );
   }
 
-  if (ending) return <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+  if (ending) return <div className="flex min-h-dvh flex-col items-center justify-center bg-[#090f1d] p-6 text-center text-white">
     <div aria-hidden="true" className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-500/10 text-red-400 motion-safe:animate-pulse"><PhoneIcon width={36} height={36} className="rotate-[135deg]" /></div>
     <h1 className="mb-3 text-3xl font-semibold">{endError ? "Could not confirm meeting end" : "Ending meeting…"}</h1>
     {endError ? <><p role="alert" className="mb-6 max-w-md text-red-300">{endError}</p>

@@ -1,0 +1,174 @@
+{
+  "scope": "Local browser rendering of production presentation components with static participant fixtures; no provider calls or media joins",
+  "results": [
+    {
+      "fixture": "desktop-three",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": false,
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "width": 203.09375,
+          "height": 53.890625,
+          "inViewport": true
+        },
+        {
+          "name": "Leave meeting",
+          "width": 180.09375,
+          "height": 51.890625,
+          "inViewport": true
+        },
+        {
+          "name": "End meeting",
+          "width": 135.078125,
+          "height": 53.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    },
+    {
+      "fixture": "phone-three",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": true,
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "width": 104.03125,
+          "height": 53.890625,
+          "inViewport": true
+        },
+        {
+          "name": "Leave meeting",
+          "width": 111.046875,
+          "height": 51.890625,
+          "inViewport": true
+        },
+        {
+          "name": "End meeting",
+          "width": 135.078125,
+          "height": 53.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    },
+    {
+      "fixture": "small-phone-eight",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": true,
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "width": 104.03125,
+          "height": 53.890625,
+          "inViewport": true
+        },
+        {
+          "name": "Leave meeting",
+          "width": 111.046875,
+          "height": 51.890625,
+          "inViewport": true
+        },
+        {
+          "name": "End meeting",
+          "width": 135.078125,
+          "height": 53.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    },
+    {
+      "fixture": "desktop-one",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": false,
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "width": 203.09375,
+          "height": 53.890625,
+          "inViewport": true
+        },
+        {
+          "name": "Leave meeting",
+          "width": 180.09375,
+          "height": 51.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    },
+    {
+      "fixture": "phone-connecting",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": false,
+      "buttons": [
+        {
+          "name": "Leave meeting",
+          "width": 111.046875,
+          "height": 51.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    },
+    {
+      "fixture": "desktop-eight",
+      "horizontalOverflow": false,
+      "footerInViewport": true,
+      "stageScrollable": true,
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "width": 203.09375,
+          "height": 53.890625,
+          "inViewport": true
+        },
+        {
+          "name": "Leave meeting",
+          "width": 180.09375,
+          "height": 51.890625,
+          "inViewport": true
+        },
+        {
+          "name": "End meeting",
+          "width": 135.078125,
+          "height": 53.890625,
+          "inViewport": true
+        }
+      ],
+      "focus": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "passed": true
+    }
+  ],
+  "passed": true
+}

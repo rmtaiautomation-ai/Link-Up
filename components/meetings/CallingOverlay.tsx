@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cancelCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
 import { CallingPlaceholder } from "./CallingPlaceholder";
+import { meetingButton } from "./MeetingPresentation";
 
 export function CallingOverlay({ meetingId }: { meetingId: string }) {
   const router = useRouter();
@@ -154,10 +155,10 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
   }, [meetingId, router, returnTo]);
 
   if (!signal) return (
-    <div className="absolute inset-0 z-50 flex flex-col rounded-lg bg-slate-900">
+    <div className="absolute inset-0 z-50 flex flex-col bg-[#090f1d]">
       {signalUnavailable ? <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center text-white">
         <p>Could not load this call. Check your connection and try again.</p>
-        <button className="rounded-full bg-slate-700 px-8 py-3" onClick={() => router.refresh()}>Try again</button>
+        <button className={`${meetingButton} border border-slate-600 bg-slate-800 hover:bg-slate-700`} onClick={() => router.refresh()}>Try again</button>
       </div> : <CallingPlaceholder />}
     </div>
   );
@@ -173,14 +174,14 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
   };
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-900 text-white backdrop-blur-md rounded-lg">
-      <div className="flex h-32 w-32 items-center justify-center rounded-full bg-blue-600/20 mb-8 animate-pulse">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 font-bold text-4xl shadow-xl">
+    <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#090f1d] p-6 text-center text-white">
+      <div className="mb-8 flex h-36 w-36 items-center justify-center rounded-full border border-blue-400/20 bg-blue-500/10 motion-safe:animate-pulse">
+        <div className="flex h-28 w-28 items-center justify-center rounded-full bg-blue-600 text-5xl font-medium">
           {calleeName.charAt(0).toUpperCase()}
         </div>
       </div>
       
-      <h2 className="text-2xl font-semibold mb-2">Calling {calleeName}...</h2>
+      <h2 className="mb-2 max-w-lg text-2xl font-semibold tracking-tight wrap-anywhere">Calling {calleeName}...</h2>
       
       <p className="text-slate-400 mb-12">
         {signal.status === "declined" && "Call declined"}
@@ -193,7 +194,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
         <button
           onClick={handleCancel}
           disabled={isCancelling}
-          className="rounded-full bg-red-600 px-8 py-3 font-medium hover:bg-red-500 transition-colors"
+          className={`${meetingButton} bg-red-600 px-8 text-white hover:bg-red-500`}
         >
           {isCancelling ? "Cancelling..." : "Cancel"}
         </button>
@@ -210,7 +211,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
             window.close();
             router.replace(returnTo as Route);
           }}
-          className="rounded-full bg-slate-700 px-8 py-3 font-medium hover:bg-slate-600 transition-colors cursor-pointer"
+          className={`${meetingButton} border border-slate-600 bg-slate-800 px-8 hover:bg-slate-700`}
         >
           Close Tab
         </button>

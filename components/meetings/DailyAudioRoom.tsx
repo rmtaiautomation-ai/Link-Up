@@ -5,6 +5,8 @@ import type { DailyParticipant } from "@daily-co/daily-js";
 import type { createDailyAudioCall, DailyJoinCredential } from "@/lib/daily/audio-client";
 import { MeetingConnecting } from "./MeetingConnecting";
 import { loadDailyAudio, preloadDailyAudio } from "@/lib/daily/preload";
+import { MicrophoneIcon } from "@/components/icons";
+import { MeetingHeader, MeetingParticipant, MeetingToolbar, meetingButton } from "./MeetingPresentation";
 
 export type DailyAudioRoomProps = {
   endpoint: string;
@@ -24,7 +26,7 @@ function RemoteAudio({ track }: { track: MediaStreamTrack }) {
     void audio.play().catch(() => setBlocked(true));
     return () => { audio.pause(); audio.srcObject = null; };
   }, [track]);
-  return <><audio ref={ref} autoPlay />{blocked && <button className="min-h-11 rounded border p-3" onClick={() => {
+  return <><audio ref={ref} autoPlay />{blocked && <button className={`${meetingButton} border border-blue-400 text-blue-200 hover:bg-blue-500/10`} onClick={() => {
     void ref.current?.play().then(() => setBlocked(false)).catch(() => {});
   }}>Enable meeting audio</button>}</>;
 }
@@ -120,25 +122,23 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
     } catch { setError("Could not finish leaving the meeting. Please try again."); }
     finally { setBusy(false); }
   };
-  return <section aria-label="Audio meeting" className="flex h-full flex-col overflow-auto bg-slate-950 p-6 text-white">
-    {connecting ? <MeetingConnecting slow={slow} /> : <>
-      <h1 className="text-2xl font-semibold">Audio meeting</h1>
-      <p role="status" className="my-4 text-base">{status}</p>
-    </>}
-    {error && <p role="alert" className="mb-4 rounded bg-red-950 p-4">{error}</p>}
-    {joined && <ul aria-label="Participants" className="flex-1 space-y-3">
-      {participants.map(p => <li key={p.session_id} className="rounded bg-slate-900 p-4">
-        {p.user_name || "Participant"}{p.local ? " (you)" : ""}
-        {!p.local && p.tracks.audio.persistentTrack && <RemoteAudio track={p.tracks.audio.persistentTrack} />}
-      </li>)}
-    </ul>}
-    <div className="mt-6 flex flex-wrap gap-3">
-      {!joined && !connecting && <button disabled={busy} className="min-h-11 rounded bg-blue-700 px-5 py-3 disabled:opacity-50" onClick={() => setAttempt(n => n + 1)}>{joinAttempt ? "Try again" : "Join audio meeting"}</button>}
-      {joined && <button disabled={busy} aria-pressed={muted} className="min-h-11 rounded border px-5 py-3" onClick={() => {
-        try { callRef.current?.setMuted(!muted); setMuted(!muted); } catch { setError("Could not change your microphone. Please try again."); }
-      }}>{muted ? "Unmute microphone" : "Mute microphone"}</button>}
-      <button disabled={busy} className="min-h-11 rounded bg-red-700 px-5 py-3" onClick={() => void leave(false)}>Leave meeting</button>
-      {props.controls?.isHost && <button disabled={busy} className="min-h-11 rounded border px-5 py-3" onClick={() => void leave(true)}>End meeting</button>}
+  return <section aria-label="Audio meeting" className="flex h-full min-h-0 flex-col overflow-hidden bg-[#090f1d] text-white">
+    <MeetingHeader status={connecting ? undefined : status} connected={joined} />
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-8 sm:py-8">
+      {error && <p role="alert" className="mx-auto mb-6 w-full max-w-3xl rounded-xl border border-red-400/40 bg-red-950/70 p-4 text-base leading-relaxed text-red-100">{error}</p>}
+      {connecting ? <MeetingConnecting slow={slow} /> : joined ? <ul aria-label="Participants" className={`mx-auto my-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4 sm:gap-5 ${participants.length === 1 ? "max-w-xl" : participants.length === 2 ? "max-w-5xl" : "max-w-7xl"}`}>
+        {participants.map(p => <MeetingParticipant key={p.session_id} name={p.user_name || "Participant"} local={p.local}>
+          {!p.local && p.tracks.audio.persistentTrack && <RemoteAudio track={p.tracks.audio.persistentTrack} />}
+        </MeetingParticipant>)}
+      </ul> : <div className="m-auto flex max-w-md flex-col items-center px-4 py-10 text-center">
+        <span aria-hidden="true" className="mb-6 flex h-24 w-24 items-center justify-center rounded-full border border-slate-700 bg-slate-800/60 text-blue-300"><MicrophoneIcon width={36} height={36} /></span>
+        <h2 className="text-2xl font-semibold tracking-tight">{joinAttempt ? "Let’s reconnect" : "Your audio meeting"}</h2>
+        <p className="mt-3 text-base leading-relaxed text-slate-400">{joinAttempt ? "Try again when you’re ready to return to the conversation." : "Join when you’re ready to talk."}</p>
+      </div>}
     </div>
+    <MeetingToolbar joined={joined} connecting={connecting} muted={muted} busy={busy} retry={Boolean(joinAttempt)} isHost={Boolean(props.controls?.isHost)}
+      onJoin={() => setAttempt(n => n + 1)} onMute={() => {
+        try { callRef.current?.setMuted(!muted); setMuted(!muted); } catch { setError("Could not change your microphone. Please try again."); }
+      }} onLeave={() => void leave(false)} onEnd={() => void leave(true)} />
   </section>;
 }
