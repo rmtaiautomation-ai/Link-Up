@@ -1,0 +1,17 @@
+{
+  "acceptedOnLocalDate": "2026-10-27",
+  "timezone": "Asia/Manila",
+  "recordedAt": "2026-10-26T16:15:55.185Z",
+  "source": "Owner scope clarification and supplied Daily Overview/billing portal images",
+  "phase8AcceptedInAgreedScope": true,
+  "decisions": {
+    "newBookings": "New incoming bookings use Daily and work as confirmed by owner",
+    "oldBookings": "Historical Jitsi test bookings; no backfill or fix requested",
+    "media": "Audio-only calls; no recording feature work requested",
+    "usage": "Overview totals and 10000 included participant-minutes accepted",
+    "billing": "Current estimated payment US$0.00; next billing date 2026-10-31; no further billing acceptance checks requested",
+    "groupCall": "Final three-person in-app call owner-confirmed",
+    "drive": "Text-to-document saving owner-confirmed; chat attachment transfer outside this work"
+  },
+  "boundaries": "Preserve failed out-of-scope automated attachment checks. Billing screenshot is an estimate, not a final future invoice; category list does not prove video or recording use."
+}

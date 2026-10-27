@@ -1,0 +1,291 @@
+{
+  "scope": "Actual React meeting components in Chromium with a simulated provider, synthetic canvas screen tracks and no microphone/screen capture requests or provider calls; not live Daily screen delivery",
+  "results": [
+    {
+      "fixture": "desktop-presenter",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Stop sharing",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        },
+        {
+          "name": "End meeting",
+          "visible": true,
+          "height": 53.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "desktop-receiver",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Share screen",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "phone-receiver",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Share screen",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "small-phone-presenter",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Stop sharing",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        },
+        {
+          "name": "End meeting",
+          "visible": true,
+          "height": 53.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "tablet-receiver",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Share screen",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        },
+        {
+          "name": "End meeting",
+          "visible": true,
+          "height": 53.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "unsupported-browser-receiver",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Share screen",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": false,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    },
+    {
+      "fixture": "desktop-multiple-shares",
+      "noAutoShare": true,
+      "horizontalOverflow": false,
+      "footerVisible": true,
+      "videos": [
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        },
+        {
+          "width": 1280,
+          "height": 720,
+          "muted": true,
+          "inline": true
+        }
+      ],
+      "buttons": [
+        {
+          "name": "Mute microphone",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Share screen",
+          "visible": true,
+          "height": 53.890625
+        },
+        {
+          "name": "Leave meeting",
+          "visible": true,
+          "height": 51.890625
+        },
+        {
+          "name": "End meeting",
+          "visible": true,
+          "height": 53.890625
+        }
+      ],
+      "keyboardFocus": true,
+      "shareAvailable": true,
+      "screenCleared": true,
+      "leaveOrEndDisconnected": true,
+      "errors": [],
+      "passed": true
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,86 @@
+{
+  "localDate": "2026-10-27",
+  "phase": 2,
+  "status": "Implemented and verified locally; not deployed",
+  "scope": "Sharing controls and screen-video display; shared across Daily member and guest meeting paths",
+  "regression": {
+    "passed": 344,
+    "failed": 0,
+    "total": 344,
+    "files": 16
+  },
+  "browser": {
+    "scenarios": 7,
+    "passed": true,
+    "scope": "Actual React meeting components in Chromium with a simulated provider, synthetic canvas screen tracks and no microphone/screen capture requests or provider calls; not live Daily screen delivery"
+  },
+  "quality": {
+    "typecheck": "passed",
+    "scopedLint": "passed",
+    "productionBuild": "passed"
+  },
+  "realDailyMediaJoins": 0,
+  "realScreenCaptureRequests": 0,
+  "productionDeployment": false,
+  "attachmentCodeChanged": false,
+  "credentialsScan": {
+    "files": 13,
+    "matches": []
+  },
+  "brokenLocalLinks": [],
+  "sourceHashes": [
+    {
+      "file": "components/meetings/DailyAudioRoom.tsx",
+      "sha256": "ca1a9b97e2be2348db03a6302d2a068d27189bb545b986cc4e7617416a940b7c"
+    },
+    {
+      "file": "components/meetings/MeetingPresentation.tsx",
+      "sha256": "1e0fa6b5d86da417c54d909c1a1ed3554b264157ab78e6d9752d6071ec6bd9f6"
+    },
+    {
+      "file": "components/meetings/MeetingScreenShare.tsx",
+      "sha256": "32c55e4341e3b89d4f87e226be26a4a9e2d86f0c4973845b77bdf71f2ac3b38a"
+    },
+    {
+      "file": "tests/policy/daily-audio-room.test.tsx",
+      "sha256": "32aa010dba51136e30804ff027e1b92d4e89d0664c8bfe145abaff7fc28f4299"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/browser-checks.json",
+      "sha256": "65d8f3b52738f9724572399a9fef1966a8610cf3ae7ba6d093944908f9a281f7"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/desktop-multiple-shares.png",
+      "sha256": "6eac5775c303b5bc7462b32a0fa94c2e6455da4e87f69931d9fe3ffd8e96e789"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/desktop-presenter.png",
+      "sha256": "a6d6f3c531396b03b73e71148abdd34faf5fa955e87beeb1ab440fa90a234fb4"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/desktop-receiver.png",
+      "sha256": "89eef8494c4b0c58769b1560706fa7156dfee63201dc442b86562f7df2e52547"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/phone-receiver.png",
+      "sha256": "ab5ece50e9c5236243fd00203a8be27a798b197e68b6b06d45e8c6360fbaab85"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/README.md",
+      "sha256": "bc17756b4cc4ccc310de08543b46cc89c179f0b228cf2652e86bd7484a2ec2cc"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/small-phone-presenter.png",
+      "sha256": "dc90edf35e0935623c39c04bd81013a80f496803b4cf55d26514ddf81ad59cc6"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/tablet-receiver.png",
+      "sha256": "9bf934cae2cc1f63ddd603ec6772654618dcf819344e7ea0abbba2dab624d297"
+    },
+    {
+      "file": "output/daily-screen-sharing/phase2/unsupported-browser-receiver.png",
+      "sha256": "cedea6882dce26d35492825b23a3d3c67063b9237651b39c332c3ad20a15e0cd"
+    }
+  ],
+  "passed": true
+}

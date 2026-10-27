@@ -1,0 +1,47 @@
+{
+  "at": "2026-10-26T14:15:51.986Z",
+  "scope": "Read-only random absent org/meeting, no booking/provider writes",
+  "migration": "20261026000100_daily_client_rollout.sql",
+  "passed": true,
+  "checks": [
+    {
+      "function": "daily_client_booking_eligible",
+      "role": "service_role",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "function": "daily_client_booking_eligible",
+      "role": "anon",
+      "passed": true,
+      "errorCode": "42501"
+    },
+    {
+      "function": "list_daily_client_lifecycle_work",
+      "role": "service_role",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "function": "list_daily_client_lifecycle_work",
+      "role": "anon",
+      "passed": true,
+      "errorCode": "42501"
+    },
+    {
+      "table": "daily_client_rollout_boundary",
+      "role": "service_role",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "table": "daily_client_rollout_boundary",
+      "role": "anon",
+      "passed": true,
+      "errorCode": "42501"
+    }
+  ],
+  "limits": [
+    "Hosted authenticated denial not rerun; tested with actual SQL locally"
+  ]
+}

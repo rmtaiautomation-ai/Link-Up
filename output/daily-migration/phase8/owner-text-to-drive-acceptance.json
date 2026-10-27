@@ -1,0 +1,8 @@
+{
+  "recordedAt": "2026-10-26T16:08:17.122Z",
+  "source": "Owner confirmation in this conversation",
+  "scope": "Convert chat sentences/text into a document and save it to Google Drive",
+  "result": "Owner confirms this feature is working",
+  "scopeDecision": "Chat file/JPG transfer and receiver attachment display are outside the current requested work",
+  "note": "Preserve prior attachment/voice-upload regression failures; do not relabel them as passing or infer the local Google refresh credentials are valid."
+}

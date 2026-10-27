@@ -1,0 +1,33 @@
+{
+  "at": "2026-10-26T15:24:06.262Z",
+  "scope": "Read-only metadata and up to five ready Daily room configurations; no media joins or changes",
+  "metadataRows": 20,
+  "counts": {
+    "retired": 20
+  },
+  "checks": [],
+  "notVerified": "Actual billed category or account add-on subscriptions",
+  "retiredRoomChecks": [
+    {
+      "httpStatus": 404,
+      "providerResourceAbsent": true
+    },
+    {
+      "httpStatus": 404,
+      "providerResourceAbsent": true
+    },
+    {
+      "httpStatus": 404,
+      "providerResourceAbsent": true
+    },
+    {
+      "httpStatus": 404,
+      "providerResourceAbsent": true
+    },
+    {
+      "httpStatus": 404,
+      "providerResourceAbsent": true
+    }
+  ],
+  "readyRoomPolicyCheck": "No ready rooms existed in this org at inspection time; no fresh configuration pass claimed"
+}

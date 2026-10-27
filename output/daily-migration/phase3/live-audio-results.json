@@ -1,0 +1,74 @@
+{
+  "scope": "local_candidate_sql_real_daily_sdk_synthetic_audio",
+  "checksPassed": true,
+  "observedRoomPolicy": {
+    "privacy": "private",
+    "recording": "",
+    "permissions": {
+      "canSend": [
+        "audio"
+      ],
+      "canAdmin": false
+    },
+    "camera": true,
+    "screen": false
+  },
+  "noCredentialInPageUrlOrWebStorage": true,
+  "syntheticTwoPartyAudioTracks": true,
+  "joinedParticipants": 2,
+  "localPermissions": {
+    "owner": false,
+    "canSend": [
+      "audio"
+    ],
+    "canAdmin": false
+  },
+  "permissionEscalationDenied": true,
+  "cameraOverrideDenied": true,
+  "positiveCapture": [
+    {
+      "audio": 1,
+      "video": 0,
+      "screen": 0,
+      "violations": 0
+    },
+    {
+      "audio": 1,
+      "video": 0,
+      "screen": 0,
+      "violations": 0
+    }
+  ],
+  "anonymousDenied": {
+    "denied": true,
+    "errorType": "not-allowed",
+    "description": "[object Object]"
+  },
+  "crossRoomDenied": {
+    "denied": true,
+    "errorType": "not-allowed",
+    "description": "[object Object]"
+  },
+  "tamperedDenied": {
+    "denied": true,
+    "errorType": "not-allowed",
+    "description": "[object Object]"
+  },
+  "expiredDenied": {
+    "denied": true,
+    "errorType": "exp-token",
+    "description": "[object Object]"
+  },
+  "negativeCapture": {
+    "audio": 0,
+    "video": 0,
+    "screen": 0,
+    "violations": 0
+  },
+  "cleanupStates": [
+    "retired",
+    "retired"
+  ],
+  "cleanupConfirmed": true,
+  "finishedAt": "2026-10-22T14:43:15.962Z"
+}

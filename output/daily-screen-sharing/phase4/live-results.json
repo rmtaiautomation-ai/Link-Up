@@ -1,0 +1,153 @@
+{
+  "scope": "Local candidate SQL and actual React room/SDK with real Daily transport; synthetic microphones, native controlled-tab screen capture; no hosted booking, auth session, email or scheduler changes",
+  "checksPassed": true,
+  "roomPolicy": {
+    "privacy": "private",
+    "screenSharing": true,
+    "publish": [
+      "audio",
+      "screenVideo"
+    ],
+    "camera": false
+  },
+  "audioBefore": [
+    {
+      "remoteAudioLive": true,
+      "packetsReceived": 0
+    },
+    {
+      "remoteAudioLive": true,
+      "packetsReceived": 0
+    }
+  ],
+  "noAutomaticCapture": true,
+  "permissions": {
+    "owner": false,
+    "canSend": [
+      "audio",
+      "screenVideo"
+    ],
+    "canAdmin": false
+  },
+  "canceledPickerRecovery": true,
+  "hostToGuestFrames": true,
+  "stopPreservesAudio": true,
+  "guestToHostFrames": true,
+  "sourceEndedRecovery": true,
+  "simultaneousShares": true,
+  "guestBeforeRejoinCapture": {
+    "microphone": 1,
+    "camera": 0,
+    "displayRequests": 2,
+    "nativeStreams": 2,
+    "audioTracks": 0,
+    "surfaces": [
+      "browser",
+      "browser"
+    ],
+    "allTracksEnded": true
+  },
+  "guestLeaveKeepsHostScreen": true,
+  "guestRejoinedExistingShare": true,
+  "audioDuringShare": [
+    {
+      "remoteAudioLive": true,
+      "packetsReceived": 195
+    },
+    {
+      "remoteAudioLive": true,
+      "packetsReceived": 13
+    }
+  ],
+  "cameraOverrideDenied": true,
+  "noTokenInUrlOrStorage": true,
+  "endProviderAbsent": true,
+  "localTracksEnded": true,
+  "postEndAccessStatus": 404,
+  "capture": [
+    {
+      "microphone": 1,
+      "camera": 0,
+      "displayRequests": 3,
+      "nativeStreams": 2,
+      "audioTracks": 0,
+      "surfaces": [
+        "browser",
+        "browser"
+      ]
+    },
+    {
+      "microphone": 1,
+      "camera": 0,
+      "displayRequests": 0,
+      "nativeStreams": 0,
+      "audioTracks": 0,
+      "surfaces": []
+    }
+  ],
+  "policyViolations": 0,
+  "nativePickerScope": "Native getDisplayMedia on isolated QA tabs with automatic current-tab selection; cancellation/source-ended events deliberately simulated; no manual picker/device-browser claim",
+  "mediaWindowSeconds": 22,
+  "finalBrowserState": [
+    [
+      {
+        "capture": {
+          "microphone": 1,
+          "camera": 0,
+          "displayRequests": 3,
+          "nativeStreams": 2,
+          "audioTracks": 0,
+          "surfaces": [
+            "browser",
+            "browser"
+          ]
+        },
+        "violations": 0,
+        "events": [
+          {
+            "action": "nonfatal-error",
+            "type": "screen-share-error"
+          },
+          {
+            "action": "local-screen-share-started",
+            "type": null
+          },
+          {
+            "action": "local-screen-share-stopped",
+            "type": null
+          },
+          {
+            "action": "local-screen-share-started",
+            "type": null
+          },
+          {
+            "action": "local-screen-share-stopped",
+            "type": null
+          }
+        ],
+        "ui": "Meeting unavailable"
+      }
+    ],
+    [
+      {
+        "capture": {
+          "microphone": 1,
+          "camera": 0,
+          "displayRequests": 0,
+          "nativeStreams": 0,
+          "audioTracks": 0,
+          "surfaces": []
+        },
+        "violations": 0,
+        "events": [],
+        "ui": "Meeting unavailable"
+      }
+    ]
+  ],
+  "cleanupStates": [
+    "retired",
+    "retired"
+  ],
+  "cleanupConfirmed": true,
+  "finishedAt": "2026-10-27T14:43:05.310Z"
+}

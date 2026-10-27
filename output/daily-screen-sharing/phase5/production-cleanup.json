@@ -1,0 +1,40 @@
+{
+  "checkedAt": "2026-10-27T14:57:39.070Z",
+  "scope": "Only the exact disposable Phase 5 QA team, accounts and meeting; no existing user or business record",
+  "checks": [
+    {
+      "table": "profiles",
+      "remaining": 0
+    },
+    {
+      "table": "org_members",
+      "remaining": 0
+    },
+    {
+      "table": "teams",
+      "remaining": 0
+    },
+    {
+      "table": "meetings",
+      "remaining": 0
+    },
+    {
+      "table": "daily_meeting_rooms",
+      "remaining": 0
+    },
+    {
+      "table": "daily_conference_token_requests",
+      "remaining": 0
+    },
+    {
+      "table": "daily_conference_rate_windows",
+      "remaining": 0
+    },
+    {
+      "table": "conversations",
+      "remaining": 0
+    }
+  ],
+  "qaOnlyCallLogRows": 1,
+  "passed": true
+}

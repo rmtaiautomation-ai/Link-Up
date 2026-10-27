@@ -1,0 +1,68 @@
+{
+  "startedAt": "2026-10-27T14:55:24.365Z",
+  "scope": "Deployed Robots Helper routes, real hosted authorization and Daily transport; disposable QA-only team/accounts, synthetic microphones, native automated QA-tab capture",
+  "checks": {
+    "hostCredential": {
+      "status": 200,
+      "provider": "daily",
+      "joinReady": true,
+      "screenSharing": true,
+      "publish": "a,sv",
+      "owner": false,
+      "admin": false
+    },
+    "peerCredential": {
+      "status": 200,
+      "provider": "daily",
+      "joinReady": true,
+      "screenSharing": true,
+      "publish": "a,sv",
+      "owner": false,
+      "admin": false
+    },
+    "noAutomaticCapture": true,
+    "hostToPeerFrames": true,
+    "stopPreservesAudio": true,
+    "peerToHostFrames": true,
+    "audioDuringShare": [
+      {
+        "packets": 82,
+        "liveAudioElements": 1
+      },
+      {
+        "packets": 97,
+        "liveAudioElements": 1
+      }
+    ],
+    "capture": [
+      {
+        "camera": 0,
+        "displayRequests": 1,
+        "audioTracks": 0,
+        "surfaces": [
+          "browser"
+        ],
+        "allTracksEnded": true
+      },
+      {
+        "camera": 0,
+        "displayRequests": 1,
+        "audioTracks": 0,
+        "surfaces": [
+          "browser"
+        ],
+        "allTracksEnded": true
+      }
+    ],
+    "postEndAccessStatus": 410,
+    "providerAbsentAfterEnd": true
+  },
+  "browserErrors": [],
+  "cleanupConfirmed": true,
+  "passed": true,
+  "mediaWindowSeconds": 46,
+  "finishedAt": "2026-10-27T14:56:15.863Z",
+  "initialCleanupIssue": "QA team cleanup (23503)",
+  "cleanupResolution": "Removed the exact QA team conversation containing only its generated QA call log before deleting its parent team; independently verified QA resource tables empty",
+  "cleanupFinishedAt": "2026-10-27T14:57:39.070Z"
+}

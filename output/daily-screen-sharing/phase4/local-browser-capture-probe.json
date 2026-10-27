@@ -1,0 +1,5 @@
+{
+  "scope": "Native Chromium tab capture probe of an isolated synthetic QA page; no provider session or user desktop capture",
+  "ok": false,
+  "error": "NotSupportedError"
+}

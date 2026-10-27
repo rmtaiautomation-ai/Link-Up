@@ -1,0 +1,23 @@
+{
+  "source": "Owner-supplied Daily Overview screenshot",
+  "recordedAt": "2026-10-26T15:37:41.061Z",
+  "monthlySessions": 26,
+  "totalParticipantMinutesDisplayed": 186,
+  "includedParticipantMinutesDisplayed": 10000,
+  "remainingIncludedMinutesCalculated": 9814,
+  "resetLabel": "Nov 01",
+  "liveSessions": 0,
+  "activeParticipants": 0,
+  "cloudRecordingMinutes": 0,
+  "cloudRecordingStorageGb": 0,
+  "liveStreamingSessions": 0,
+  "liveStreamingMinutes": 0,
+  "roomsDisplayed": 2,
+  "maximumRoomsDisplayed": 100000,
+  "comparison": "Consistent with the 185.717 completed participant-minute API estimate after rounding",
+  "notShown": [
+    "Actual invoice or charges",
+    "Audio-only versus video billed category",
+    "All possible add-on subscriptions"
+  ]
+}

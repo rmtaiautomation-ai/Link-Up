@@ -1,0 +1,28 @@
+{
+  "scope": "One isolated five-minute provider room; real room create/read, exact legacy recognition, policy update and delete; zero media joins, invitations, SQL or billing changes",
+  "checkedAt": "2026-10-27T13:59:50.352Z",
+  "checks": [
+    {
+      "name": "new-policy-created",
+      "passed": true
+    },
+    {
+      "name": "strict-read-rejects-legacy",
+      "passed": true
+    },
+    {
+      "name": "exact-legacy-recognized",
+      "passed": true
+    },
+    {
+      "name": "same-identity-upgraded-and-read",
+      "passed": true
+    },
+    {
+      "name": "exact-room-deleted-get404",
+      "passed": true
+    }
+  ],
+  "failure": null,
+  "passed": true
+}

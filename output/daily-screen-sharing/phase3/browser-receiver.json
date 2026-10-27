@@ -1,0 +1,15 @@
+{
+  "scope": "Two local Chromium contexts mounting the actual ConversationView and media hooks; simulated server actions/realtime/storage, real generated JPG bytes; no production messages, Drive requests, OAuth refresh, bookings or Daily media",
+  "readyBroadcastDeliberatelyDropped": true,
+  "metadataDelayedAfterMessageMs": 700,
+  "senderLinkVisible": true,
+  "receiverLinkVisible": true,
+  "receiverPageReloads": 0,
+  "download": {
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 822
+  },
+  "browserErrors": [],
+  "passed": true
+}

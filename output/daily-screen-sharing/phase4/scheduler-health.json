@@ -1,0 +1,126 @@
+{
+  "checkedAt": "2026-10-27T14:44:53.828Z",
+  "scope": "Read-only existing production cleanup/health checks; no dispatch or configuration change",
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-10-27T14:44:00.41181+00:00",
+    "lastRunStartedAt": "2026-10-27T14:44:00.363272+00:00"
+  },
+  "health": [
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18589,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:44:00.364345+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18588,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:43:00.07138+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18586,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:42:00.021982+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18584,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:41:00.052627+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18582,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:40:00.020164+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18580,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:39:00.065997+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18577,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:38:00.023509+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18575,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:37:00.087754+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18574,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:36:00.034244+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 18572,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-27T14:35:00.191651+00:00"
+    }
+  ],
+  "anonymousDenied": true,
+  "publicWorkerStatus": 401
+}

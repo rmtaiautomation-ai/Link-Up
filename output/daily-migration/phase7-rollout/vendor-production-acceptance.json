@@ -1,0 +1,37 @@
+{
+  "scope": "Actual Cal.com API booking and automatic production webhook, hosted SQL and Daily API; no media join or inbox inspection",
+  "checks": [
+    {
+      "stage": "create",
+      "automaticWebhook": true,
+      "oneMeeting": true,
+      "roomReady": true,
+      "providerGet": 200
+    },
+    {
+      "stage": "reschedule",
+      "automaticWebhook": true,
+      "sameMeetingAndClient": true,
+      "oldProviderGet": 404,
+      "uidRotated": true
+    },
+    {
+      "stage": "replacement",
+      "roomGeneration": 2,
+      "providerGet": 200,
+      "source": "Automatic production recovery after Cal.com reschedule; no manual reconciliation or database timestamp changes",
+      "initial35SecondWaitElapsed": true
+    },
+    {
+      "stage": "cancel",
+      "automaticWebhook": true,
+      "providerRoomsAbsent": true,
+      "guestConferenceStatus": 404,
+      "pendingReminderJobs": 0
+    }
+  ],
+  "passed": true,
+  "initialObservation": "Replacement room not observed within 35 seconds",
+  "qaTitle": "RH Phase 7 QA 9a838d09",
+  "finishedAt": "2026-10-26T14:23:37.991Z"
+}

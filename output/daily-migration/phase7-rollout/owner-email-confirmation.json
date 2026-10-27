@@ -1,0 +1,16 @@
+{
+  "recordedAt": "2026-10-26T15:09:51.893Z",
+  "source": "Owner confirmation and supplied Gmail screenshot",
+  "provider": "Cal.com",
+  "ownerAcceptedBookingDetails": true,
+  "observed": {
+    "receivedConfirmationEmail": true,
+    "date": "2026-10-27",
+    "start": "16:00",
+    "end": "17:00",
+    "timezone": "Asia/Manila",
+    "meetingLinkPath": "/guest/join",
+    "linkTargetsRobotsHelper": true
+  },
+  "scope": "Confirms received original Cal.com email fields match owner booking. Does not independently inspect saved calendar event, click the link, or inspect reschedule/Robots Helper reminder mail."
+}

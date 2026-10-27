@@ -1,0 +1,139 @@
+{
+  "localDate": "2026-10-27",
+  "phase": 4,
+  "status": "Verified locally with real Daily transport; follow-up not deployed",
+  "regression": {
+    "passed": 401,
+    "failed": 0,
+    "total": 401,
+    "files": 20,
+    "overlapsEarlierPhaseCounts": true
+  },
+  "live": {
+    "passed": true,
+    "cleanupConfirmed": true,
+    "mediaWindowSeconds": 22,
+    "evidence": "live-results.json",
+    "scope": "Local candidate SQL and actual React room/SDK with real Daily transport; synthetic microphones, native controlled-tab screen capture; no hosted booking, auth session, email or scheduler changes",
+    "nativePickerScope": "Native getDisplayMedia on isolated QA tabs with automatic current-tab selection; cancellation/source-ended events deliberately simulated; no manual picker/device-browser claim"
+  },
+  "attempts": {
+    "initialLocalConstraintFailure": "Before provider room creation; separate QA hosts fixed fixture",
+    "twoEarlierMediaRuns": "Stopped on fixture text assertion; all exact QA room identities retired; retained as failed attempts"
+  },
+  "quality": {
+    "scopedLint": "passed",
+    "typecheck": "passed",
+    "productionBuild": "passed"
+  },
+  "usage": {
+    "beforeEstimatedCompletedParticipantMinutes": 221.85,
+    "afterEstimatedCompletedParticipantMinutes": 224.317,
+    "accountWideDifferenceEstimatedMinutes": 2.467,
+    "isInvoice": false,
+    "exclusiveAttribution": false
+  },
+  "productionScheduler": {
+    "readOnlyCheck": "scheduler-health.json",
+    "changed": false
+  },
+  "retainedFindings": "Earlier real Google OAuth and file/voice failures remain outstanding; no real Drive rerun in this phase",
+  "productionMessagesSent": 0,
+  "billingConfigurationChanged": false,
+  "productionDeployed": false,
+  "credentialsScan": {
+    "files": 42,
+    "matches": []
+  },
+  "brokenLinks": [],
+  "fileHashes": [
+    {
+      "file": "lib/daily/media-policy.ts",
+      "sha256": "7e4c5dfb1707b9f4dcdbd5ca444e8287f2566412a3cd33eaf69ab3452266b12d"
+    },
+    {
+      "file": "lib/daily/api.ts",
+      "sha256": "2017ea4d3307d4631f650fc0a4c429debd2092bb5b5e52a0f39e0fdfb526cd89"
+    },
+    {
+      "file": "lib/daily/tokens.ts",
+      "sha256": "55a5c54de9ae7365cffc06380e7e813090530841972f8c2e1ac390e5515f55f8"
+    },
+    {
+      "file": "lib/daily/audio-client.ts",
+      "sha256": "1fff0187bc6e3e19986b854ca3f730e8f66dc6697ae41bb83cce5acecab85cc3"
+    },
+    {
+      "file": "lib/chat/use-chat-media.ts",
+      "sha256": "fba46a2b4184f0bdc86b82bdefb28e97dcea2cac8fcc63ff5bf6b029ac121736"
+    },
+    {
+      "file": "app/(app)/chats/ConversationView.tsx",
+      "sha256": "8a7bf20c5454d534faf13612ffc87a6e8e9f8959d7e523d2c2d6f7ea1d866b19"
+    },
+    {
+      "file": "components/meetings/MeetingPresentation.tsx",
+      "sha256": "1e0fa6b5d86da417c54d909c1a1ed3554b264157ab78e6d9752d6071ec6bd9f6"
+    },
+    {
+      "file": "components/meetings/MeetingScreenShare.tsx",
+      "sha256": "32c55e4341e3b89d4f87e226be26a4a9e2d86f0c4973845b77bdf71f2ac3b38a"
+    },
+    {
+      "file": "components/meetings/DailyAudioRoom.tsx",
+      "sha256": "ca1a9b97e2be2348db03a6302d2a068d27189bb545b986cc4e7617416a940b7c"
+    },
+    {
+      "file": "tests/policy/daily-audio-client.test.ts",
+      "sha256": "e9b182bd8c73145c3c4f1a001811c0aa50aed6e2409262914c5c4db5c037f2bf"
+    },
+    {
+      "file": "tests/policy/daily-audio-tokens.test.ts",
+      "sha256": "31c10b6e7c9ade8de875b45f5a63a41a06f42e690ea3a48d3462b4349c9210f2"
+    },
+    {
+      "file": "tests/policy/daily-shared-backend.test.ts",
+      "sha256": "797cdde3f8940f90f78939bee12ef4fa44fcd8e60b11b35f25f840d5d2a93563"
+    },
+    {
+      "file": "tests/policy/daily-booking-poc.test.ts",
+      "sha256": "a5942963f3765867c35d3f5e6bff9f5afa020b84c37aa6acce29fc140816d131"
+    },
+    {
+      "file": "tests/policy/daily-booking-lifecycle.test.ts",
+      "sha256": "7fdc344bae78af019c399c0049d8407e35e7f9ed37fa6c16cd386f9b2343ccb5"
+    },
+    {
+      "file": "tests/policy/daily-token-fixture.ts",
+      "sha256": "20537200d19498a9f7fbd4f2793e1b4aa03738d9a26ed45e9c28b947daf5b115"
+    },
+    {
+      "file": "tests/policy/daily-audio-room.test.tsx",
+      "sha256": "32aa010dba51136e30804ff027e1b92d4e89d0664c8bfe145abaff7fc28f4299"
+    },
+    {
+      "file": "tests/policy/chat-media-sync.test.tsx",
+      "sha256": "162dcf35ceec3922cc1b2527a2aa085ccc7eee8fa8f4695ab5699c3ba31fed27"
+    },
+    {
+      "file": "tests/policy/chat-attachment-realtime.test.tsx",
+      "sha256": "54ffcea8387560305279a3024f93bbda86d3c3840a473305f58ab0a08fde7203"
+    },
+    {
+      "file": "tests/live/daily-audio.acceptance.ts",
+      "sha256": "56ceab913515b81bf48fc5a702d5d33a43e0313d34e4fb99b99411970c2dd4b2"
+    },
+    {
+      "file": "tests/live/daily-screen-sharing.acceptance.ts",
+      "sha256": "0db4912d68779475ee94cdaf72a6aabde0f9d1684a7325aa231d086d86ed8a29"
+    },
+    {
+      "file": "tests/support/daily-ui-live-fixture.ts",
+      "sha256": "0086e39a8a4658d50975769657b01b394888d9fef096266cfe773d6a8d53ecdd"
+    },
+    {
+      "file": "vitest.daily-screen-sharing.config.ts",
+      "sha256": "851fdf572712ef5c6c4f68169275684bd78bf35e12f3b3053036954bcf25b2c8"
+    }
+  ]
+}

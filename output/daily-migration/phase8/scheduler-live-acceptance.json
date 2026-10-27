@@ -1,0 +1,33 @@
+{
+  "scope": "Actual hosted minute timer, SQL and Daily room API; one labelled QA meeting, no media joins or outbound invitations",
+  "passed": true,
+  "mediaJoins": 0,
+  "providerRooms": 1,
+  "activeRoomPreserved": {
+    "requestId": 15827,
+    "counts": {
+      "checked": 0,
+      "pending": 0,
+      "retired": 0
+    }
+  },
+  "endedRoomRetiredByTimer": {
+    "requestId": 15830,
+    "counts": {
+      "checked": 1,
+      "pending": 0,
+      "retired": 1
+    },
+    "providerGet": 404
+  },
+  "cleanupConfirmed": true,
+  "history": "Labelled ended QA meeting and retired provider metadata retained",
+  "prepared": true,
+  "finishedAt": "2026-10-26T15:44:07.371Z",
+  "sideEffectChecks": {
+    "notifications": 0,
+    "booking_email_jobs": 0,
+    "call_signals": 0,
+    "exactEndedQaRecordRetained": true
+  }
+}

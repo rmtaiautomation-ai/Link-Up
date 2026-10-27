@@ -1,0 +1,47 @@
+{
+  "scope": "Actual hosted anonymous and authenticated grants; one temporary QA auth user, no membership, provider or calendar creation",
+  "checks": [
+    {
+      "role": "anon",
+      "name": "dispatch_daily_lifecycle",
+      "denied": true
+    },
+    {
+      "role": "anon",
+      "name": "read_daily_lifecycle_dispatch_health",
+      "denied": true
+    },
+    {
+      "role": "anon",
+      "name": "read_daily_lifecycle_schedule_state",
+      "denied": true
+    },
+    {
+      "role": "anon",
+      "name": "dispatch_ledger",
+      "denied": true
+    },
+    {
+      "role": "authenticated",
+      "name": "dispatch_daily_lifecycle",
+      "denied": true
+    },
+    {
+      "role": "authenticated",
+      "name": "read_daily_lifecycle_dispatch_health",
+      "denied": true
+    },
+    {
+      "role": "authenticated",
+      "name": "read_daily_lifecycle_schedule_state",
+      "denied": true
+    },
+    {
+      "role": "authenticated",
+      "name": "dispatch_ledger",
+      "denied": true
+    }
+  ],
+  "cleanupConfirmed": true,
+  "passed": true
+}

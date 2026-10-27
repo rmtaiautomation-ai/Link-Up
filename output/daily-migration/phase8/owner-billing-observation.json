@@ -1,0 +1,10 @@
+{
+  "source": "Owner-supplied Daily Stripe billing portal screenshot; portal URL and session credential not stored",
+  "observedOnLocalDate": "2026-10-27",
+  "currentEstimatedPaymentUsd": 0,
+  "displayedTotalUsd": 0,
+  "nextBillingDate": "2026-10-31",
+  "displayedPeriodStart": "2026-10-21",
+  "displayedPeriodEnd": "2026-10-31",
+  "note": "Listed subscription product categories are not treated as actual usage; no future finalized invoice claimed"
+}

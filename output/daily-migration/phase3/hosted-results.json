@@ -1,0 +1,12 @@
+{
+  "scope": "hosted_supabase_authenticated_rls_concurrency_real_daily_api_no_joins",
+  "checksPassed": true,
+  "realProviderResourceRetired": true,
+  "cleanupConfirmed": true,
+  "remainingQaOrganizations": 0,
+  "remainingQaResources": 0,
+  "remainingQaProfiles": 0,
+  "remainingTokenMetadata": 0,
+  "fixturesReady": true,
+  "finishedAt": "2026-10-22T15:08:47.088Z"
+}

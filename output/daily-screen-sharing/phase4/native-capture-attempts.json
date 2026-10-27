@@ -1,0 +1,20 @@
+{
+  "scope": "Native capture probes of only an isolated QA page; no Daily session",
+  "results": [
+    {
+      "variant": "new-headless-this-tab",
+      "ok": true,
+      "surface": "browser"
+    },
+    {
+      "variant": "shell-this-tab",
+      "ok": false,
+      "error": "NotSupportedError"
+    },
+    {
+      "variant": "shell-desktop-qa",
+      "ok": true,
+      "surface": "monitor"
+    }
+  ]
+}

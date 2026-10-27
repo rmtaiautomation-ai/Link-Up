@@ -1,0 +1,12 @@
+{
+  "sha": "1288d3929eadca5460db20f8e003f214c3c4e56c",
+  "state": "success",
+  "statuses": [
+    {
+      "context": "Vercel",
+      "state": "success",
+      "description": "Deployment has completed",
+      "target_url": "https://vercel.com/ells-projects-d87f5258/robots-helper/DkM6uTKz4qJZFjs5sREJznXSyK29"
+    }
+  ]
+}

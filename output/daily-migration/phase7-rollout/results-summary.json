@@ -1,0 +1,155 @@
+{
+  "date": "2026-10-26",
+  "status": "DEPLOYED — CLIENT FLOW AND LATER OPERATIONS OWNER-ACCEPTED IN AGREED SCOPE",
+  "scope": "Normal client booking selection, lifecycle reconciliation and safe legacy boundary",
+  "regression": {
+    "passed": 371,
+    "failed": 0,
+    "files": 20
+  },
+  "subsequentAffectedTests": {
+    "passed": 47,
+    "failed": 0,
+    "files": 2,
+    "note": "Includes added boundary/retry checks; overlaps earlier regression, do not sum"
+  },
+  "quality": {
+    "typecheck": "passed",
+    "scopedLint": "passed",
+    "build": "passed",
+    "secretScanMatches": 0
+  },
+  "actualDailyApi": {
+    "passed": true,
+    "exactResources": 2,
+    "cleanupConfirmed": true,
+    "mediaJoins": 0,
+    "scope": "Local signed webhook and real candidate SQL with actual Daily API; not vendor delivery, hosted SQL, email or human media"
+  },
+  "externalReadiness": {
+    "calcomReadOnlyApi": 200,
+    "eventLocation": "Robots Helper /guest/join",
+    "newHostedSql": "6 bounded hosted checks passed after owner application"
+  },
+  "notYetVerified": [],
+  "productionChangesThisTurn": true,
+  "productionCommit": "8d6b017312913baf25128763e13dc9720f31ea07",
+  "actualVendorProduction": {
+    "scope": "Actual Cal.com API booking and automatic production webhook, hosted SQL and Daily API; no media join or inbox inspection",
+    "checks": [
+      {
+        "stage": "create",
+        "automaticWebhook": true,
+        "oneMeeting": true,
+        "roomReady": true,
+        "providerGet": 200
+      },
+      {
+        "stage": "reschedule",
+        "automaticWebhook": true,
+        "sameMeetingAndClient": true,
+        "oldProviderGet": 404,
+        "uidRotated": true
+      },
+      {
+        "stage": "replacement",
+        "roomGeneration": 2,
+        "providerGet": 200,
+        "source": "Automatic production recovery after Cal.com reschedule; no manual reconciliation or database timestamp changes",
+        "initial35SecondWaitElapsed": true
+      },
+      {
+        "stage": "cancel",
+        "automaticWebhook": true,
+        "providerRoomsAbsent": true,
+        "guestConferenceStatus": 404,
+        "pendingReminderJobs": 0
+      }
+    ],
+    "passed": true,
+    "initialObservation": "Replacement room not observed within 35 seconds",
+    "qaTitle": "RH Phase 7 QA 9a838d09",
+    "finishedAt": "2026-10-26T14:23:37.991Z"
+  },
+  "ownerConfirmation": {
+    "where": "Robots Helper > Meetings > Client Meetings",
+    "steps": [
+      "Create a fresh labeled Cal.com booking",
+      "Copy Guest Link and open as client on a separate device",
+      "Authorized host selects Admit & Join Meeting when client is waiting",
+      "Check two-way audio, leave/rejoin and End meeting"
+    ],
+    "note": "Automated QA booking was cancelled and both provider rooms removed. No new per-booking environment variables needed.",
+    "status": "Owner confirmed new booking uses Daily, two-way audio, leave/rejoin, and End disconnects both"
+  },
+  "ownerClientAcceptance": {
+    "recordedAt": "2026-10-26T14:45:41.722Z",
+    "source": "Owner reports in this conversation; not independently observed media",
+    "scope": "New client booking in deployed Robots Helper",
+    "checks": {
+      "newBookingOpensDaily": true,
+      "twoWayAudio": true,
+      "leaveAndRejoin": true,
+      "endMeetingDisconnectsBoth": true,
+      "olderBookingRetainsJitsi": true
+    },
+    "notConfirmedByTheseReports": [
+      "Attempt to rejoin the ended meeting URL",
+      "Received email/calendar content",
+      "Scheduled recovery activation",
+      "Provider billing classification"
+    ],
+    "exactMeetingId": null
+  },
+  "hostLeaveCorrection": {
+    "ownerObserved": "Host Leave ended the appointment and client saw Meeting unavailable",
+    "rootCause": "Host handleLeave called endMeeting",
+    "scope": "Client appointments only; local Leave separated from global End",
+    "regression": {
+      "beforeFailed": 2,
+      "afterPassed": 43,
+      "afterFailed": 0,
+      "suites": 5
+    },
+    "quality": {
+      "typecheck": "passed",
+      "scopedLint": "passed",
+      "build": "passed"
+    },
+    "humanRetest": "Owner confirmed both host and client could rejoin after the correction",
+    "migrationRequired": false,
+    "productionCommit": "65e05d688338f96540ac0ab6578e0214a53c7327",
+    "deployment": "success",
+    "ownerRetest": [
+      "Refresh the original Meetings tab after deployment",
+      "Use a fresh active client booking; the earlier ended meeting remains closed",
+      "Host selects Leave meeting while client stays in the room",
+      "Confirm client remains connected and host can use Rejoin meeting",
+      "Confirm explicit End meeting still disconnects both"
+    ],
+    "publicSmoke": "passed",
+    "postEndReentryAttempt": "not specifically confirmed in subsequent owner reports"
+  },
+  "ownerEmailConfirmation": {
+    "recordedAt": "2026-10-26T15:09:51.893Z",
+    "source": "Owner confirmation and supplied Gmail screenshot",
+    "provider": "Cal.com",
+    "ownerAcceptedBookingDetails": true,
+    "observed": {
+      "receivedConfirmationEmail": true,
+      "date": "2026-10-27",
+      "start": "16:00",
+      "end": "17:00",
+      "timezone": "Asia/Manila",
+      "meetingLinkPath": "/guest/join",
+      "linkTargetsRobotsHelper": true
+    },
+    "scope": "Confirms received original Cal.com email fields match owner booking. Does not independently inspect saved calendar event, click the link, or inspect reschedule/Robots Helper reminder mail."
+  },
+  "historicalOpenChecks": [
+    "Unattended scheduled lifecycle recovery activation",
+    "Final audio usage/billing review",
+    "Saved calendar event and reschedule/reminder message contents: not inspected; original Cal.com confirmation accepted by owner"
+  ],
+  "closeoutReference": "../phase8/owner-scope-acceptance.json"
+}

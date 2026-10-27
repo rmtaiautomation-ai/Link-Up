@@ -1,0 +1,301 @@
+{
+  "date": "2026-10-26T15:53:58.153Z",
+  "status": "PASS IN AGREED SCOPE — PHASE 8 OWNER ACCEPTED; PHASE 9 REPORT/HANDOFF NEXT",
+  "scope": "Phase 8 Daily operations and final regression",
+  "implementation": {
+    "dispatchMigration": "supabase/migrations/20261027000100_daily_lifecycle_dispatch.sql",
+    "activation": "supabase/ops/ACTIVATE_DAILY_LIFECYCLE_SCHEDULER.sql",
+    "diagnostics": "supabase/ops/CHECK_DAILY_LIFECYCLE_SCHEDULER.sql",
+    "pause": "supabase/ops/PAUSE_DAILY_LIFECYCLE_SCHEDULER.sql",
+    "runbook": "docs/DAILY_OPERATIONS_PHASE8.md",
+    "usageScript": "scripts/daily-usage-report.mjs"
+  },
+  "baseline": {
+    "tests": 1156,
+    "passed": 1155,
+    "failed": 1,
+    "suites": 150,
+    "externalFailure": "Existing real Drive denial test could not refresh the Google credential (HTTP 400); expected provider-file denial was not reached"
+  },
+  "focused": {
+    "passed": 60,
+    "failed": 0,
+    "suites": 5,
+    "note": "Overlaps baseline lifecycle suites; do not sum"
+  },
+  "quality": {
+    "typecheck": "passed",
+    "lintErrors": 0,
+    "lintWarnings": 0,
+    "build": "passed"
+  },
+  "browser": {
+    "passed": 115,
+    "failed": 3,
+    "skipped": 0,
+    "total": 118,
+    "failures": [
+      "Drive file upload",
+      "Drive-backed voice recording upload",
+      "Real Drive OAuth preflight (HTTP 400)"
+    ],
+    "serverShutdown": "Windows npm-wrapper shutdown required stopping only verified test server port 3218 after test workers finished; report finalized without top-level errors"
+  },
+  "liveWork": {
+    "mediaJoins": 0,
+    "newCalBookings": 0,
+    "paidAddOnsActivated": false,
+    "authorizedWorker": {
+      "at": "2026-10-26T15:28:22.497Z",
+      "scope": "One authorized bounded production worker invocation; not a timer run",
+      "httpStatus": 200,
+      "counts": {
+        "checked": 0,
+        "retired": 0,
+        "pending": 0
+      }
+    },
+    "providerAudit": {
+      "at": "2026-10-26T15:24:06.262Z",
+      "scope": "Read-only metadata and up to five ready Daily room configurations; no media joins or changes",
+      "metadataRows": 20,
+      "counts": {
+        "retired": 20
+      },
+      "checks": [],
+      "notVerified": "Actual billed category or account add-on subscriptions",
+      "retiredRoomChecks": [
+        {
+          "httpStatus": 404,
+          "providerResourceAbsent": true
+        },
+        {
+          "httpStatus": 404,
+          "providerResourceAbsent": true
+        },
+        {
+          "httpStatus": 404,
+          "providerResourceAbsent": true
+        },
+        {
+          "httpStatus": 404,
+          "providerResourceAbsent": true
+        },
+        {
+          "httpStatus": 404,
+          "providerResourceAbsent": true
+        }
+      ],
+      "readyRoomPolicyCheck": "No ready rooms existed in this org at inspection time; no fresh configuration pass claimed"
+    },
+    "usageEstimate": {
+      "generatedAt": "2026-10-26T15:19:59.314Z",
+      "source": "Daily GET /v1/meetings (read-only)",
+      "from": "2026-10-01T00:00:00.000Z",
+      "toExclusive": "2026-10-26T15:19:58.372Z",
+      "pages": 1,
+      "complete": true,
+      "scope": "Sessions starting in the selected UTC interval; completed participant durations clipped to the interval. Sessions starting earlier and ongoing/unreported time are excluded.",
+      "sessions": 26,
+      "completedSessions": 26,
+      "ongoingSessionsExcluded": 0,
+      "missingParticipantRecords": 0,
+      "participantConnections": 65,
+      "estimatedCompletedParticipantMinutes": 185.717,
+      "estimatedAppParticipantMinutes": 86.833,
+      "estimatedOtherRoomParticipantMinutes": 98.883,
+      "billing": {
+        "verified": false,
+        "chargedAmount": null,
+        "remainingIncludedMinutes": null,
+        "audioOnlyClassification": null,
+        "note": "Analytics are approximate and can arrive late. Confirm actual cycle, allowance, category, add-ons and charges in Daily Billing; this report does not establish them."
+      },
+      "needsReview": false
+    },
+    "schedulerAcceptance": {
+      "scope": "Actual hosted minute timer, SQL and Daily room API; one labelled QA meeting, no media joins or outbound invitations",
+      "passed": true,
+      "mediaJoins": 0,
+      "providerRooms": 1,
+      "activeRoomPreserved": {
+        "requestId": 15827,
+        "counts": {
+          "checked": 0,
+          "pending": 0,
+          "retired": 0
+        }
+      },
+      "endedRoomRetiredByTimer": {
+        "requestId": 15830,
+        "counts": {
+          "checked": 1,
+          "pending": 0,
+          "retired": 1
+        },
+        "providerGet": 404
+      },
+      "cleanupConfirmed": true,
+      "history": "Labelled ended QA meeting and retired provider metadata retained",
+      "prepared": true,
+      "finishedAt": "2026-10-26T15:44:07.371Z",
+      "sideEffectChecks": {
+        "notifications": 0,
+        "booking_email_jobs": 0,
+        "call_signals": 0,
+        "exactEndedQaRecordRetained": true
+      }
+    },
+    "hostedGrants": {
+      "scope": "Actual hosted anonymous and authenticated grants; one temporary QA auth user, no membership, provider or calendar creation",
+      "checks": [
+        {
+          "role": "anon",
+          "name": "dispatch_daily_lifecycle",
+          "denied": true
+        },
+        {
+          "role": "anon",
+          "name": "read_daily_lifecycle_dispatch_health",
+          "denied": true
+        },
+        {
+          "role": "anon",
+          "name": "read_daily_lifecycle_schedule_state",
+          "denied": true
+        },
+        {
+          "role": "anon",
+          "name": "dispatch_ledger",
+          "denied": true
+        },
+        {
+          "role": "authenticated",
+          "name": "dispatch_daily_lifecycle",
+          "denied": true
+        },
+        {
+          "role": "authenticated",
+          "name": "read_daily_lifecycle_dispatch_health",
+          "denied": true
+        },
+        {
+          "role": "authenticated",
+          "name": "read_daily_lifecycle_schedule_state",
+          "denied": true
+        },
+        {
+          "role": "authenticated",
+          "name": "dispatch_ledger",
+          "denied": true
+        }
+      ],
+      "cleanupConfirmed": true,
+      "passed": true
+    },
+    "ownerOverview": {
+      "source": "Owner-supplied Daily Overview screenshot",
+      "recordedAt": "2026-10-26T15:37:41.061Z",
+      "monthlySessions": 26,
+      "totalParticipantMinutesDisplayed": 186,
+      "includedParticipantMinutesDisplayed": 10000,
+      "remainingIncludedMinutesCalculated": 9814,
+      "resetLabel": "Nov 01",
+      "liveSessions": 0,
+      "activeParticipants": 0,
+      "cloudRecordingMinutes": 0,
+      "cloudRecordingStorageGb": 0,
+      "liveStreamingSessions": 0,
+      "liveStreamingMinutes": 0,
+      "roomsDisplayed": 2,
+      "maximumRoomsDisplayed": 100000,
+      "comparison": "Consistent with the 185.717 completed participant-minute API estimate after rounding",
+      "notShown": [
+        "Actual invoice or charges",
+        "Audio-only versus video billed category",
+        "All possible add-on subscriptions"
+      ]
+    },
+    "actualProviderRoomsCreated": 1,
+    "cleanupConfirmed": true
+  },
+  "ownerActions": {
+    "vercelSecret": "Owner reports added and redeployed; verified by authorized HTTP 200",
+    "supabaseDispatchSql": "Applied and verified",
+    "vaultSetup": "Applied; actual Vault-backed HTTP 200 observed",
+    "minuteTimer": "Active every minute; distinct successful scheduled requests and real provider cleanup verified",
+    "billing": "Owner accepts Overview usage and supplied current US$0.00 billing estimate; no further checks requested",
+    "finalGroupCall": "Owner confirms final three-person call worked inside Robots Helper last Friday (October 23); no repeat requested"
+  },
+  "openAcceptance": [],
+  "evidenceScope": "Phase 8 accepted in the owner-agreed scope on October 27. Local extension stubs, actual provider/timer runs and owner confirmations remain separate; out-of-scope automated failures retain their original status.",
+  "productionCommit": "a3a71f94232343d585bc9ece3839e26cd9d5bae5",
+  "deployment": {
+    "sha": "a3a71f94232343d585bc9ece3839e26cd9d5bae5",
+    "state": "success",
+    "statuses": [
+      {
+        "context": "Vercel",
+        "state": "success",
+        "description": "Deployment has completed",
+        "target_url": "https://vercel.com/ells-projects-d87f5258/robots-helper/4XDauP8sTNoTLhsS4UWjaYq1ePSQ"
+      }
+    ]
+  },
+  "finishedAt": "2026-10-26T15:56:47.831Z",
+  "ownerGroupCallAcceptance": {
+    "recordedAt": "2026-10-26T15:58:59.181Z",
+    "source": "Owner confirmation in this conversation",
+    "testDate": "2026-10-23",
+    "testDateBasis": "Last Friday relative to October 26, 2026 in Asia/Manila",
+    "scope": "Final three-person group call inside the Robots Helper dashboard",
+    "result": "Owner reports completely working",
+    "durationMinutes": null,
+    "deviceBrowserDetails": null,
+    "note": "Accept the owner-reported functional pass; do not infer measured duration or device/browser versions."
+  },
+  "ownerTextToDriveAcceptance": {
+    "recordedAt": "2026-10-26T16:08:17.122Z",
+    "source": "Owner confirmation in this conversation",
+    "scope": "Convert chat sentences/text into a document and save it to Google Drive",
+    "result": "Owner confirms this feature is working",
+    "scopeDecision": "Chat file/JPG transfer and receiver attachment display are outside the current requested work",
+    "note": "Preserve prior attachment/voice-upload regression failures; do not relabel them as passing or infer the local Google refresh credentials are valid."
+  },
+  "retainedOutOfScopeFindings": {
+    "attachmentDisplay": "Owner reports receiver sees JPG only after refresh; investigation stopped at owner scope correction, no attachment-sync changes made",
+    "regression": "One policy and three browser Drive-dependent failures retained as recorded; text-to-Drive production behavior owner-confirmed"
+  },
+  "ownerScopeAcceptance": {
+    "acceptedOnLocalDate": "2026-10-27",
+    "timezone": "Asia/Manila",
+    "recordedAt": "2026-10-26T16:15:55.185Z",
+    "source": "Owner scope clarification and supplied Daily Overview/billing portal images",
+    "phase8AcceptedInAgreedScope": true,
+    "decisions": {
+      "newBookings": "New incoming bookings use Daily and work as confirmed by owner",
+      "oldBookings": "Historical Jitsi test bookings; no backfill or fix requested",
+      "media": "Audio-only calls; no recording feature work requested",
+      "usage": "Overview totals and 10000 included participant-minutes accepted",
+      "billing": "Current estimated payment US$0.00; next billing date 2026-10-31; no further billing acceptance checks requested",
+      "groupCall": "Final three-person in-app call owner-confirmed",
+      "drive": "Text-to-document saving owner-confirmed; chat attachment transfer outside this work"
+    },
+    "boundaries": "Preserve failed out-of-scope automated attachment checks. Billing screenshot is an estimate, not a final future invoice; category list does not prove video or recording use."
+  },
+  "ownerBillingObservation": {
+    "source": "Owner-supplied Daily Stripe billing portal screenshot; portal URL and session credential not stored",
+    "observedOnLocalDate": "2026-10-27",
+    "currentEstimatedPaymentUsd": 0,
+    "displayedTotalUsd": 0,
+    "nextBillingDate": "2026-10-31",
+    "displayedPeriodStart": "2026-10-21",
+    "displayedPeriodEnd": "2026-10-31",
+    "note": "Listed subscription product categories are not treated as actual usage; no future finalized invoice claimed"
+  },
+  "retainedEvidenceBoundaries": [
+    "Actual billed audio/video category, charges and all add-on subscriptions are not shown in supplied Overview",
+    "Saved calendar/reschedule contents and explicit post-End link attempt not independently observed; original confirmation email and core client flow owner-accepted"
+  ],
+  "finalHandoff": "../DAILY_FINAL_CLOSURE_REPORT.md"
+}

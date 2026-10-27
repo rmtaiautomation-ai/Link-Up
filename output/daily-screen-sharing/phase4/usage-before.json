@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-10-27T14:32:39.965Z",
+  "source": "Daily GET /v1/meetings (read-only)",
+  "from": "2026-10-01T00:00:00.000Z",
+  "toExclusive": "2026-10-27T14:32:39.000Z",
+  "pages": 1,
+  "complete": true,
+  "scope": "Sessions starting in the selected UTC interval; completed participant durations clipped to the interval. Sessions starting earlier and ongoing/unreported time are excluded.",
+  "sessions": 28,
+  "completedSessions": 28,
+  "ongoingSessionsExcluded": 0,
+  "missingParticipantRecords": 0,
+  "participantConnections": 71,
+  "estimatedCompletedParticipantMinutes": 221.85,
+  "estimatedAppParticipantMinutes": 122.967,
+  "estimatedOtherRoomParticipantMinutes": 98.883,
+  "billing": {
+    "verified": false,
+    "chargedAmount": null,
+    "remainingIncludedMinutes": null,
+    "audioOnlyClassification": null,
+    "note": "Analytics are approximate and can arrive late. Confirm actual cycle, allowance, category, add-ons and charges in Daily Billing; this report does not establish them."
+  },
+  "needsReview": false
+}

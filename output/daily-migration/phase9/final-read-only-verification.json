@@ -1,0 +1,60 @@
+{
+  "at": "2026-10-26T16:18:57.008Z",
+  "localDate": "2026-10-27",
+  "timezone": "Asia/Manila",
+  "scope": "Read-only release handoff check; no provider mutation, message, booking or media join",
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-10-26T16:18:00.035676+00:00",
+    "lastRunStartedAt": "2026-10-26T16:18:00.021154+00:00"
+  },
+  "recentScheduledResponses": [
+    {
+      "state": "completed",
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-26T16:18:00.019555+00:00",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      }
+    },
+    {
+      "state": "completed",
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-26T16:17:00.052072+00:00",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      }
+    },
+    {
+      "state": "completed",
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-26T16:16:00.033292+00:00",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      }
+    }
+  ],
+  "publicSmoke": [
+    {
+      "route": "/login",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "route": "/meetings",
+      "status": 307,
+      "passed": true
+    }
+  ],
+  "unauthorizedWorkerStatus": 401,
+  "passed": true
+}
