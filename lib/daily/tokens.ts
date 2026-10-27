@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { DailyApi, DailyError, dailyConfig, dailyRequest } from "./api";
 import { dailyRpc, ensureDailyRoom, parseReservation, prepareDailyAudioRoom, waitForDailyRoom, type DailyDb, type DailyReservation } from "./rooms";
+import { DAILY_SEND_PERMISSIONS } from "./media-policy";
 
 export const DAILY_TOKEN_LIFETIME_SECONDS = 120;
 export type DailyActor = { kind: "member" | "guest"; identity: string; displayName: string };
@@ -25,9 +26,9 @@ function tokenProperties(room: DailyReservation, actor: DailyActor, now: number)
     user_name: actor.displayName.replace(/[\u0000-\u001f\u007f]/g, "").slice(0,96) || "Participant",
     nbf: now - 5, exp, eject_at_token_exp: false, is_owner: false,
     start_video_off: true, start_audio_off: false, enable_prejoin_ui: false,
-    enable_screenshare: false, enable_recording: false, enable_recording_ui: false,
+    enable_screenshare: true, enable_recording: false, enable_recording_ui: false,
     start_cloud_recording: false, auto_start_transcription: false,
-    permissions: { canSend: ["audio"], canAdmin: false } };
+    permissions: { canSend: [...DAILY_SEND_PERMISSIONS], canAdmin: false } };
 }
 
 // Daily returns signed JWTs with compressed property names. Decode only the
@@ -35,8 +36,8 @@ function tokenProperties(room: DailyReservation, actor: DailyActor, now: number)
 // not a general-purpose verifier and never accepts browser-supplied tokens.
 const claimsSchema = z.object({ r: z.string(), ud: z.string(), nbf: z.number(), exp: z.number(),
   ejt: z.literal(false), o: z.literal(false), vo: z.literal(true), ao: z.literal(false),
-  epui: z.literal(false), ss: z.literal(false), er: z.literal(""), erui: z.literal(false),
-  sr: z.literal(false), ast: z.literal(false), p: z.object({ cs: z.literal("a"), ca: z.literal(false) }) });
+  epui: z.literal(false), ss: z.literal(true), er: z.literal(""), erui: z.literal(false),
+  sr: z.literal(false), ast: z.literal(false), p: z.object({ cs: z.literal("a,sv"), ca: z.literal(false) }) });
 
 async function mintDailyToken(room: DailyReservation, actor: DailyActor) {
   const properties = tokenProperties(room, actor, Math.floor(Date.now() / 1000));
@@ -81,12 +82,16 @@ export async function issueDailyJoin(db: DailyDb, orgId: string, meetingId: stri
   const lease = { ...args, p_lease_id: claim.lease_id };
   try {
     // Renewal already verified the exact provider identity and policy.
-    // Ready rooms are checked, not rewritten, alongside token minting. Neither
+    // Current ready rooms are checked, not rewritten, alongside token minting.
+    // Exact legacy audio-only rooms upgrade under the existing room lease. Neither
     // response can escape before both checks and final access/lifecycle CAS pass.
     const [credential] = await Promise.all([
       mintDailyToken(room, actor),
-      verified ? Promise.resolve() : new DailyApi().get(room).then(actual => {
+      verified ? Promise.resolve() : new DailyApi().get(room, { allowLegacyAudioOnly: true }).then(async actual => {
         if (!actual) throw new DailyError("provider_unavailable");
+        if (!actual.config.enable_screenshare) {
+          await waitForDailyRoom(() => prepareDailyAudioRoom(db, orgId, meetingId));
+        }
       }),
     ]);
     await authorize();

@@ -80,7 +80,7 @@ test("signed creation saves one Daily URL against the booking without changing J
   expect(await counts()).toEqual({ clients: 1, meetings: 1 });
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
   const payload = JSON.parse(String(post[1]?.body));
-  expect(payload).toMatchObject({ privacy: "private", properties: { start_video_off: true, enable_screenshare: false, eject_at_room_exp: false } });
+  expect(payload).toMatchObject({ privacy: "private", properties: { start_video_off: true, enable_screenshare: true, eject_at_room_exp: false } });
   expect(payload.properties.exp).toBe(Math.floor(Date.parse(meeting.ends_at) / 1000) + 7200);
   expect(String(post[1]?.body)).not.toContain("daily-poc@example.com");
   expect(String(post[1]?.body)).not.toContain("Daily QA");

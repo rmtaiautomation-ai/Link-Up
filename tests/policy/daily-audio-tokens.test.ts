@@ -30,13 +30,13 @@ beforeEach(async()=>{
   authorize.mockReset().mockResolvedValue(undefined);
 });
 
-test.each(["member","guest"] as const)("%s gets one scoped audio-only non-owner credential without storing JWTs",async kind=>{
+test.each(["member","guest"] as const)("%s gets scoped audio/screen-video non-owner access without storing JWTs",async kind=>{
   const who={ ...actor,kind,identity:kind==="guest"?"booking-capability-never-store":host };
   const credential=await join(who);expect(credential.joinReady).toBe(true);
   const p=provider.tokens[0]!;
   expect(p).toMatchObject({room_name:expect.stringContaining(id.replaceAll("-","")),is_owner:false,
-    eject_at_token_exp:false,enable_screenshare:false,start_video_off:true,enable_recording:false,
-    start_cloud_recording:false,auto_start_transcription:false,permissions:{canSend:["audio"],canAdmin:false}});
+    eject_at_token_exp:false,enable_screenshare:true,start_video_off:true,enable_recording:false,
+    start_cloud_recording:false,auto_start_transcription:false,permissions:{canSend:["audio","screenVideo"],canAdmin:false}});
   expect(p.exp-p.nbf).toBe(125);expect(p.user_id).toBe(dailyParticipantId(id,who));expect(p.user_id).not.toContain(who.identity);
   const saved=JSON.stringify((await db.query("select * from daily_conference_token_requests")).rows);
   expect(saved).not.toContain(credential.token);expect(saved).not.toContain(who.identity);
@@ -96,6 +96,54 @@ test("room policy drift fails closed even when token creation succeeds",async()=
   await expect(join()).rejects.toHaveProperty("code","provider_invalid_response");
   expect((await db.query("select issued_at from daily_conference_token_requests")).rows[0]).toHaveProperty("issued_at",null);
 });
+
+test("an exact legacy audio-only room upgrades in place before join access is returned",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id),actual=provider.rooms.get(room.room_name)!;
+  actual.config.enable_screenshare=false;actual.config.permissions.canSend=["audio"];
+  const credential=await join();
+  expect(credential.roomUrl).toBe(room.room_url);expect(provider.rooms.size).toBe(1);
+  const updated=provider.rooms.get(room.room_name)!;
+  expect(updated.id).toBe(room.provider_room_id);
+  expect(updated.config).toMatchObject({enable_screenshare:true,permissions:{canSend:["audio","screenVideo"],canAdmin:false}});
+  expect((await db.query("select status,generation from daily_meeting_rooms")).rows).toEqual([{status:"ready",generation:1}]);
+});
+
+test("legacy policy update failure withholds the minted credential and is retryable",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id),actual=provider.rooms.get(room.room_name)!;
+  actual.config.enable_screenshare=false;actual.config.permissions.canSend=["audio"];
+  fetchMock.mockImplementation((url,init)=>String(url).endsWith(room.room_name)&&init?.method==="POST"
+    ?Promise.resolve(Response.json({},{status:500})):provider.fetcher(url,init));
+  await expect(join()).rejects.toHaveProperty("code","provider_unavailable");
+  expect((await db.query("select issued_at from daily_conference_token_requests")).rows[0]).toHaveProperty("issued_at",null);
+  await db.exec("update daily_meeting_rooms set retry_at=now()-interval '1 second';update daily_conference_token_requests set next_request_at=now()-interval '1 second'");
+  fetchMock.mockImplementation(provider.fetcher);expect((await join()).roomUrl).toBe(room.room_url);
+});
+
+test("screen-audio permission drift is rejected without silently rewriting the room",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id);provider.rooms.get(room.room_name)!.config.permissions.canSend.push("screenAudio");
+  fetchMock.mockClear();await expect(join()).rejects.toHaveProperty("code","provider_invalid_response");
+  expect(fetchMock.mock.calls.some(([,init])=>init?.method==="POST"&&String(init.body).includes('"privacy"'))).toBe(false);
+});
+
+test("concurrent participants upgrading a legacy room retain one provider identity",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id),actual=provider.rooms.get(room.room_name)!;
+  actual.config.enable_screenshare=false;actual.config.permissions.canSend=["audio"];
+  const credentials=await Promise.all([join(),join({...actor,identity:randomUUID()}),join({...actor,identity:randomUUID()})]);
+  expect(credentials.every(c=>c.roomUrl===room.room_url)).toBe(true);expect(provider.rooms.size).toBe(1);
+  expect(provider.rooms.get(room.room_name)!.id).toBe(room.provider_room_id);
+});
+
+test("ending during a legacy policy upgrade cannot release new meeting credentials",async()=>{
+  const room=await ensureDailyRoom(transport(),org,id),actual=provider.rooms.get(room.room_name)!;
+  actual.config.enable_screenshare=false;actual.config.permissions.canSend=["audio"];
+  fetchMock.mockImplementation(async(url,init)=>{
+    const response=await provider.fetcher(url,init);
+    if(String(url).endsWith(room.room_name)&&init?.method==="POST")await db.exec("update meetings set status='ended'");
+    return response;
+  });
+  await expect(join()).rejects.toHaveProperty("code","conflict");
+  expect((await db.query("select issued_at from daily_conference_token_requests")).rows[0]).toHaveProperty("issued_at",null);
+});
 test("simultaneous requests cannot mint multiple tokens for one actor",async()=>{
   await ensureDailyRoom(transport(),org,id);
   const results=await Promise.allSettled([join(),join(),join()]);
@@ -127,12 +175,13 @@ test("retirement while minting cannot finalize the old room generation",async()=
   fetchMock.mockImplementation(async(input,init)=>{const r=await provider.fetcher(input,init);if(String(input).endsWith("meeting-tokens"))await retireDailyRoom(transport(),org,id);return r;});
   await expect(join()).rejects.toHaveProperty("code","conflict");
 });
-test.each(["room","owner","permissions","expiry","recording","admin","malformed"])("provider %s mismatch fails closed without storing a credential",async field=>{
+test.each(["room","owner","permissions","screenAudio","screenDisabled","expiry","recording","admin","malformed"])("provider %s mismatch fails closed without storing a credential",async field=>{
   fetchMock.mockImplementation(async(input,init)=>{
     if(!String(input).endsWith("meeting-tokens"))return provider.fetcher(input,init);
     const {properties:p}=JSON.parse(String(init?.body));
     if(field==="room")p.room_name="other-room";if(field==="owner")p.is_owner=true;
     if(field==="permissions")p.permissions.canSend=["audio","video"];if(field==="expiry")p.exp+=3600;
+    if(field==="screenAudio")p.permissions.canSend.push("screenAudio");if(field==="screenDisabled")p.enable_screenshare=false;
     if(field==="recording")p.enable_recording="cloud";if(field==="admin")p.permissions.canAdmin=true;
     return Response.json({token:field==="malformed"?"not-a-jwt":fixtureDailyToken(p)});
   });

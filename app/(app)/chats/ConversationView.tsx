@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   sendMessage,
@@ -10,8 +10,6 @@ import {
   toggleReaction,
   readAloud,
   sendAttachmentMessage,
-  getAttachmentUrls,
-  fetchConversation,
 } from "@/lib/chat/actions";
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
@@ -36,6 +34,7 @@ import { playSendSound, playReceiveSound } from "@/lib/chat/sounds";
 import { SaveToDriveModal } from "./SaveToDriveModal";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import { useOnlineStatus } from "@/lib/use-online-status";
+import { useChatAttachmentUrls, useChatMediaSync } from "@/lib/chat/use-chat-media";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -98,46 +97,17 @@ export function ConversationView({
   const isOnline = useOnlineStatus();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
-  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
-  const fetchedPaths = useRef<Set<string>>(new Set());
-
-  // The message INSERT arrives before the separately persisted media row.
-  // A ready notification carries no file data: reload through the authenticated
-  // server query so RLS still decides which message/attachment can be returned.
-  const refreshMedia = useCallback(async () => {
-    const result = await fetchConversation(conversationId);
-    if (result.ok) setMessages(result.messages);
-  }, [conversationId]);
+  const attachmentUrls = useChatAttachmentUrls(conversationId, messages);
+  const { refreshMedia, removeMessage, messageRemoved } = useChatMediaSync(conversationId, setMessages);
 
   function handleMediaSent() {
-    void refreshMedia();
+    refreshMedia(true);
     void channelRef.current?.send({
       type: "broadcast",
       event: "message-media-ready",
       payload: {},
-    });
+    }).catch(() => { /* Receiver INSERT/recovery checks do not depend on this hint. */ });
   }
-
-  // Batches every attachment/voice signed-URL fetch for the messages currently on
-  // screen into ONE request, instead of every AttachmentCard/VoicePlayer fetching its
-  // own on mount — see the doc comment on getAttachmentUrls() for why that mattered.
-  useEffect(() => {
-    const paths: string[] = [];
-    for (const message of messages) {
-      for (const attachment of message.attachments) {
-        if (!fetchedPaths.current.has(attachment.storagePath)) paths.push(attachment.storagePath);
-      }
-      if (message.voice && !fetchedPaths.current.has(message.voice.storagePath)) {
-        paths.push(message.voice.storagePath);
-      }
-    }
-    if (paths.length === 0) return;
-    for (const path of paths) fetchedPaths.current.add(path);
-
-    void getAttachmentUrls(paths).then((result) => {
-      if (result.ok) setAttachmentUrls((prev) => ({ ...prev, ...result.urls }));
-    });
-  }, [messages]);
 
   /**
    * Renders a just-sent message immediately rather than waiting for it to echo back
@@ -193,12 +163,14 @@ export function ConversationView({
   }, [messages.length]);
 
   useEffect(() => {
+    let disposed = false;
     const channel = supabase
       .channel(`messages:${conversationId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
         async (payload) => {
+          refreshMedia(true);
           const row = payload.new as {
             id: string;
             sender_id: string;
@@ -212,6 +184,8 @@ export function ConversationView({
             .select("full_name, email")
             .eq("id", row.sender_id)
             .maybeSingle();
+
+          if (disposed || messageRemoved(row.id)) return;
 
           const incoming: ChatMessage = {
             id: row.id,
@@ -263,12 +237,12 @@ export function ConversationView({
       })
       .on("broadcast", { event: "message-deleted" }, (payload) => {
         const { messageId } = payload.payload as BroadcastDeletedPayload;
-        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+        if (typeof messageId === "string") removeMessage(messageId);
       })
       .on("broadcast", { event: "message-media-ready" }, () => {
-        void refreshMedia();
+        refreshMedia(true);
       })
-      .subscribe();
+      .subscribe(status => { if (status === "SUBSCRIBED") refreshMedia(true); });
 
     channelRef.current = channel;
 
@@ -278,6 +252,8 @@ export function ConversationView({
         .select("emoji, user_id")
         .eq("message_id", messageId)
         .is("removed_at", null);
+
+      if (disposed) return;
 
       const grouped = new Map<string, ReactionSummary>();
       for (const row of data ?? []) {
@@ -292,10 +268,11 @@ export function ConversationView({
     }
 
     return () => {
+      disposed = true;
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, supabase, viewerId, refreshMedia]);
+  }, [conversationId, supabase, viewerId, refreshMedia, removeMessage, messageRemoved]);
 
   useEffect(() => {
     const toMark: string[] = [];
@@ -397,7 +374,7 @@ export function ConversationView({
 
   /** Removes locally, then tells every other open window (broadcast — see file header). */
   function handleDeleted(messageId: string) {
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    removeMessage(messageId);
     void channelRef.current?.send({
       type: "broadcast",
       event: "message-deleted",

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { DAILY_SEND_PERMISSIONS, hasDailySendPermissions } from "./media-policy";
 
 export type DailyErrorCode = "configuration" | "database" | "provider_auth" | "provider_rate_limit" |
   "provider_unavailable" | "provider_invalid_response" | "conflict" | "unavailable" | "busy" | "backoff";
@@ -36,7 +37,9 @@ const roomSchema = z.object({
     // Daily omits false-valued defaults from its stored config response.
     // This controls initial mute only; publishing permissions remain mandatory.
     start_audio_off: z.literal(false).optional().default(false),
-    enable_screenshare: z.literal(false),
+    // Daily omits its default true value. The exact publish allowlist below is
+    // still mandatory, so omission never grants camera or screen-audio access.
+    enable_screenshare: z.boolean().optional().default(true),
     // Daily serializes explicit recording=false as the empty recording mode.
     enable_recording: z.union([z.literal(false), z.literal("")]).optional(),
     enable_dialout: z.literal(false).optional(),
@@ -49,11 +52,11 @@ export type DailyRoomIdentity = { room_name: string; domain: string; expires_at:
 export function dailyRoomProperties(room: DailyRoomIdentity) {
   return {
     exp: Math.floor(Date.parse(room.expires_at) / 1000), eject_at_room_exp: false,
-    start_video_off: true, start_audio_off: false, enable_screenshare: false,
+    start_video_off: true, start_audio_off: false, enable_screenshare: true,
     enable_prejoin_ui: false, enable_live_captions_ui: false, enable_noise_cancellation_ui: false,
     enable_recording: false, enable_transcription_storage: false, enable_dialout: false,
     enable_knocking: false, enable_video_processing_ui: false,
-    permissions: { canSend: ["audio"], canAdmin: false },
+    permissions: { canSend: [...DAILY_SEND_PERMISSIONS], canAdmin: false },
   };
 }
 
@@ -69,7 +72,7 @@ export class DailyApi {
         !Number.isFinite(Date.parse(room.expires_at))) throw new DailyError("configuration");
   }
 
-  private async decode(response: Response, expected: DailyRoomIdentity): Promise<DailyRoom> {
+  private async decode(response: Response, expected: DailyRoomIdentity, allowLegacyAudioOnly = false): Promise<DailyRoom> {
     if (!response.ok) throw new DailyError(response.status === 401 || response.status === 403 ? "provider_auth" :
       response.status === 429 ? "provider_rate_limit" : "provider_unavailable");
     let raw;
@@ -77,19 +80,24 @@ export class DailyApi {
     const parsed = roomSchema.safeParse(raw);
     if (!parsed.success) throw new DailyError("provider_invalid_response");
     const room = parsed.data;
+    // Only the exact previously deployed audio policy is eligible for an in-place
+    // upgrade. Broader permissions, identity drift and missing grants fail closed.
+    const currentPolicy = room.config.enable_screenshare && hasDailySendPermissions(room.config.permissions.canSend);
+    const legacyPolicy = !room.config.enable_screenshare && room.config.permissions.canSend.length === 1 &&
+      room.config.permissions.canSend[0] === "audio";
     if (room.name !== expected.room_name || room.url !== `https://${expected.domain}/${expected.room_name}` ||
         (expected.provider_room_id && room.id !== expected.provider_room_id) ||
         room.config.exp !== Math.floor(Date.parse(expected.expires_at) / 1000) ||
-        room.config.permissions.canSend.length !== 1 || room.config.permissions.canSend[0] !== "audio") {
+        (!currentPolicy && !(allowLegacyAudioOnly && legacyPolicy))) {
       throw new DailyError("provider_invalid_response");
     }
     return room;
   }
 
-  async get(room: DailyRoomIdentity): Promise<DailyRoom | null> {
+  async get(room: DailyRoomIdentity, options: { allowLegacyAudioOnly?: boolean } = {}): Promise<DailyRoom | null> {
     this.assertIdentity(room);
     const response = await this.request(`/${room.room_name}`);
-    return response.status === 404 ? null : this.decode(response, room);
+    return response.status === 404 ? null : this.decode(response, room, options.allowLegacyAudioOnly);
   }
 
   async create(room: DailyRoomIdentity): Promise<DailyRoom> {

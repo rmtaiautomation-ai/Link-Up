@@ -82,7 +82,7 @@ test("normal booking rollout aligns webhook, host page, guest page and guarded g
   const access=await getGuestConferenceAccess(originalUid);
   expect(access).toMatchObject({ok:true,jwt:null,dailyEndpoint:`/api/guest/meetings/${originalUid}/conference`});
   const response=await guestJoin(new Request("https://app.example/api/conference",{method:"POST",body:"{}"}),{params:Promise.resolve({bookingUid:originalUid})});
-  expect(response.status).toBe(200);expect(provider.tokens.at(-1)).toMatchObject({is_owner:false,permissions:{canSend:["audio"],canAdmin:false}});
+  expect(response.status).toBe(200);expect(provider.tokens.at(-1)).toMatchObject({is_owner:false,permissions:{canSend:["audio","screenVideo"],canAdmin:false}});
 });
 
 test("normal client cancellation deletes its assigned room and blocks both guest paths",async()=>{

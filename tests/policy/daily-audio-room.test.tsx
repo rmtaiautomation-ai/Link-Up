@@ -2,20 +2,26 @@
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-const state = vi.hoisted(() => ({ handlers: new Map<string, () => void>(), join: vi.fn(), leave: vi.fn(), destroy: vi.fn(), muted: vi.fn(), create: vi.fn() }));
+const state = vi.hoisted(() => ({ handlers: new Map<string, (event?: any) => void>(), join: vi.fn(), leave: vi.fn(), destroy: vi.fn(), muted: vi.fn(), create: vi.fn(),
+  canShare:vi.fn(),startShare:vi.fn(),stopShare:vi.fn(),participants:{} as Record<string,any> }));
 vi.mock("@/lib/daily/audio-client", () => ({ createDailyAudioCall: () => {
   state.create(); return { join: state.join, leave: state.leave, destroy: state.destroy, setMuted: state.muted,
-    participants: () => ({}), on: (event: string, callback: () => void) => state.handlers.set(event, callback),
+    canShareScreen:state.canShare,startScreenShare:state.startShare,stopScreenShare:state.stopShare,
+    participants: () => state.participants, on: (event: string, callback: () => void) => state.handlers.set(event, callback),
     off: (event: string) => state.handlers.delete(event) };
 } }));
 import { DailyAudioRoom } from "@/components/meetings/DailyAudioRoom";
 beforeEach(() => {
   vi.stubGlobal("React", React); state.handlers.clear();
-  for (const mock of [state.join, state.leave, state.destroy, state.muted, state.create]) mock.mockReset();
+  for (const mock of [state.join, state.leave, state.destroy, state.muted, state.create,state.canShare,state.startShare,state.stopShare]) mock.mockReset();
   state.join.mockResolvedValue(undefined); state.leave.mockResolvedValue(undefined); state.destroy.mockResolvedValue(undefined);
+  state.canShare.mockReturnValue(true);state.participants={};
+  vi.spyOn(HTMLMediaElement.prototype,"play").mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype,"pause").mockImplementation(()=>{});
+  vi.stubGlobal("MediaStream",class{constructor(public tracks:unknown[]) {}});
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200, json: async () => ({ provider: "daily", joinReady: true, token: "private-test-token" }) }));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const props = () => ({ endpoint: "/api/meetings/qa/conference", onLeave: vi.fn(), onJoined: vi.fn(), onDisconnected: vi.fn() });
 async function join() { fireEvent.click(screen.getByRole("button", { name: "Join audio meeting" })); await waitFor(() => expect(state.join).toHaveBeenCalledOnce()); }
 test("opening the tab requests neither credentials nor media and offers no camera or sharing controls", () => {
@@ -100,4 +106,92 @@ test("failed automatic entry requires a manual retry rather than an automatic re
   const p=props();vi.mocked(fetch).mockRejectedValueOnce(new Error("Microphone or network unavailable"));
   render(<DailyAudioRoom {...p} autoJoin />);await screen.findByRole("alert");expect(fetch).toHaveBeenCalledTimes(1);expect(state.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"Try again"}));await waitFor(()=>expect(state.join).toHaveBeenCalledOnce());expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+const participant=(name:string,local=false,track?:any)=>({session_id:name,user_name:name,local,
+  tracks:{audio:{},video:{},screenAudio:{},screenVideo:track?{state:"playable",persistentTrack:track}:{state:"off"}}});
+const videoTrack=()=>({kind:"video",readyState:"live",stop:vi.fn()});
+async function connect(){await join();act(()=>state.handlers.get("joined-meeting")!());}
+
+test("joined host and guest can share explicitly without automatic screen capture",async()=>{
+  const view=render(<DailyAudioRoom {...props()} />);await connect();
+  expect(state.startShare).not.toHaveBeenCalled();
+  const share=screen.getByRole("button",{name:"Share screen"});expect(share.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(share);fireEvent.click(share);expect(state.startShare).toHaveBeenCalledOnce();
+  expect(screen.getByText(/Choose a screen or window/)).toBeTruthy();
+  act(()=>state.handlers.get("local-screen-share-started")!());
+  expect(screen.getByRole("button",{name:"Stop sharing"}).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button",{name:"Stop sharing"}));expect(state.stopShare).toHaveBeenCalledOnce();
+  act(()=>state.handlers.get("local-screen-share-stopped")!());
+  expect(screen.getByRole("button",{name:"Share screen"})).toBeTruthy();
+  view.rerender(<DailyAudioRoom {...props()} controls={{isHost:true,onEndMeeting:vi.fn()}} />);
+  expect(screen.getByRole("button",{name:"Share screen"})).toBeTruthy();
+});
+
+test("canceling the screen picker permits retry without leaving or muting audio",async()=>{
+  render(<DailyAudioRoom {...props()} />);await connect();fireEvent.click(screen.getByRole("button",{name:"Share screen"}));
+  act(()=>state.handlers.get("local-screen-share-canceled")!());
+  expect(screen.queryByText(/Choose a screen or window/)).toBeNull();expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Share screen"}));expect(state.startShare).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button",{name:"Mute microphone"}));expect(state.muted).toHaveBeenCalledWith(true);
+  expect(state.leave).not.toHaveBeenCalled();
+});
+
+test("screen-share errors are sanitized and do not disconnect the audio call",async()=>{
+  const p=props();render(<DailyAudioRoom {...p} />);await connect();fireEvent.click(screen.getByRole("button",{name:"Share screen"}));
+  act(()=>state.handlers.get("nonfatal-error")!({action:"nonfatal-error",type:"screen-share-error",errorMsg:"secret provider message"}));
+  expect(screen.getByRole("alert").textContent).toContain("Could not share your screen");
+  expect(screen.getByRole("alert").textContent).not.toContain("secret provider message");
+  expect(screen.getByText("Connected")).toBeTruthy();expect(state.leave).not.toHaveBeenCalled();expect(p.onDisconnected).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Share screen"}));expect(state.startShare).toHaveBeenCalledTimes(2);
+});
+
+test.each(["start","stop"])("synchronous share %s failure leaves a retryable control",async action=>{
+  render(<DailyAudioRoom {...props()} />);await connect();
+  if(action==="stop")act(()=>state.handlers.get("local-screen-share-started")!());
+  const method=action==="start"?state.startShare:state.stopShare;
+  method.mockImplementationOnce(()=>{throw Error("secret error");});
+  fireEvent.click(screen.getByRole("button",{name:action==="start"?"Share screen":"Stop sharing"}));
+  expect(screen.getByRole("alert")).toBeTruthy();expect(state.leave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:action==="start"?"Share screen":"Stop sharing"}));expect(method).toHaveBeenCalledTimes(2);
+});
+
+test("unsupported sharing keeps the call usable and still displays remote screens",async()=>{
+  state.canShare.mockReturnValue(false);const track=videoTrack();state.participants={remote:participant("Rommel",false,track)};
+  render(<DailyAudioRoom {...props()} />);await connect();
+  expect((screen.getByRole("button",{name:"Share screen"}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("figure",{name:"Shared screen from Rommel"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Mute microphone"}));expect(state.muted).toHaveBeenCalledWith(true);
+  expect(state.startShare).not.toHaveBeenCalled();expect(track.stop).not.toHaveBeenCalled();
+});
+
+test("shared video updates without remounting microphone audio or stopping the remote track",async()=>{
+  const first=videoTrack(),second=videoTrack();state.participants={remote:participant("Rommel")};
+  state.participants.remote.tracks.audio={persistentTrack:{kind:"audio",readyState:"live"}};
+  const view=render(<DailyAudioRoom {...props()} />);await connect();const microphone=view.container.querySelector("audio");
+  state.participants.remote.tracks.screenVideo={state:"playable",persistentTrack:first};
+  act(()=>state.handlers.get("track-started")!());
+  const video=screen.getByLabelText("Rommel’s shared screen") as HTMLVideoElement;
+  expect((video.srcObject as any).tracks).toEqual([first]);expect(video.muted).toBe(true);expect(video.playsInline).toBe(true);
+  state.participants.remote.tracks.screenVideo={state:"playable",persistentTrack:second};act(()=>state.handlers.get("participant-updated")!());
+  expect((video.srcObject as any).tracks).toEqual([second]);expect(first.stop).not.toHaveBeenCalled();
+  state.participants.remote.tracks.screenVideo={state:"off",persistentTrack:second};act(()=>state.handlers.get("track-stopped")!());
+  expect(screen.queryByRole("figure")).toBeNull();expect(video.srcObject).toBeNull();
+  expect(view.container.querySelector("audio")).toBe(microphone);expect(second.stop).not.toHaveBeenCalled();
+});
+
+test("own preview and multiple remote shares render independently, then clear on departure",async()=>{
+  state.participants={local:participant("Mike",true,videoTrack()),remote:participant("Rommel",false,videoTrack())};
+  const p=props();render(<DailyAudioRoom {...p} />);await connect();
+  expect(screen.getAllByRole("figure")).toHaveLength(2);expect(screen.getByRole("figure",{name:"Your shared screen"})).toBeTruthy();
+  delete state.participants.remote;act(()=>state.handlers.get("participant-left")!());expect(screen.getAllByRole("figure")).toHaveLength(1);
+  act(()=>state.handlers.get("left-meeting")!());expect(screen.queryByRole("figure")).toBeNull();expect(screen.queryByRole("button",{name:"Stop sharing"})).toBeNull();
+  expect(p.onDisconnected).toHaveBeenCalled();
+});
+
+test("blocked video autoplay offers manual recovery",async()=>{
+  vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(Error("autoplay blocked"));
+  state.participants={remote:participant("Rommel",false,videoTrack())};render(<DailyAudioRoom {...props()} />);await connect();
+  const play=await screen.findByRole("button",{name:"View shared screen"});fireEvent.click(play);
+  await waitFor(()=>expect(screen.queryByRole("button",{name:"View shared screen"})).toBeNull());
 });

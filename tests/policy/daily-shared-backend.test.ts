@@ -66,7 +66,7 @@ test.each(["instant", "team_meeting", "call", "client"])("%s gets a persisted pr
   expect((await db.query("select room_id from meetings where id=$1", [id])).rows[0]).toEqual(original);
   const actual = provider.get(room.room_name)!;
   expect(actual).toMatchObject({ privacy: "private", config: { start_audio_off: false, start_video_off: true,
-    enable_screenshare: false, permissions: { canSend: ["audio"], canAdmin: false } } });
+    enable_screenshare: true, permissions: { canSend: ["audio","screenVideo"], canAdmin: false } } });
 });
 
 test("a refresh/retry reuses the saved room without another provider request", async () => {
@@ -75,11 +75,11 @@ test("a refresh/retry reuses the saved room without another provider request", a
   expect(second.room_url).toBe(first.room_url); expect(fetchMock).toHaveBeenCalledTimes(calls);
 });
 
-test("Daily's omitted initial-mute default is accepted without relaxing audio publishing permissions", async () => {
+test("Daily's omitted mute and screenshare defaults preserve the exact publishing allowlist", async () => {
   const normal = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (url, init) => {
     const response = await normal(url, init); if (!response.ok) return response;
-    const room = await response.json(); delete room.config.start_audio_off;
+    const room = await response.json(); delete room.config.start_audio_off; delete room.config.enable_screenshare;
     return Response.json(room);
   });
   expect((await ensureDailyRoom(transport(), org, await seed())).status).toBe("ready");
@@ -135,7 +135,7 @@ test("network timeout leaves the meeting intact and its reservation recoverable"
   expect((await rows())[0]?.error_code).toBe("provider_unavailable");
 });
 
-test.each(["name", "url", "privacy", "id", "permissions", "exp", "missingPermissions", "admin", "missingCameraPolicy", "missingScreenPolicy", "recording", "dialout"])("invalid provider %s never becomes ready", async field => {
+test.each(["name", "url", "privacy", "id", "permissions", "exp", "missingPermissions", "admin", "missingCameraPolicy", "disabledScreenPolicy", "recording", "dialout"])("invalid provider %s never becomes ready", async field => {
   const normal = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (url, init) => {
     const response = await normal(url, init); if (!response.ok) return response;
@@ -144,7 +144,7 @@ test.each(["name", "url", "privacy", "id", "permissions", "exp", "missingPermiss
     else if (field === "missingPermissions") delete room.config.permissions;
     else if (field === "admin") room.config.permissions.canAdmin = true;
     else if (field === "missingCameraPolicy") delete room.config.start_video_off;
-    else if (field === "missingScreenPolicy") delete room.config.enable_screenshare;
+    else if (field === "disabledScreenPolicy") room.config.enable_screenshare = false;
     else if (field === "recording") room.config.enable_recording = "cloud";
     else if (field === "dialout") room.config.enable_dialout = true;
     else if (field === "exp") room.config.exp = 1; else room[field] = "wrong";
@@ -156,11 +156,11 @@ test.each(["name", "url", "privacy", "id", "permissions", "exp", "missingPermiss
 
 test("server-only refresh updates the fixed policy without replacing room identity", async () => {
   const id = await seed(); const room = await ensureDailyRoom(transport(), org, id);
-  provider.get(room.room_name)!.config.enable_screenshare = true;
+  provider.get(room.room_name)!.config.enable_screenshare = false;
   await releaseBackoff();
   const updated = await refreshDailyRoom(transport(), org, id);
   expect(updated.provider_room_id).toBe(room.provider_room_id);
-  expect(provider.get(room.room_name)!.config.enable_screenshare).toBe(false);
+  expect(provider.get(room.room_name)!.config.enable_screenshare).toBe(true);
 });
 
 test("a provider room missing after publication isn't recreated with old tokens potentially still valid", async () => {
@@ -282,7 +282,7 @@ test("test selection is off by default and bounded to explicit IDs in one org", 
 
 test("fixed policy updates cannot be supplied with arbitrary provider track permissions", () => {
   const properties = dailyRoomProperties({ room_name: "unused", domain, expires_at: new Date().toISOString(), provider_room_id: null });
-  expect(properties.permissions).toEqual({ canSend: ["audio"], canAdmin: false });
+  expect(properties.permissions).toEqual({ canSend: ["audio","screenVideo"], canAdmin: false });
 });
 
 test("untrusted URL/room names never redirect API credentials or contact another origin", async () => {

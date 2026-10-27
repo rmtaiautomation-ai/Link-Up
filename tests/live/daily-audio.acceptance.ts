@@ -34,11 +34,13 @@ beforeAll(async()=>{
   db=await createDailyTestDb(true);await db.query("insert into organizations(id) values($1)",[org]);
   for(const [index,id] of ids.entries())await db.query("insert into meetings(id,org_id,host_id,meeting_type,status,room_id,starts_at,ends_at) values($1,$2,$3,'instant','active','unchanged-jitsi',now(),now()+interval '1 hour')",[id,org,index===0?host:randomUUID()]);
   const client=ts.transpileModule(readFileSync("lib/daily/audio-client.ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll('"@daily-co/daily-js"','"/daily.js"');
+  const policy=ts.transpileModule(readFileSync("lib/daily/media-policy.ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
   const sdk=readFileSync("node_modules/@daily-co/daily-js/dist/daily-esm.js");
   server=createServer((req,res)=>{
     res.setHeader("Cache-Control","no-store");res.setHeader("Referrer-Policy","no-referrer");
     if(req.url==="/daily.js"){res.setHeader("Content-Type","text/javascript");res.end(sdk);}
     else if(req.url==="/audio-client.js"){res.setHeader("Content-Type","text/javascript");res.end(client);}
+    else if(req.url==="/media-policy"){res.setHeader("Content-Type","text/javascript");res.end(policy);}
     else{res.setHeader("Content-Type","text/html");res.end('<!doctype html><title>Bounded Daily audio QA</title><script type="module">import Daily from "/daily.js";import{createDailyAudioCall}from"/audio-client.js";window.qa={Daily,createDailyAudioCall};</script>');}
   });
   await new Promise<void>(resolve=>server!.listen(0,"127.0.0.1",resolve));
@@ -106,7 +108,7 @@ async function denied(p:Page,url:string,token?:string){
     return {denied:!joined&&rejected&&!timedOut,errorType,description};
   },{url,token});
 }
-test("scoped private tokens permit synthetic audio only and reject anonymous, cross-room, tampered and expired joins",async()=>{
+test("scoped private tokens join audio-first without screen capture and reject invalid access",async()=>{
   const transport=calcomSqlTransport(db!);
   const mint=(id:string,identity:string)=>issueDailyJoin(transport,org,id,{kind:"member",identity,displayName:"Disposable audio QA"},async()=>{});
   const first=await mint(ids[0]!,"qa-a"),second=await mint(ids[0]!,"qa-b"),other=await mint(ids[1]!,"qa-other");
@@ -125,9 +127,9 @@ test("scoped private tokens permit synthetic audio only and reject anonymous, cr
   evidence.syntheticTwoPartyAudioTracks=true;
   evidence.joinedParticipants=2;
   evidence.localPermissions=await a.evaluate(()=>{const p=(window as any).call.participants().local;return{owner:p.owner,canSend:[...p.permissions.canSend],canAdmin:p.permissions.canAdmin};});
-  expect(evidence.localPermissions).toEqual({owner:false,canSend:["audio"],canAdmin:false});
+  expect(evidence.localPermissions).toEqual({owner:false,canSend:["audio","screenVideo"],canAdmin:false});
   // Test a non-owner's attempt to promote permissions through the actual SDK.
-  evidence.permissionEscalationDenied=await a.evaluate(async()=>{const raw=(window as any).qa.Daily.getCallInstance();try{raw.updateParticipant("local",{permissions:{canSend:true,canAdmin:true}});}catch{}await new Promise(resolve=>setTimeout(resolve,1500));const p=raw.participants().local;return p.permissions.canSend instanceof Set&&p.permissions.canSend.size===1&&p.permissions.canSend.has("audio")&&p.permissions.canAdmin===false;});
+  evidence.permissionEscalationDenied=await a.evaluate(async()=>{const raw=(window as any).qa.Daily.getCallInstance();try{raw.updateParticipant("local",{permissions:{canSend:true,canAdmin:true}});}catch{}await new Promise(resolve=>setTimeout(resolve,1500));const p=raw.participants().local;return p.permissions.canSend instanceof Set&&p.permissions.canSend.size===2&&p.permissions.canSend.has("audio")&&p.permissions.canSend.has("screenVideo")&&p.permissions.canAdmin===false;});
   expect(evidence.permissionEscalationDenied).toBe(true);
   evidence.cameraOverrideDenied=await a.evaluate(async()=>{
     const raw=(window as any).qa.Daily.getCallInstance();try{await raw.setLocalVideo(true);}catch{}
