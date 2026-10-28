@@ -10,10 +10,10 @@ vi.mock("@/lib/env", () => ({ serverEnv: () => ({ CALCOM_WEBHOOK_SECRET: "local-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => calcomSqlTransport(db) }));
 import { POST } from "@/app/api/webhooks/calcom/route";
 const start = "2026-12-01T01:00:00Z", end = "2026-12-01T02:00:00Z";
-async function deliver(uid: string, email = "fresh-create@example.com") {
+async function deliver(uid: string, email = "fresh-create@example.com", company: string | null = "QA Concurrent Company") {
   const body = JSON.stringify({ triggerEvent: "BOOKING_CREATED", createdAt: "2026-10-20T00:00:00Z",
     payload: { uid, title: "QA create race", startTime: start, endTime: end,
-      attendees: [{ name: "QA", email, timeZone: "Asia/Manila" }], responses: { Company: "QA Concurrent Company" } } });
+      attendees: [{ name: "QA", email, timeZone: "Asia/Manila" }], responses: { Company: company } } });
   return POST(new Request("http://localhost/api/webhooks/calcom", { method: "POST", body,
     headers: { "x-cal-signature-256": createHmac("sha256", "local-create-concurrency").update(body).digest("hex") } }));
 }
@@ -66,6 +66,15 @@ test("ambiguous old CRM duplicates fail without silently merging or adding anoth
   await db.query("insert into clients(org_id,email,name) values($1,'fresh-create@example.com','First'),($1,'FRESH-CREATE@example.com','Second')", [org]);
   expect((await deliver("ambiguous-booking")).status).toBe(409);
   expect(await counts()).toEqual({ clients: 2, meetings: 0 });
+});
+
+test("a pending-company replay maps the new nonretryable conflict to HTTP 409 without duplicating history", async () => {
+  expect((await deliver("pending-company" )).status).toBe(200);
+  await db.exec("update meetings set company_sync_pending=true where booking_uid='pending-company'");
+  const before = JSON.stringify((await db.query("select * from meetings")).rows);
+  expect((await deliver("pending-company", "fresh-create@example.com", null)).status).toBe(409);
+  expect(JSON.stringify((await db.query("select * from meetings")).rows)).toBe(before);
+  expect(await counts()).toEqual({ clients: 1, meetings: 1 });
 });
 
 const createArgs = [org, "rpc-booking", "rpc@example.com", "RPC QA", "RPC Company", "2026-10-20T00:00:00Z", "RPC QA", start, end, "UTC", "", null, "rh-rpc-qa"];

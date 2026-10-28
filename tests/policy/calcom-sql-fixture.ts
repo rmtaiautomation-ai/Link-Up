@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
 /** Real candidate SQL and existing email/notification triggers in a local engine. */
-export async function createCalcomTestDb() {
+export async function createCalcomTestDb(options: { applyConflictFix?: boolean } = {}) {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -38,6 +38,9 @@ export async function createCalcomTestDb() {
   await db.exec(hardening.slice(hardening.indexOf("create or replace function public.guard_meeting_identity()"),hardening.indexOf("-- These are implementation helpers")));
   for (const file of ["20261015000100_booking_alerts_and_email_jobs.sql","20261019000100_meeting_activity_lifecycle.sql","20261019000200_calcom_company_sync.sql","20261020000100_calcom_atomic_booking_create.sql"]) {
     await db.exec(readFileSync(`supabase/migrations/${file}`,"utf8"));
+  }
+  if (options.applyConflictFix !== false) {
+    await db.exec(readFileSync("supabase/migrations/20261029000100_calcom_nonretryable_conflicts.sql", "utf8"));
   }
   return db;
 }

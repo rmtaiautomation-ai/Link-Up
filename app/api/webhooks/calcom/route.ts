@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       });
       if (createError || !created) {
         return NextResponse.json({ error: "Failed to create booking; retry delivery" },
-          { status: createError?.code === "40001" || createError?.code === "23505" ? 409 : 500 });
+          { status: ["PT409", "40001", "23505"].includes(createError?.code ?? "") ? 409 : 500 });
       }
       if (created.outcome === "superseded") return NextResponse.json({ success: true, message: "Superseded booking ignored" });
       const meeting = { id: created.meetingId as string };
@@ -204,7 +204,7 @@ export async function POST(request: Request) {
       });
       if (error) {
         const status = error.code === "P0002" ? 404 : error.code === "22023" ? 400 :
-          ["40001", "23505"].includes(error.code ?? "") ? 409 : 500;
+          ["PT409", "40001", "23505"].includes(error.code ?? "") ? 409 : 500;
         return NextResponse.json({ error: status === 404 ? "Meeting or linked client not found" : status === 409
           ? "Booking event conflicts with current state; inspect or retry delivery" : "Failed to apply booking event" }, { status });
       }
