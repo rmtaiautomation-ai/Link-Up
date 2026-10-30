@@ -1,0 +1,421 @@
+{
+  "startedAt": "2026-10-30T16:35:14.219Z",
+  "timezone": "Asia/Manila",
+  "organizationId": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+  "scope": "Read-only production baseline. GET only, including declared read-only Daily diagnostic RPCs. No media joins, vendor booking, email dispatch or Baserow requests. Separate Phase 8 source acceptance uses GET only.",
+  "requests": [
+    {
+      "resource": "clients",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 206
+    },
+    {
+      "resource": "meetings",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 163
+    },
+    {
+      "resource": "client_notes",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 175
+    },
+    {
+      "resource": "client_activities",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 226
+    },
+    {
+      "resource": "client_follow_ups",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 184
+    },
+    {
+      "resource": "notifications",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 169
+    },
+    {
+      "resource": "",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 353
+    },
+    {
+      "resource": "rpc/read_daily_lifecycle_dispatch_health",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 187
+    },
+    {
+      "resource": "rpc/read_daily_lifecycle_schedule_state",
+      "method": "GET",
+      "httpStatus": 200,
+      "durationMs": 177
+    }
+  ],
+  "checks": {
+    "productionLogin": {
+      "passed": true,
+      "httpStatus": 200,
+      "bodyNotRetained": true
+    },
+    "anonymousMemberAccess": {
+      "passed": true,
+      "httpStatus": 307,
+      "redirectPath": "/login"
+    },
+    "existingDuplicateRecords": {
+      "passed": true,
+      "comparisons": [
+        {
+          "clientId": "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+          "pipelineStage": "new_booking",
+          "sha256": "f7945ef2c6dfa2fc4b92ae2c968e7531c9ca241c599084d9725f301ee9e6e5f8",
+          "matchesOctober28Baseline": true
+        },
+        {
+          "clientId": "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+          "pipelineStage": "new_booking",
+          "sha256": "f098b82db8c4d88a1a028b30b767a1188e4d0d26459e380067e5b8079ae41e42",
+          "matchesOctober28Baseline": true
+        },
+        {
+          "clientId": "67091df4-097a-4dff-96cb-7074291ae0a8",
+          "pipelineStage": "meeting_scheduled",
+          "sha256": "e4067a6f9052d92b9c21f9c6c326df7eff3243f0c5e63cb88abc63667bb89a4a",
+          "matchesOctober28Baseline": true
+        },
+        {
+          "clientId": "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+          "pipelineStage": "new_booking",
+          "sha256": "df513284dfdffc553572a12f60a72457e6aa721126fe1d47545494865ef357ba",
+          "matchesOctober28Baseline": true
+        }
+      ],
+      "contactValuesNotRetained": true
+    },
+    "preservedHistorySnapshot": {
+      "passed": true,
+      "snapshots": [
+        {
+          "table": "meetings",
+          "rowCount": 2,
+          "rowIds": [
+            "68a1da26-23bc-420a-8087-f9e55738c981",
+            "dca2ab6a-1d2f-4106-a701-e3f20eee916d"
+          ],
+          "sha256": "831ad98c6ce399851e27603a1025600dcbfba895c75fc9764c4db3b167ed9036",
+          "scope": "Current complete rows for four original client IDs; raw contents not retained"
+        },
+        {
+          "table": "client_notes",
+          "rowCount": 0,
+          "rowIds": [],
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "scope": "Current complete rows for four original client IDs; raw contents not retained"
+        },
+        {
+          "table": "client_activities",
+          "rowCount": 3,
+          "rowIds": [
+            "69101c82-b3aa-4235-9a07-1830cb2ec174",
+            "dcf19521-6bb3-4a68-999a-afbf0553c56c",
+            "fca0e5b7-3847-4348-890f-323208c7e8c9"
+          ],
+          "sha256": "8ec14a7795a4e6bd07f103fe64615adac4932e94cd0c04e086bdc9c116a93407",
+          "scope": "Current complete rows for four original client IDs; raw contents not retained"
+        },
+        {
+          "table": "client_follow_ups",
+          "rowCount": 0,
+          "rowIds": [],
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "scope": "Current complete rows for four original client IDs; raw contents not retained"
+        },
+        {
+          "table": "notifications",
+          "rowCount": 12,
+          "rowIds": [
+            "312fbebe-7307-443e-8cf0-6f5aac64ad6c",
+            "3f8921c5-29cf-496f-a6b3-c2f6d993c358",
+            "4b942161-bc14-41d4-8d8a-4daa5ada2be9",
+            "5f394ac4-6b75-4846-b35e-85c6b7465a71",
+            "8fc7bc0b-8d5e-4eff-ad68-9e4e43e97888",
+            "aa7a320d-345e-49d0-9aaa-1e90e135a746",
+            "ae26e837-f283-42fc-8567-d473d00c52aa",
+            "d1cb7ce1-eb8b-4422-9bd4-cbbc3de3acaf",
+            "e5ca2e3c-0834-4177-9f0b-7aca6dd16642",
+            "f9ff8067-1ad4-4a46-9024-96970284e670",
+            "fbf6487d-daf0-4d2a-935d-14aef198a661",
+            "fff22150-330a-494d-94ee-00c6ea294f71"
+          ],
+          "sha256": "0f612a12c9368a7e4a6b20c1e48035ad78a6361309a0f4ecb60a2a41e473b014",
+          "scope": "Notifications linked to the preserved meetings; raw contents not retained"
+        }
+      ],
+      "comparisonToPriorHistory": "Fresh preservation baseline; no complete historical row-hash comparison claimed."
+    },
+    "currentCrmSchema": {
+      "passed": true,
+      "exposedClientFields": [
+        {
+          "name": "id",
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "name": "org_id",
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "company_name",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "pipeline_stage",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "format": "timestamp with time zone"
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "responsible_team_id",
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "format": "text"
+        },
+        {
+          "name": "last_activity_at",
+          "type": "string",
+          "format": "timestamp with time zone"
+        },
+        {
+          "name": "is_archived",
+          "type": "boolean",
+          "format": "boolean"
+        },
+        {
+          "name": "company_booking_event_at",
+          "type": "string",
+          "format": "timestamp with time zone"
+        }
+      ],
+      "baserowNamedResources": [
+        "/crm_baserow_jobs",
+        "/crm_baserow_dispatches",
+        "/crm_baserow_booking_answers",
+        "/crm_baserow_sources",
+        "/crm_baserow_manual_requests",
+        "/crm_baserow_booking_intents",
+        "/rpc/can_use_crm_baserow_controls",
+        "/rpc/reconcile_crm_baserow_jobs",
+        "/rpc/lock_crm_baserow_job",
+        "/rpc/crm_baserow_job_current",
+        "/rpc/prepare_crm_baserow_booking_work",
+        "/rpc/finish_crm_baserow_manual",
+        "/rpc/crm_baserow_actor_can_manage",
+        "/rpc/crm_baserow_job_company_conflict",
+        "/rpc/crm_baserow_company_name_key",
+        "/rpc/dispatch_crm_baserow_workers",
+        "/rpc/crm_baserow_booking_name",
+        "/rpc/finish_crm_baserow_job",
+        "/rpc/read_crm_baserow_schedule_state",
+        "/rpc/claim_crm_baserow_job",
+        "/rpc/record_crm_baserow_booking_answers",
+        "/rpc/begin_crm_baserow_manual",
+        "/rpc/read_crm_baserow_dispatch_health",
+        "/rpc/read_crm_baserow_company_revision",
+        "/rpc/capture_crm_baserow_booking_intent",
+        "/rpc/crm_baserow_import_valid",
+        "/rpc/read_crm_baserow_worker_source"
+      ],
+      "scope": "Exposed Data API schema, not an exhaustive PostgreSQL catalog or Baserow inspection."
+    },
+    "dailyScheduledOutcomes": {
+      "passed": true,
+      "outcomes": [
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27469,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:35:00.036147+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27464,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:34:00.126652+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27461,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:33:00.075268+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27456,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:32:00.328111+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27453,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:31:00.093192+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27448,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:30:00.155964+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27444,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:29:00.258373+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27441,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:28:00.263841+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27437,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:27:00.048195+00:00"
+        },
+        {
+          "state": "completed",
+          "counts": {
+            "checked": 0,
+            "pending": 0,
+            "retired": 0
+          },
+          "requestId": 27436,
+          "httpStatus": 200,
+          "dispatchedAt": "2026-10-30T16:26:00.067588+00:00"
+        }
+      ]
+    },
+    "dailyScheduleState": {
+      "passed": true,
+      "state": {
+        "active": true,
+        "schedule": "* * * * *",
+        "configured": true,
+        "lastRunStatus": "succeeded",
+        "lastRunEndedAt": "2026-10-30T16:35:00.063155+00:00",
+        "lastRunStartedAt": "2026-10-30T16:35:00.038951+00:00"
+      }
+    }
+  },
+  "localConfiguration": {
+    "baserow": [
+      {
+        "name": "BASEROW_API_TOKEN",
+        "present": true
+      },
+      {
+        "name": "BASEROW_API_URL",
+        "present": false
+      },
+      {
+        "name": "BASEROW_API_BASE_URL",
+        "present": false
+      },
+      {
+        "name": "BASEROW_TABLE_ID",
+        "present": false
+      }
+    ],
+    "scope": "Only local environment names/presence; production Baserow configuration not inspected."
+  },
+  "worktree": {
+    "branch": "main",
+    "head": "d76af02282b72285d47bbda9723e637973cdbafd",
+    "note": "Original shared workspace retained; deployed runtime source is separately identified by verified production deployment metadata.",
+    "statusEntryCount": 1141
+  },
+  "finishedAt": "2026-10-30T16:35:16.892Z",
+  "mutations": 0,
+  "passed": true
+}

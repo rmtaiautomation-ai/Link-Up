@@ -1,0 +1,63 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (test-results/module13-phase9/dispatch.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper
+
+
+
+#
+# Fatal process out of memory: Zone
+#
+----- Native stack trace -----
+
+ 1: 00007FF76CA6EF0D node::MultiIsolatePlatform::DisposeIsolate+5341
+ 2: 00007FF76DEC1D66 v8::base::FatalOOM+54
+ 3: 00007FF76D763225 v8::Function::NewInstance+245
+ 4: 00007FF76D0DE076 v8::SnapshotCreator::GetIsolate+56566
+ 5: 00007FF76E33525A v8::base::DiyFp::Multiply+2470250
+ 6: 00007FF76E33494B v8::base::DiyFp::Multiply+2467931
+ 7: 00007FF76E333E0D v8::base::DiyFp::Multiply+2465053
+ 8: 00007FF76E3338E4 v8::base::DiyFp::Multiply+2463732
+ 9: 00007FF76E332E71 v8::base::DiyFp::Multiply+2461057
+10: 00007FF76E332BCF v8::base::DiyFp::Multiply+2460383
+11: 00007FF76E13F5C6 v8::base::DiyFp::Multiply+414934
+12: 00007FF76E13E2E0 v8::base::DiyFp::Multiply+410096
+13: 00007FF76DF2204B v8::internal::compiler::CompilationDependencies::FieldTypeDependencyOffTheRecord+192907
+14: 00007FF76CDD7936 DH_get0_engine+659126
+15: 00007FF76CDD3073 DH_get0_engine+640499
+16: 00007FF76CDD2959 DH_get0_engine+638681
+17: 00007FF76DF3593F v8::base::SysInfo::AddressSpaceEnd+3167
+18: 00007FF76CA6ADCE node::GetNodeReport+89326
+19: 00007FF76D7B8646 uv_thread_detach+150
+20: 00007FF76E9F9FB3 v8::base::UnsignedDivisionByConstant<unsigned __int64>+2903939
+21: 00007FF8D7C6DDA7 BaseThreadInitThunk+23
+22: 00007FF8D84D9C5C RtlUserThreadStart+44
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Worker forks emitted error.
+ ❯ EventEmitter.onTaskError node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3526:21
+ ❯ EventEmitter.emit node:events:508:28
+ ❯ ChildProcess.emitUnexpectedExit node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3092:22
+ ❯ ChildProcess.emit node:events:508:28
+ ❯ Process.ChildProcess._handle.onexit node:internal/child_process:294:12
+
+Caused by: Error: Worker exited unexpectedly
+ ❯ ChildProcess.emitUnexpectedExit node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:3090:33
+ ❯ ChildProcess.emit node:events:508:28
+ ❯ Process.ChildProcess._handle.onexit node:internal/child_process:294:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files   (1)
+      Tests   (26)
+     Errors  1 error
+   Start at  00:16:10
+   Duration  1.39s (transform 25ms, setup 0ms, import 78ms, tests 0ms, environment 0ms)
+
+JSON report written to C:/Users/romme/OneDrive/Documents/Desktop/PROJECTS/robots-helper/output/module13/phase9/dispatch-sql-tests.json

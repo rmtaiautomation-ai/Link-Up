@@ -1,0 +1,63 @@
+{
+  "at": "2026-10-30T16:30:05.614Z",
+  "scope": "Actual production cron -> pg_net -> worker; enrichment and profile ran without manual HTTP dispatch after booking",
+  "outcomes": [
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 1,
+      "requestId": 27450,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:30:00.157147+00:00",
+      "workerStatus": "completed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27449,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:30:00.157147+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27446,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:29:00.261544+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 1,
+      "requestId": 27445,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:29:00.261544+00:00",
+      "workerStatus": "completed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27442,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:28:00.268162+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27439,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:28:00.268162+00:00",
+      "workerStatus": "idle"
+    }
+  ],
+  "profileCurrent": true,
+  "companyId": "5c165125-276d-4559-8a53-aa15fe99db72",
+  "meetingId": "115bafeb-f52b-4e75-ad58-096ecd8a56f5"
+}

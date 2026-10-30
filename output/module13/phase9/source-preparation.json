@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-30T16:14:41.335Z",
+  "org": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+  "source": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+  "enabled": false,
+  "profilesEnabled": false,
+  "cutoff": null,
+  "protectedClientCount": 4,
+  "schemaHash": "9fb1d4c280047b59df9bbc89efebb5885cbdf0ec4b23f21e0f015e0ea760499d",
+  "environmentNames": [
+    "BASEROW_ORG_ID",
+    "BASEROW_API_BASE_URL",
+    "BASEROW_DATABASE_ID",
+    "BASEROW_TABLE_ID",
+    "BASEROW_API_TOKEN",
+    "BASEROW_CRON_SECRET",
+    "BASEROW_CRM_ENABLED",
+    "BASEROW_WORKER_ENABLED",
+    "BASEROW_PROFILES_ENABLED"
+  ],
+  "sourceWrites": 0,
+  "existingClientWrites": 0,
+  "productionActivation": false
+}

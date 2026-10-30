@@ -4,6 +4,10 @@ Prepared October 31, 2026 · Asia/Manila. Release/activation status is recorded 
 [the completion report](MODULE-13-COMPLETION-REPORT.md); this procedure alone is
 not evidence that the integration is active.
 
+Verified October 31: source and profiles active; cutoff 12:26:57 AM Asia/Manila;
+minute job active with real queued-work HTTP 200/claimed 1 evidence for both
+workers. See the completion report and latest read-only monitoring for current state.
+
 ## Configuration and release order
 
 The five feature migrations through `20261030000300` are already applied.

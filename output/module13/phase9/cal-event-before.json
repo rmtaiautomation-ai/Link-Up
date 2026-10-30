@@ -1,0 +1,62 @@
+{
+  "at": "2026-10-30T16:18:47.881Z",
+  "id": 7287892,
+  "slug": "the-contractor-booking-engine",
+  "ownerId": 2320496,
+  "fields": [
+    {
+      "slug": "Company",
+      "field": "custom",
+      "type": "shortText",
+      "required": true,
+      "label": "Company",
+      "hidden": false
+    },
+    {
+      "slug": "name",
+      "field": "name"
+    },
+    {
+      "slug": "email",
+      "field": "email",
+      "required": true,
+      "hidden": false
+    },
+    {
+      "slug": "attendeePhoneNumber",
+      "field": "attendeePhoneNumber",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "location",
+      "field": "location"
+    },
+    {
+      "slug": "title",
+      "field": "title",
+      "required": true,
+      "hidden": true
+    },
+    {
+      "slug": "notes",
+      "field": "notes",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "guests",
+      "field": "guests",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "rescheduleReason",
+      "field": "rescheduleReason",
+      "required": false,
+      "hidden": true
+    }
+  ],
+  "price": 0,
+  "mutation": false
+}

@@ -1,0 +1,54 @@
+{
+  "at": "2026-10-30T16:28:46.578Z",
+  "checks": [
+    {
+      "role": "anon",
+      "resource": "dispatch_crm_baserow_workers",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "anon",
+      "resource": "read_crm_baserow_dispatch_health",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "anon",
+      "resource": "read_crm_baserow_schedule_state",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "anon",
+      "resource": "crm_baserow_dispatches",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "authenticated",
+      "resource": "dispatch_crm_baserow_workers",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "authenticated",
+      "resource": "read_crm_baserow_dispatch_health",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "authenticated",
+      "resource": "read_crm_baserow_schedule_state",
+      "passed": true,
+      "code": "42501"
+    },
+    {
+      "role": "authenticated",
+      "resource": "crm_baserow_dispatches",
+      "passed": true,
+      "code": "42501"
+    }
+  ],
+  "passed": true
+}

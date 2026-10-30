@@ -1,0 +1,228 @@
+{
+  "at": "2026-10-30T16:35:12.610Z",
+  "scope": "Read-only production state and sanitized actual HTTP outcomes",
+  "checks": [
+    {
+      "name": "schedule",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "name": "http_outcomes",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "name": "source",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "name": "anonymous_monitoring_denied",
+      "passed": true,
+      "errorCode": "42501"
+    },
+    {
+      "name": "baserow-enrichment_unsigned_denied",
+      "passed": true,
+      "http": 401
+    },
+    {
+      "name": "baserow-profiles_unsigned_denied",
+      "passed": true,
+      "http": 401
+    }
+  ],
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-10-30T16:35:00.065228+00:00",
+    "lastRunStartedAt": "2026-10-30T16:35:00.04272+00:00"
+  },
+  "httpOutcomes": [
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27470,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:35:00.043005+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27467,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:35:00.043005+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27466,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:34:00.130202+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27465,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:34:00.130202+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27460,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:33:00.078648+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27459,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:33:00.078648+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27458,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:32:00.329182+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27455,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:32:00.329182+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27454,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:31:00.094368+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27452,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:31:00.094368+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 1,
+      "requestId": 27450,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:30:00.157147+00:00",
+      "workerStatus": "completed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27449,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:30:00.157147+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27446,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:29:00.261544+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 1,
+      "requestId": 27445,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:29:00.261544+00:00",
+      "workerStatus": "completed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 27442,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:28:00.268162+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 27439,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-10-30T16:28:00.268162+00:00",
+      "workerStatus": "idle"
+    }
+  ],
+  "sources": [
+    {
+      "id": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+      "enabled": true,
+      "profilesEnabled": true,
+      "startsAt": "2026-10-30T16:26:57.633+00:00",
+      "mappingVersion": 1,
+      "protectedClientCount": 4
+    }
+  ],
+  "latestWorkerOutcomes": [
+    {
+      "worker": "baserow-enrichment",
+      "outcome": {
+        "state": "completed",
+        "worker": "baserow-enrichment",
+        "claimed": 0,
+        "requestId": 27467,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-10-30T16:35:00.043005+00:00",
+        "workerStatus": "idle"
+      }
+    },
+    {
+      "worker": "baserow-profiles",
+      "outcome": {
+        "state": "completed",
+        "worker": "baserow-profiles",
+        "claimed": 0,
+        "requestId": 27470,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-10-30T16:35:00.043005+00:00",
+        "workerStatus": "idle"
+      }
+    }
+  ],
+  "operational": true,
+  "passed": true
+}

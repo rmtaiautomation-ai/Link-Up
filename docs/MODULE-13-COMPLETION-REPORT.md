@@ -2,8 +2,8 @@
 
 Prepared by Rommel · October 31, 2026 · Asia/Manila.
 
-**Release in progress. Preview acceptance passed; production configuration,
-activation and final live verification are still pending.**
+**Deployed, active and verified in the recorded production test scope.
+Phase 9 release and handoff are complete; Primary Admin approval remains pending.**
 
 The integration retrieves Baserow company research when a Cal.com booking arrives
 and enriches the existing CRM client. Authorized users can Find in Baserow,
@@ -21,7 +21,41 @@ and follow-ups remain managed in Robots Helper.
 | Company summary | An actual official site produced a 1,438-character sourced summary. The deployed CRM displayed source links and retrieval time. A second refresh reused the cache and preserved manual corrections. No paid AI/model call was used. |
 | Reschedule/cancel | Actual Preview vendor UID rotation retained CRM/meeting/team identities, answers and corrections. Cancellation retained research/history and closed the provider room, confirmed GET 404. |
 | Protected history | The four Rally/Ivan records and hashes of their meetings, activity and notifications remained unchanged. Ivan's `meeting_scheduled` stage stays manual. |
-| Background recovery | Durable jobs retain leases, current-state checks and bounded retries. The production dispatcher/monitoring SQL passed 26 local tests, including unchanged Daily/email jobs; production timer verification remains pending. |
+| Background recovery | Durable jobs retain leases, current-state checks and bounded retries. The production dispatcher/monitoring SQL passed 26 local tests, including unchanged Daily/email jobs; actual production scheduled enrichment/profile processing also passed. |
+
+## Production release results
+
+Runtime release: **8d8ec7c5f5243d80c740d6fc72917a1a5c49a018**.
+[Verified production deployment](https://vercel.com/ells-projects-d87f5258/robots-helper/5Drd2tJi7meapGdXLabV6cRybDmK).
+Live app: [Robots Helper](https://robots-helper-two.vercel.app).
+
+- **53 distinct release/workflow checks passed**, with 8 new hosted dispatch
+  role denials, 7 read-only production postflight checks and 6 monitoring checks
+  recorded as separate executions. Counts overlap in scope and are not summed.
+- The intended live Cal.com event **7287892** now displays company phone and
+  company email as optional. Existing questions/settings were retained. Actual
+  public form DOM/visual verification passed without submitting another booking.
+- One hidden labeled event in the same authorized account delivered a real signed
+  booking to the production webhook and real organization. Its QA team mapping,
+  correct recipient, identifiers, CRM import and actual minute-scheduled summary
+  passed. The initial import/profile were completed by the timer, without manual
+  worker requests after booking. Both scheduled HTTP receipts show 200/claimed 1.
+- Actual authenticated production Find, selection, correction, source/profile
+  Refresh, provenance display and cache reuse passed. No page errors or backend
+  credential values appeared in the checked CRM responses.
+- Real reschedule/cancel preserved identity/answers/history. The QA booking was
+  cancelled; event/webhook removed; room retired and confirmed absent; temporary
+  logins suspended; only the fresh labeled QA client/team were archived with
+  history retained. The four protected historical clients remain unchanged.
+- Production source and profiles remain active. Rollout begins **October 31, 2026,
+  12:26:57 AM Asia/Manila** (2026-10-30T16:26:57.633+00:00). The cutoff is preserved,
+  with no bulk historical enrichment. Job **robots-helper-baserow** runs every
+  minute and was confirmed operational after cleanup.
+
+[Production execution evidence](../output/module13/phase9/production-workflow.json),
+[scheduled processing](../output/module13/phase9/scheduled-processing.json),
+[public optional fields](../output/module13/phase9/public-cal-form.json),
+[preservation hashes](../output/module13/phase9/historical-preservation.json).
 
 ## Actual source map
 
@@ -74,10 +108,11 @@ separate evidence. No untested item is marked passed.
 ## Release and operating handoff
 
 Feature Preview source: `63356e718792ae638f23ffa7ce52f3f12b3f8fec`.
-Production source/configuration/cutoff and timer outcomes will be recorded after
-the pending operator setup and controlled rollout. The five feature migrations
-are already applied. The additional production dispatch migration activates no
-source or schedule by itself.
+All five feature migrations and the additional production dispatch migration
+are applied. The operator saved the nine Production Baserow settings and applied
+the matching Vault setup, then activated the new scheduler after runtime checks.
+The source/cutoff and actual timer results are recorded above. Final documentation
+updates do not change the tested runtime application code.
 
 [Production operations and rollback](MODULE-13-PRODUCTION-OPERATIONS.md) lists the
 nine Baserow setting names, Vault names, exact activation/pause scripts, read-only

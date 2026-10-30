@@ -1,0 +1,30 @@
+{
+  "at": "2026-10-30T16:13:02.306Z",
+  "org": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+  "checks": {
+    "/login": {
+      "http": 200
+    },
+    "/chats": {
+      "http": 307,
+      "redirect": "/login"
+    },
+    "/api/cron/baserow-enrichment": {
+      "http": 307,
+      "redirect": "/login"
+    },
+    "/api/cron/baserow-profiles": {
+      "http": 307,
+      "redirect": "/login"
+    }
+  },
+  "code": {
+    "currentMain": "d76af02",
+    "releaseCandidate": "63356e7"
+  },
+  "sources": [],
+  "organization": {
+    "id": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+    "slug": "robots-helper"
+  }
+}

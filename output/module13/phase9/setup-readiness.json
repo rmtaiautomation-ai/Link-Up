@@ -1,0 +1,12 @@
+{
+  "preparedAt": "2026-10-30T16:18:01.617Z",
+  "localDispatchTests": {
+    "passed": 26,
+    "failed": 0,
+    "scope": "Actual migration/activation/health SQL in PGlite; extension HTTP/cron transport simulated"
+  },
+  "privateSetupContainsOnlyReviewedMigrationAndVaultSetup": true,
+  "sourceStillDisabled": true,
+  "productionEnvironmentVariables": 9,
+  "schedulerActivated": false
+}

@@ -1,5 +1,9 @@
 # Module 13 controlled preview
 
+**October 31 update:** Phase 9 production rollout is complete in its recorded test
+scope. See [the completion report](MODULE-13-COMPLETION-REPORT.md). The Preview-only
+instructions and earlier pending statements below describe the previous stage.
+
 Branch: `module13-acceptance`. Target: the existing `robots-helper` Vercel
 project. The production branch remains `main`; do not promote this preview.
 

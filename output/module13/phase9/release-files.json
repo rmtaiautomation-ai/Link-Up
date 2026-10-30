@@ -1,0 +1,16 @@
+{
+  "preparedAt": "2026-10-30T16:21:12.751Z",
+  "files": [
+    "supabase/migrations/20261031000100_baserow_production_dispatch.sql",
+    "supabase/ops/ACTIVATE_BASEROW_SCHEDULER.sql",
+    "supabase/ops/PAUSE_BASEROW_SCHEDULER.sql",
+    "supabase/ops/CHECK_BASEROW_SCHEDULER.sql",
+    "scripts/check-baserow-lifecycle.mjs",
+    "tests/policy/baserow-production-dispatch.test.ts",
+    "docs/MODULE-13-PRODUCTION-OPERATIONS.md",
+    "docs/MODULE-13-COMPLETION-REPORT.md"
+  ],
+  "secretMatches": 0,
+  "privateFilesCopied": false,
+  "previousWorkingTreePreserved": true
+}

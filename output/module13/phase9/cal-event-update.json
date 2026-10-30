@@ -1,0 +1,74 @@
+{
+  "at": "2026-10-30T16:26:39.084Z",
+  "eventId": 7287892,
+  "existingFieldsPreserved": true,
+  "eventSettingsPreserved": true,
+  "fields": [
+    {
+      "slug": "Company",
+      "type": "shortText",
+      "label": "Company",
+      "required": true,
+      "hidden": false
+    },
+    {
+      "slug": "name",
+      "type": "name"
+    },
+    {
+      "slug": "email",
+      "type": "email",
+      "required": true,
+      "hidden": false
+    },
+    {
+      "slug": "attendeePhoneNumber",
+      "type": "attendeePhoneNumber",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "location",
+      "type": "location"
+    },
+    {
+      "slug": "title",
+      "type": "title",
+      "required": true,
+      "hidden": true
+    },
+    {
+      "slug": "notes",
+      "type": "notes",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "guests",
+      "type": "guests",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "rescheduleReason",
+      "type": "rescheduleReason",
+      "required": false,
+      "hidden": true
+    },
+    {
+      "slug": "companyPhone",
+      "type": "shortText",
+      "label": "Company phone number",
+      "required": false,
+      "hidden": false
+    },
+    {
+      "slug": "companyEmail",
+      "type": "shortText",
+      "label": "Company email address",
+      "required": false,
+      "hidden": false
+    }
+  ],
+  "paidSettingsChanged": false
+}

@@ -1,0 +1,34 @@
+{
+  "at": "2026-10-30T16:35:16.959Z",
+  "duplicateClientsMatchBaseline": true,
+  "history": [
+    {
+      "table": "meetings",
+      "rowCount": 2,
+      "unchanged": true
+    },
+    {
+      "table": "client_notes",
+      "rowCount": 0,
+      "unchanged": true
+    },
+    {
+      "table": "client_activities",
+      "rowCount": 3,
+      "unchanged": true
+    },
+    {
+      "table": "client_follow_ups",
+      "rowCount": 0,
+      "unchanged": true
+    },
+    {
+      "table": "notifications",
+      "rowCount": 12,
+      "unchanged": true
+    }
+  ],
+  "allHistoryHashesUnchanged": true,
+  "dailyScheduleActive": true,
+  "dailyRecentHttpOutcomesPassed": true
+}

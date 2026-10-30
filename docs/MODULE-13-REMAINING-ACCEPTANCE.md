@@ -1,5 +1,9 @@
 # Module 13 remaining acceptance changes
 
+**October 31 update:** Phase 9 production rollout is complete in its recorded test
+scope. See [the completion report](MODULE-13-COMPLETION-REPORT.md). The Preview-only
+instructions and earlier pending statements below describe the previous stage.
+
 October 30, 2026 · Asia/Manila. Preview branch only; no production activation.
 
 ## Optional booking identifiers
