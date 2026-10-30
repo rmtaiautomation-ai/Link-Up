@@ -9,6 +9,8 @@ vi.mock("@/components/accessibility/ReadAloud",()=>({ReadAloudButton:({textToRea
 import { CompanyResearchPanel } from "@/components/clients/CompanyResearchPanel";
 import { safeCompanyWebsite,type CompanyResearchView } from "@/lib/baserow/display";
 import { companyImportFields } from "@/lib/baserow/model";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
 const fields=companyImportFields({imported_company_name:"Example Plumbing LLC",imported_company_phone:"+12125550123",imported_research_email:"mixed@example.test",imported_owner_first_name:null,imported_owner_last_name:null,
   imported_city:"Source city",imported_region:"NY",imported_country:"US",imported_website_url:"https://example.test",imported_about_text:null,profile_summary:null});
 const view:CompanyResearchView={revision:1,rowId:54,matchStatus:"linked",syncStatus:"current",profileStatus:"pending",lastSyncedAt:"2026-10-29T12:00:00Z",canManage:true,
@@ -16,6 +18,22 @@ const view:CompanyResearchView={revision:1,rowId:54,matchStatus:"linked",syncSta
 beforeEach(()=>{vi.clearAllMocks();mocks.find.mockResolvedValue({ok:true,data:{candidates:[{rowId:55,name:"Example Plumbing LLC",phone:null,country:"US"}],total:1}});
   mocks.import.mockResolvedValue({ok:true,data:null});mocks.correct.mockResolvedValue({ok:true,data:null});});
 afterEach(cleanup);
+
+test("research timestamps hydrate without relying on the server locale or time zone",async()=>{
+  const time=vi.spyOn(Date.prototype,"toLocaleString").mockReturnValue("server zone");
+  const props={clientId:"client",view:{...view,profileRetrievedAt:"2026-10-30T00:00:00Z"}};
+  const host=document.createElement("div");document.body.append(host);
+  host.innerHTML=renderToString(<CompanyResearchPanel {...props}/>);
+  expect(host.textContent).toContain(view.lastSyncedAt);
+  expect(host.textContent).not.toContain("server zone");
+  time.mockReturnValue("browser zone");const recoverable=vi.fn();let root:ReturnType<typeof hydrateRoot>|undefined;
+  try {
+    await act(async()=>{root=hydrateRoot(host,<CompanyResearchPanel {...props}/>,{onRecoverableError:recoverable});});
+    expect(recoverable).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("browser zone");
+    expect(host.querySelector("time")?.dateTime).toBe(view.lastSyncedAt);
+  } finally {await act(async()=>root?.unmount());host.remove();time.mockRestore();}
+});
 test("view separates booking context, protected correction, mixed email and prepared profile",()=>{
   render(<CompanyResearchPanel clientId="client" view={view}/>);expect(screen.getByText("Corrected city")).toBeTruthy();
   expect(screen.getByText(/not a verified company email/)).toBeTruthy();expect(screen.getByText("Baserow prepared summary")).toBeTruthy();

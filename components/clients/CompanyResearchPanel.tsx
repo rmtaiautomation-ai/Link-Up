@@ -1,5 +1,5 @@
 "use client";
-import { useRef,useState } from "react";
+import { useRef,useState,useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import { findBaserowCompany,importBaserowCompany,saveCompanyCorrection,refreshCompanyProfile } from "@/lib/baserow/actions";
@@ -7,6 +7,14 @@ import { COMPANY_FIELD_LABELS,safeCompanyWebsite,type CompanyCandidatePreview,ty
 import type { CompanyField } from "@/lib/baserow/model";
 const control="rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-2 text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
 const statusLabel=(value:string)=>value.replace(/_/g," ");
+const subscribeToLocale=()=>()=>{};
+const browserSnapshot=()=>true;
+const serverSnapshot=()=>false;
+function ResearchTime({value}:{value:string}) {
+  const localized=useSyncExternalStore(subscribeToLocale,browserSnapshot,serverSnapshot);
+  // Hydrate the server's stable timestamp before applying this browser's locale/time zone.
+  return <time dateTime={value}>{localized?new Date(value).toLocaleString():value}</time>;
+}
 export function CompanyResearchPanel({clientId,view}:{clientId:string;view:CompanyResearchView}) {
   return <ResearchEditor key={`${clientId}:${view.revision}:${view.lastSyncedAt}:${view.profileStatus}:${view.profileAttemptedAt}`} clientId={clientId} view={view}/>;
 }
@@ -47,7 +55,7 @@ function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchVie
       <span>Source: {view.rowId?`Baserow · row ${view.rowId}`:"No company selected"}</span>
       <span>Sync: {view.syncStatus?statusLabel(view.syncStatus):"Not started"}</span>
       <span>Profile: {view.profileStatus?statusLabel(view.profileStatus):"Not available"}</span>
-      <span>Last saved: {view.lastSyncedAt?new Date(view.lastSyncedAt).toLocaleString():"Not yet"}</span>
+      <span>Last saved: {view.lastSyncedAt?<ResearchTime value={view.lastSyncedAt}/>:"Not yet"}</span>
     </div>
     {view.matchStatus==="review_required"&&<p className="rounded-lg border border-border bg-surface p-3 text-text">A company match needs review. Use Find in Baserow and check the details before selecting.</p>}
     {view.bookingReviewRequired&&<p role="status" className="rounded-lg border border-border bg-surface p-3 text-text">The latest booking names a different company. Saved company information is kept. Use Find in Baserow to review and confirm the correct company.</p>}
@@ -63,7 +71,7 @@ function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchVie
     {(["about_text","profile_summary"] as const).map(key=>view.fields[key]!=null&&<div key={key}><h3 className="font-semibold text-text">{COMPANY_FIELD_LABELS[key]}{Object.hasOwn(view.overrides,key)?" · Your correction":""}</h3><p className="whitespace-pre-wrap break-words text-sm text-text mt-1">{view.fields[key]||"Left blank"}</p></div>)}
     {view.preparedSummary&&!view.fields.profile_summary&& !Object.hasOwn(view.overrides,"profile_summary")&&<div><h3 className="font-semibold text-text">Baserow prepared summary</h3><p className="whitespace-pre-wrap break-words text-sm text-text mt-1">{view.preparedSummary}</p></div>}
     {view.profileSourceKind&&<div className="text-sm text-muted space-y-1"><p>Profile source: {view.profileSourceKind==="baserow"?"Baserow":"Company website"} · {view.profileExcerptKind==="prepared_summary"?"Prepared source summary":"Source excerpt"}</p>
-      {view.profileRetrievedAt&&<p>Source retrieved: {new Date(view.profileRetrievedAt).toLocaleString()}</p>}
+      {view.profileRetrievedAt&&<p>Source retrieved: <ResearchTime value={view.profileRetrievedAt}/></p>}
       {view.profileSourceUrls?.map(url=>{const safe=safeCompanyWebsite(url);return safe?<a key={safe} href={safe} target="_blank" rel="noopener noreferrer" className="block underline break-words">{safe}</a>:null;})}</div>}
     {view.profileError&&<p className="text-sm text-muted">The latest profile attempt did not finish. Previously saved text and your corrections are retained. Try Refresh Company Profile or ask an administrator to review the source.</p>}
     <details className="border-t border-border pt-3"><summary className="cursor-pointer font-semibold text-text">Research contacts ({view.counts.contacts})</summary>
