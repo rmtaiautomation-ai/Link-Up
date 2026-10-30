@@ -47,7 +47,7 @@ beforeAll(async()=>{
     create function has_permission(p_org uuid,p_key text) returns boolean language sql stable security definer as $$select is_org_member(p_org) and exists(select 1 from permission_fixture where user_id=auth.uid() and key=p_key)$$;`);
   await db.exec(readFileSync("supabase/migrations/20261014000100_module12_manual_client_pipeline.sql","utf8").match(/create or replace function public.can_manage_client_pipeline\([\s\S]*?\$\$;/)![0]);
   await db.exec(readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000300_baserow_booking_identifiers.sql","utf8"));
 });
 afterAll(async()=>{await db?.close();});
 beforeEach(async()=>{

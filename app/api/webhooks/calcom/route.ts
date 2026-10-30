@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { serverEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readCompanyAnswer } from "@/lib/calcom/company";
+import { readCompanyAnswer,readCompanyIdentifiers } from "@/lib/calcom/company";
 import { DailyBookingError, provisionDailyBookingPoc, reconcileDailyBooking } from "@/lib/daily/booking-poc";
 
 export async function POST(request: Request) {
@@ -69,6 +69,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Webhook organization routing is not configured" }, { status: 503 });
     }
     const orgId = orgs[0]!.id;
+    const companyDetailsEnabled=process.env.BASEROW_CRM_ENABLED==="true"&&process.env.BASEROW_ORG_ID===orgId;
 
     if (triggerEvent === "BOOKING_CREATED") {
       const bookingUid = payload.uid;
@@ -100,13 +101,14 @@ export async function POST(request: Request) {
 
       const roomId = `rh-${randomUUID().replace(/-/g, "")}`;
       const extractedNotes = payload.responses?.notes || payload.description || "";
-      const { data: created, error: createError } = await supabase.rpc("create_calcom_booking", {
+      const { data: created, error: createError } = await supabase.rpc(companyDetailsEnabled?"create_calcom_booking_with_company_details":"create_calcom_booking", {
         p_org_id: orgId, p_booking_uid: bookingUid,
         p_attendee_email: typeof attendee.email === "string" ? attendee.email : null,
         p_attendee_name: typeof attendee.name === "string" ? attendee.name : null,
         p_company: extractedCompany, p_event_at: eventAt,
         p_title: payload.title || "Client Meeting", p_starts_at: payload.startTime ?? null, p_ends_at: payload.endTime ?? null,
         p_timezone: attendee.timeZone || "UTC", p_notes: extractedNotes, p_team_id: teamId, p_room_id: roomId,
+        ...(companyDetailsEnabled?{p_details:readCompanyIdentifiers(payload.responses)}:{}),
       });
       if (createError || !created) {
         return NextResponse.json({ error: "Failed to create booking; retry delivery" },
@@ -197,10 +199,11 @@ export async function POST(request: Request) {
         try { if (typeof timezone !== "string") throw new Error(); new Intl.DateTimeFormat("en", { timeZone: timezone }); }
         catch { return NextResponse.json({ error: "Invalid booking timezone" }, { status: 400 }); }
       }
-      const { data, error } = await supabase.rpc("apply_calcom_booking_change", {
+      const { data, error } = await supabase.rpc(companyDetailsEnabled?"apply_calcom_booking_change_with_company_details":"apply_calcom_booking_change", {
         p_org_id: orgId, p_event: triggerEvent, p_booking_uid: bookingUid, p_previous_uid: previousUid,
         p_starts_at: reschedule ? payload.startTime : null, p_ends_at: reschedule ? payload.endTime : null,
         p_company: answer.company, p_event_at: eventAt, p_timezone: timezone ?? null,
+        ...(companyDetailsEnabled?{p_details:reschedule?readCompanyIdentifiers(payload.responses):{}}:{}),
       });
       if (error) {
         const status = error.code === "P0002" ? 404 : error.code === "22023" ? 400 :

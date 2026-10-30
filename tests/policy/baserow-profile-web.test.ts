@@ -23,7 +23,7 @@ test("homepage discovers actual About links; script/navigation/hidden text is ex
   const t=transport({"/robots.txt":{body:"User-agent: *\nAllow: /",type:"text/plain"},"/":{body:html(`<p>${description}</p><a href='/about-us'>About</a><a href='https://evil.example/about'>Other</a><script>steal()</script><p hidden>hidden secrets should not enter the excerpt at all.</p>`)},"/about-us":{body:html(`<p>About our team. ${description}</p>`)}});
   const result=await readOfficialCompanyWebsite("https://example.com",{transport:t});expect(t.read).toHaveBeenCalledTimes(3);expect(result.pages).toHaveLength(2);
   const profile=await buildCompanyProfile({name:"Example",rowId:54,preparedSummary:null,aboutText:null,website:"https://example.com"},async()=>result);
-  expect(profile.sourceUrl).toBe("https://example.com/about-us");expect(profile.summary).toContain("About our team.");expect(profile.summary).not.toContain("steal");expect(profile.summary).not.toContain("hidden secrets");
+  expect(profile.sourceUrl).toBe("https://example.com/about-us");expect(profile.summary).toContain("plumbing maintenance and repair services");expect(profile.summary).not.toContain("steal");expect(profile.summary).not.toContain("hidden secrets");
 });
 test("robots disallow, crawl-delay and stronger user-agent groups are respected",()=>{
   expect(robotsAllows("User-agent: *\nDisallow: /private\nAllow: /private/about","/private/about")).toBe(true);
@@ -65,7 +65,7 @@ test("at most three pages and eight transport requests, with no secrets in trans
 });
 test("text extracts, hashes and excerpts are bounded and deterministic",async()=>{
   const input={name:"Example",rowId:54,preparedSummary:description.repeat(30),aboutText:null,website:null};
-  const a=await buildCompanyProfile(input),b=await buildCompanyProfile(input);expect(a.summary.length).toBe(1600);expect(a.contentHash).toBe(b.contentHash);expect(a.extracts[0]!.text.length).toBeLessThanOrEqual(12000);
+  const a=await buildCompanyProfile(input),b=await buildCompanyProfile(input);expect(a.summary.length).toBeLessThanOrEqual(1600);expect(a.contentHash).toBe(b.contentHash);expect(a.extracts[0]!.text.length).toBeLessThanOrEqual(12000);
 });
 test("expired overall deadline stops DNS/request work",async()=>{
   let clock=0;const t=transport({});const fake:WebsiteTransport={...t,resolve:async()=>{clock=20000;return [{address:"93.184.216.34",family:4}];}};

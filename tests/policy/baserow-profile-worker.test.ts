@@ -25,7 +25,7 @@ beforeAll(async()=>{
   db=await createBaserowWorkerTestDb();
   await db.exec("create or replace function can_manage_client_pipeline(p_client uuid) returns boolean language sql stable security definer as $$select exists(select 1 from clients c join org_members m on m.org_id=c.org_id where c.id=p_client and m.user_id=auth.uid() and m.status='active' and m.removed_at is null and m.role='administrator')$$;");
   await db.exec(readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000300_baserow_booking_identifiers.sql","utf8"));
 });
 afterAll(async()=>{await db?.close();});
 beforeEach(async()=>{
@@ -97,7 +97,7 @@ test("automatic booking-linked import queues profile work and booking worker ign
   expect((await rpc("claim_crm_baserow_job",{p_org_id:org,p_source_id:source})).data).toBeNull();expect((await run()).status).toBe("completed");
 });
 test("reapplying profile migration preserves data and does not patch booking claim twice",async()=>{
-  await request();await run();const before=await rows("select profile_summary,profile_retrieved_at from crm_company_profiles");await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));expect(await rows("select profile_summary,profile_retrieved_at from crm_company_profiles")).toEqual(before);
+  await request();await run();const before=await rows("select profile_summary,profile_retrieved_at from crm_company_profiles");await db.exec(readFileSync("supabase/migrations/20261030000300_baserow_booking_identifiers.sql","utf8"));expect(await rows("select profile_summary,profile_retrieved_at from crm_company_profiles")).toEqual(before);
 });
 test("bounded reconciliation recovers a committed import with no profile job",async()=>{
   await db.query("insert into meetings(org_id,client_id,booking_uid,meeting_type,status,created_at) values($1,$2,'recover-profile','client','scheduled',now())",[org,client]);

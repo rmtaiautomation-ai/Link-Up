@@ -15,7 +15,7 @@ const secret="isolated-scheduler-route-secret-".repeat(2);
 const summary="Example Company provides plumbing installation and maintenance services for homes and businesses. The team supports local customers with scheduled repairs and equipment service throughout the area.";
 let db:PGlite;
 const request=(path:string,auth=true)=>new Request(`http://localhost/api/cron/${path}`,{method:"POST",headers:auth?{authorization:`Bearer ${secret}`}:{}});
-beforeAll(async()=>{db=await createBaserowWorkerTestDb();await db.exec(readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));});
+beforeAll(async()=>{db=await createBaserowWorkerTestDb();await db.exec(readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000300_baserow_booking_identifiers.sql","utf8"));});
 afterAll(async()=>{await db?.close();});afterEach(()=>{vi.unstubAllEnvs();vi.useRealTimers();});
 beforeEach(async()=>{
   vi.clearAllMocks();await db.exec("truncate organizations,clients,meetings cascade");await db.query("insert into organizations(id) values($1)",[org]);

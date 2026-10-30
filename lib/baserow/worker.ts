@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { BaserowClient, BaserowError, reviewedBaserowSchemaHash, type BaserowConfig, type MappedCompanySource, type RelatedResearchRow } from "./client";
-import { matchBaserowCompany, normalizeCompanyName, type CompanySnapshot } from "./matching";
+import { matchBaserowCompany, normalizeCompanyName,normalizeCompanyPhone, type CompanySnapshot } from "./matching";
 import { BASEROW_MAPPING_VERSION, TABLE_CONTRACTS } from "./schema";
 
 type RpcResult = { data: unknown; error: unknown };
@@ -12,7 +12,8 @@ type Adapter = Pick<BaserowClient, "companySnapshot" | "companyById" | "relatedR
 const revision = z.coerce.number().int().nonnegative().safe();
 const jobSchema = z.object({ id: z.uuid(), org_id: z.uuid(), source_id: z.uuid(), client_id: z.uuid(),
   company_id: z.uuid().nullable(), meeting_id: z.uuid(), kind: z.enum(["match","refresh"]), lease_id: z.uuid(), attempts: z.number().int().min(1).max(8),
-  input: z.object({ companyName: z.string().max(300).nullable() }).strict(),
+  input: z.object({ companyName: z.string().max(300).nullable(),companyPhone:z.string().max(100).optional(),
+    companyEmail:z.string().max(320).optional(),identifiersIssue:z.literal("invalid_identifiers").optional() }).strict(),
   accepted_company_name: z.string().max(300).nullable(),
   contact_company_conflict: z.boolean(),
   source_row_id: z.number().int().positive().safe().nullable(), stored_match_method: z.enum(["unique_name","company_phone","company_email","manual"]).nullable() });
@@ -86,6 +87,7 @@ export async function runBaserowWorker(db: BaserowWorkerDb, config: BaserowConfi
     return {status:String(status),claimed:1};
   };
   try {
+    if(job.input.identifiersIssue)return await finish("review_required",{candidateIds:job.source_row_id?[job.source_row_id]:[]},job.kind==="refresh"?"company_changed":"invalid_identifiers");
     if(job.contact_company_conflict)return await finish("review_required",{candidateIds:job.source_row_id?[job.source_row_id]:[]},"company_changed");
     if(job.kind==="refresh" && (!job.input.companyName?.trim() || !job.accepted_company_name?.trim() ||
       normalizeCompanyName(job.input.companyName)!==normalizeCompanyName(job.accepted_company_name)))
@@ -104,7 +106,7 @@ export async function runBaserowWorker(db: BaserowWorkerDb, config: BaserowConfi
     if(job.kind==="match") {
       if(!job.input.companyName?.trim()) return await finish("review_required",{candidateIds:[]},"missing_company");
       snapshot=await adapter.companySnapshot(config.orgId);
-      const match=matchBaserowCompany({companyName:job.input.companyName},snapshot,{orgId:config.orgId,origin:config.origin,
+      const match=matchBaserowCompany({companyName:job.input.companyName,companyPhone:job.input.companyPhone,companyEmail:job.input.companyEmail},snapshot,{orgId:config.orgId,origin:config.origin,
         databaseId:config.databaseId,tableId:config.tableId,mappingVersion:BASEROW_MAPPING_VERSION},now());
       if(match.status==="pending")throw new BaserowError("incomplete");
       if(match.status==="not_matched")return await finish("not_matched",{candidateIds:[]});
@@ -117,6 +119,7 @@ export async function runBaserowWorker(db: BaserowWorkerDb, config: BaserowConfi
     const row=await adapter.companyById(config.orgId,rowId);
     if(row.id!==rowId)throw new BaserowError("invalid_response");
     if(snapshot && normalizeCompanyName(row.name)!==normalizeCompanyName(job.input.companyName!)) throw new BaserowError("incomplete");
+    if(snapshot&&method==="company_phone"&&normalizeCompanyPhone(row.phone,row.country)!==normalizeCompanyPhone(job.input.companyPhone))throw new BaserowError("incomplete");
     const [contacts,outreach,activities]=await Promise.all([
       adapter.relatedRows(config.orgId,"contacts",rowId),adapter.relatedRows(config.orgId,"outreach",rowId),adapter.relatedRows(config.orgId,"activities",rowId),
     ]);
