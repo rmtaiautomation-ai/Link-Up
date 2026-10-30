@@ -22,7 +22,7 @@ async function deliver(details:Record<string,unknown>,options:{event?:string;tim
  return POST(new Request("https://example.test/api/webhooks/calcom",{method:"POST",body:raw,headers:{"x-cal-signature-256":createHmac("sha256","fixture-secret").update(raw).digest("hex")}}));
 }
 beforeAll(async()=>{db=await createBaserowWorkerTestDb();await db.exec(readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8"));await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));await db.exec(migration);});afterAll(async()=>{await db?.close();});
-beforeEach(async()=>{vi.stubEnv("BASEROW_CRM_ENABLED","true");vi.stubEnv("BASEROW_ORG_ID",org);await db.exec("reset role;truncate organizations,clients,meetings,notifications,org_members cascade");await db.query("insert into organizations(id) values($1)",[org]);await db.query("insert into crm_baserow_sources(id,org_id,instance_origin,database_id,company_table_id,enabled,starts_at,schema_hash) values($1,$2,$3,263,847,true,now()-interval '1 hour',$4)",[source,org,config.origin,reviewedBaserowSchemaHash()]);});
+beforeEach(async()=>{vi.stubEnv("BASEROW_CRM_ENABLED","true");vi.stubEnv("BASEROW_ORG_ID",org);await db.exec("reset role;drop trigger if exists qa_optional_capture_failure on crm_baserow_booking_intents;truncate organizations,clients,meetings,notifications,org_members cascade");await db.query("insert into organizations(id) values($1)",[org]);await db.query("insert into crm_baserow_sources(id,org_id,instance_origin,database_id,company_table_id,enabled,starts_at,schema_hash) values($1,$2,$3,263,847,true,now()-interval '1 hour',$4)",[source,org,config.origin,reviewedBaserowSchemaHash()]);});
 
 test("only distinct optional company fields are read, including object responses and blank clearing",()=>{
  expect(readCompanyIdentifiers({email:"person@example.com",attendeePhoneNumber:"+12025550199"})).toEqual({});
@@ -87,4 +87,13 @@ test("blank optional values clear only their own field while absent answers pres
 test("the wrapper rolls optional details and the booking back together on invalid service input",async()=>{
  const r=await baserowWorkerSqlTransport(db).rpc("create_calcom_booking_with_company_details",{p_org_id:org,p_booking_uid:"invalid",p_attendee_email:"booker@example.com",p_attendee_name:"QA",p_company:"Example LLC",p_event_at:now,p_title:"QA",p_starts_at:"2026-11-02T12:00:00Z",p_ends_at:"2026-11-02T13:00:00Z",p_timezone:"UTC",p_notes:"",p_team_id:null,p_room_id:"qa",p_details:{attendeeEmail:"wrong"}});
  expect(r.error).toHaveProperty("code","22023");expect(await rows("select id from meetings")).toHaveLength(0);expect(await rows("select id from clients")).toHaveLength(0);
+});
+
+
+test("optional capture failure preserves accepted booking and raw answers for later recovery",async()=>{
+ await db.exec("create or replace function qa_optional_capture_failure() returns trigger language plpgsql as $$begin raise exception 'fixture capture unavailable';end$$;create trigger qa_optional_capture_failure before insert on crm_baserow_booking_intents for each row execute function qa_optional_capture_failure()");
+ expect((await deliver({companyPhone:"+12025550123"})).status).toBe(200);
+ expect(await rows("select id from meetings")).toHaveLength(1);expect((await rows("select details from crm_baserow_booking_answers"))[0]?.details).toEqual({companyPhone:"+12025550123"});
+ await db.exec("drop trigger qa_optional_capture_failure on crm_baserow_booking_intents");await baserowWorkerSqlTransport(db).rpc("reconcile_crm_baserow_jobs",{p_org_id:org,p_source_id:source,p_limit:5});
+ expect((await rows("select input from crm_baserow_jobs"))[0]?.input).toEqual({companyName:"Example LLC",companyPhone:"+12025550123"});
 });

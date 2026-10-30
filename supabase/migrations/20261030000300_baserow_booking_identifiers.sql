@@ -70,7 +70,12 @@ begin
   insert into public.crm_baserow_booking_answers(meeting_id,org_id,booking_uid,event_at,details)
     values(m.id,m.org_id,p_booking_uid,p_event_at,value)
     on conflict(meeting_id) do update set booking_uid=excluded.booking_uid,event_at=excluded.event_at,details=excluded.details,updated_at=now();
-  perform public.capture_crm_baserow_booking_intent(m.org_id,m.id,true);
+  -- Preserve the accepted booking and raw answers even if the optional queue
+  -- capture is temporarily unavailable. Reconciliation reads these saved answers.
+  begin
+    perform public.capture_crm_baserow_booking_intent(m.org_id,m.id,true);
+  exception when others then null;
+  end;
 end;
 $$;
 
