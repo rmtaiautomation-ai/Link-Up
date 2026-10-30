@@ -1,0 +1,23 @@
+// Starts no server and uses no credentials. Run the dedicated local Vite fixture
+// first. This checks the actual component with mocked actions, not hosted auth.
+import {chromium} from 'playwright';import fs from 'node:fs';
+(async()=>{const browser=await chromium.launch({headless:true});const phase=['6','7'].includes(process.env.BASEROW_UI_PHASE)?process.env.BASEROW_UI_PHASE:'5';const out=`output/module13/phase${phase}`;fs.mkdirSync(out,{recursive:true});const result={scope:'Actual React component in local Chromium; example data and mocked server actions',checks:[],errors:[]};
+try{const page=await browser.newPage({viewport:{width:1365,height:1000}});page.on('pageerror',e=>result.errors.push(e.message));
+await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+await page.goto('http://127.0.0.1:3105'+(phase==='7'?'/?conflict=true':''));await page.getByRole('heading',{name:'Company research'}).waitFor();await page.getByRole('button',{name:'Read Aloud',exact:true}).waitFor();
+if(phase==='7'){await page.getByText(/latest booking names a different company/).waitFor();result.checks.push('Different-company warning keeps saved company visible and requests explicit review');}
+await page.screenshot({path:out+'/desktop-company-research.png',fullPage:true});result.checks.push('Desktop renders saved source, review status and protected correction');
+const find=page.getByRole('button',{name:'Find in Baserow'});await find.focus();await page.keyboard.press('Enter');await page.getByLabel('Company name',{exact:true}).fill('Example');
+await page.getByRole('button',{name:'Search companies'}).click();await page.getByRole('radio').first().waitFor();result.checks.push('Keyboard opens search; results are radio choices');
+await page.getByRole('radio').nth(1).check();const use=page.getByRole('button',{name:'Use selected company'});if(!await use.isDisabled())throw Error('Unconfirmed replacement enabled');
+await page.getByRole('checkbox').check();await use.click();await page.getByRole('status').filter({hasText:'Company selected'}).waitFor();
+const calls=await page.evaluate(()=>window.fixtureCalls);if(!calls.some(c=>c.kind==='import'&&c.args[2]===55&&c.args[4]===true))throw Error('Confirmed replacement not passed');result.checks.push('Company replacement requires explicit checkbox confirmation');
+await page.getByText('Correct company information',{exact:true}).click();await page.getByLabel('Field to correct').selectOption('city');await page.getByLabel('Your value (leave empty to keep it blank)').fill('');await page.getByRole('button',{name:'Save correction'}).click();await page.getByRole('status').filter({hasText:'Correction saved'}).waitFor();result.checks.push('Explicit blank correction succeeds');
+await page.getByRole('button',{name:'Refresh from Baserow'}).dblclick();await page.getByRole('status').filter({hasText:'Company information refreshed'}).waitFor();
+const refreshCalls=await page.evaluate(()=>window.fixtureCalls.filter(c=>c.kind==='import'&&c.args[1]==='refresh').length);if(refreshCalls!==1)throw Error('Duplicate refresh write');result.checks.push('Double-click sends one refresh');
+await page.getByRole('button',{name:'Refresh Company Profile',exact:true}).click();await page.getByRole('status').filter({hasText:'Profile refresh queued'}).waitFor();result.checks.push('Profile refresh queues work with source provenance visible');
+await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:3105');await page.getByRole('heading',{name:'Company research'}).waitFor();await page.getByRole('button',{name:'Find in Baserow'}).click();await page.getByRole('button',{name:'Search companies'}).click();await page.getByRole('radio').first().waitFor();
+const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);if(overflow)throw Error('Mobile horizontal overflow');await page.screenshot({path:out+'/mobile-company-search.png',fullPage:true});result.checks.push('390px mobile search has no horizontal overflow');
+await page.goto('http://127.0.0.1:3105/?readonly=true');await page.getByRole('heading',{name:'Company research'}).waitFor();if(await page.getByRole('button',{name:'Find in Baserow'}).count())throw Error('Read-only controls exposed');result.checks.push('Read-only view omits mutation controls');
+result.passed=!result.errors.length;
+}catch(e){result.passed=false;result.error=e.message;process.exitCode=1;}finally{await browser.close();fs.writeFileSync(out+'/browser-component-check.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));}})();

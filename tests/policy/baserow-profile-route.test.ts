@@ -1,0 +1,11 @@
+import { beforeEach,afterEach,expect,test,vi } from "vitest";
+const mocks=vi.hoisted(()=>({admin:vi.fn(()=>({})),config:vi.fn(()=>({orgId:"org"})),worker:vi.fn(async()=>({status:"idle",claimed:0}))}));
+vi.mock("@/lib/supabase/admin",()=>({createAdminClient:mocks.admin}));vi.mock("@/lib/baserow/client",()=>({baserowConfigFromEnvironment:mocks.config}));
+vi.mock("@/lib/baserow/profile-worker",()=>({runCompanyProfileWorker:mocks.worker}));
+import { POST } from "@/app/api/cron/baserow-profiles/route";
+const secret="local-profile-route-secret-".repeat(3),request=(value=`Bearer ${secret}`)=>new Request("http://localhost/api/cron/baserow-profiles",{method:"POST",headers:{authorization:value}});
+beforeEach(()=>{vi.clearAllMocks();vi.stubEnv("BASEROW_CRON_SECRET",secret);vi.stubEnv("BASEROW_PROFILES_ENABLED","true");});afterEach(()=>vi.unstubAllEnvs());
+test.each(["","Bearer bad",`Bearer ${secret}x`])("invalid authorization rejected before DB (%s)",async value=>{expect((await POST(request(value))).status).toBe(401);expect(mocks.admin).not.toHaveBeenCalled();});
+test("disabled flag avoids storage/source access",async()=>{vi.stubEnv("BASEROW_PROFILES_ENABLED","false");expect(await(await POST(request())).json()).toEqual({status:"disabled"});expect(mocks.admin).not.toHaveBeenCalled();});
+test("authorized worker returns aggregate status with no-store",async()=>{const response=await POST(request());expect(response.status).toBe(200);expect(response.headers.get("Cache-Control")).toBe("no-store");expect(await response.json()).toEqual({status:"idle",claimed:0});});
+test("errors are sanitized",async()=>{mocks.worker.mockRejectedValueOnce(Error("private source text"));const response=await POST(request());expect(response.status).toBe(503);expect(JSON.stringify(await response.json())).not.toContain("private");});

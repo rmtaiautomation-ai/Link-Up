@@ -8,6 +8,8 @@ import { ClientFollowUps } from "@/components/clients/ClientFollowUps";
 import { ClientNotesArea } from "@/components/clients/ClientNotesArea";
 import { ArrowLeftIcon, BriefcaseIcon, ClockIcon, MeetingIcon, UsersIcon } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { CompanyResearchPanel } from "@/components/clients/CompanyResearchPanel";
+import { getCompanyResearch } from "@/lib/baserow/actions";
 
 export const metadata: Metadata = { title: "Client Record — Client CRM" };
 
@@ -16,9 +18,10 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
   const access = await getAccessState();
   if (access.kind !== "allowed") return null;
 
-  const [clientData, orgMembers] = await Promise.all([
+  const [clientData, orgMembers, companyResearch] = await Promise.all([
     getClientById(params.clientId),
     getOrgMembers(),
+    getCompanyResearch(params.clientId),
   ]);
 
   const { client, followUps, notes, activities, meetings } = clientData;
@@ -125,6 +128,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
         {/* Left Column (2 cols): Status & Pipeline, Follow-Ups, Internal Notes */}
         <div className="lg:col-span-2 space-y-6">
           <ClientPipelineControls client={client} />
+          {companyResearch && <CompanyResearchPanel clientId={client.id} view={companyResearch} />}
           
           <ClientFollowUps 
             clientId={client.id} 

@@ -1,0 +1,134 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { BaserowClient, BaserowError, reviewedBaserowSchemaHash, type BaserowConfig, type MappedCompanySource, type RelatedResearchRow } from "./client";
+import { matchBaserowCompany, normalizeCompanyName, type CompanySnapshot } from "./matching";
+import { BASEROW_MAPPING_VERSION, TABLE_CONTRACTS } from "./schema";
+
+type RpcResult = { data: unknown; error: unknown };
+type RpcQuery = PromiseLike<RpcResult> & { abortSignal?: (signal: AbortSignal) => PromiseLike<RpcResult> };
+export type BaserowWorkerDb = { rpc: (name: string, args: Record<string, unknown>) => RpcQuery };
+type Adapter = Pick<BaserowClient, "companySnapshot" | "companyById" | "relatedRows">;
+const revision = z.coerce.number().int().nonnegative().safe();
+const jobSchema = z.object({ id: z.uuid(), org_id: z.uuid(), source_id: z.uuid(), client_id: z.uuid(),
+  company_id: z.uuid().nullable(), meeting_id: z.uuid(), kind: z.enum(["match","refresh"]), lease_id: z.uuid(), attempts: z.number().int().min(1).max(8),
+  input: z.object({ companyName: z.string().max(300).nullable() }).strict(),
+  accepted_company_name: z.string().max(300).nullable(),
+  contact_company_conflict: z.boolean(),
+  source_row_id: z.number().int().positive().safe().nullable(), stored_match_method: z.enum(["unique_name","company_phone","company_email","manual"]).nullable() });
+const short = (limit: number) => z.string().max(limit).nullable();
+const linkIds = z.array(z.number().int().positive().safe()).max(1000);
+const importSchema = z.object({ rowId: z.number().int().positive().safe().max(999999999999999), observedRevision: revision,
+  mappingVersion: z.literal(BASEROW_MAPPING_VERSION), contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+  name: z.string().trim().min(1).max(300).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)), phone: short(100), researchEmail: short(320),
+  ownerFirstName: short(300), ownerLastName: short(300), city: short(300), region: short(300), country: short(100),
+  website: short(2048), domain: short(300), industry: short(300), subIndustry: short(300), preparedSummary: short(20000),
+  contacts: z.array(z.unknown()).max(1000), outreach: z.array(z.unknown()).max(1000), activities: z.array(z.unknown()).max(1000),
+  extra: z.object({ researchNotes: short(20000), personalization: short(20000) }).strict() }).strict();
+
+function mappedRelated(kind: "contacts"|"outreach"|"activities", rows: RelatedResearchRow[], companyId: number) {
+  const fields = Object.fromEntries(TABLE_CONTRACTS[kind].fields.map(([id,,type]) => [`field_${id}`,
+    type==="link_row" ? linkIds : type==="boolean" ? z.boolean() : short(20000)]));
+  const schema = z.array(z.object({ id:z.number().int().positive().safe(), companyRowIds:linkIds,
+    fields:z.object(fields).strict() }).strict()).max(1000);
+  const result = schema.safeParse(rows);
+  if (!result.success || new Set(rows.map(row=>row.id)).size!==rows.length || rows.some(row=>!row.companyRowIds.includes(companyId))) throw new BaserowError("invalid_response");
+  return result.data;
+}
+export function buildBaserowImport(row: MappedCompanySource, observedRevision: number,
+  related: { contacts: RelatedResearchRow[]; outreach: RelatedResearchRow[]; activities: RelatedResearchRow[] }) {
+  if(row.archived) throw new BaserowError("source_conflict");
+  // Check reciprocal collections so an ignored/missing link is not accepted as a
+  // successful blank refresh. Legacy outreach has two reviewed company paths.
+  const sameIds=(a:number[],b:number[])=>a.length===b.length&&a.every(id=>b.includes(id));
+  if(!sameIds(row.contactIds,related.contacts.map(r=>r.id)) || !sameIds(row.activityIds,related.activities.map(r=>r.id)) ||
+    row.outreachIds.some(id=>!related.outreach.some(r=>r.id===id))) throw new BaserowError("incomplete");
+  const value = { rowId:row.id,observedRevision,mappingVersion:BASEROW_MAPPING_VERSION,
+    name:row.name,phone:row.phone,researchEmail:row.researchEmail,ownerFirstName:row.ownerFirstName,ownerLastName:row.ownerLastName,
+    city:row.city,region:row.region,country:row.country,website:row.website,domain:row.domain,industry:row.industry,subIndustry:row.subIndustry,
+    preparedSummary:row.preparedSummary,contacts:mappedRelated("contacts",related.contacts,row.id),
+    outreach:mappedRelated("outreach",related.outreach,row.id),activities:mappedRelated("activities",related.activities,row.id),
+    extra:{researchNotes:row.researchNotes,personalization:row.personalization} };
+  const parsed=importSchema.safeParse({...value,contentHash:createHash("sha256").update(JSON.stringify({...value,observedRevision:undefined})).digest("hex")});
+  if(!parsed.success)throw new BaserowError("invalid_response");
+  return parsed.data;
+}
+
+/** One job per invocation. No HTTP in booking ingestion and no source writes. */
+export async function runBaserowWorker(db: BaserowWorkerDb, config: BaserowConfig, options: {
+  adapter?: Adapter; now?:()=>number; random?:()=>number;
+} = {}) {
+  const now=options.now??Date.now, deadline=now()+40000;
+  const rpc=async(name:string,args:Record<string,unknown>)=>{
+    const remaining=Math.min(5000,deadline-now());
+    if(remaining<=0)throw new BaserowError("timeout");
+    const query=db.rpc(name,args);
+    const result=await (query.abortSignal ? query.abortSignal(AbortSignal.timeout(remaining)) : query);
+    if(result.error)throw new Error("Company enrichment storage is unavailable.");
+    return result.data;
+  };
+  const source=await rpc("read_crm_baserow_worker_source",{p_org_id:config.orgId}) as Record<string,unknown>|null;
+  if(!source)return {status:"disabled" as const,claimed:0};
+  if(!z.uuid().safeParse(source.id).success || source.org_id!==config.orgId || source.instance_origin!==config.origin ||
+    source.database_id!==config.databaseId || source.company_table_id!==config.tableId || source.enabled!==true ||
+    source.mapping_version!==BASEROW_MAPPING_VERSION || source.schema_hash!==reviewedBaserowSchemaHash()) throw new BaserowError("configuration");
+  const sourceId=source.id as string;
+  await rpc("reconcile_crm_baserow_jobs",{p_org_id:config.orgId,p_source_id:sourceId,p_limit:5});
+  const claimed=await rpc("claim_crm_baserow_job",{p_org_id:config.orgId,p_source_id:sourceId});
+  if(!claimed)return {status:"idle" as const,claimed:0};
+  const parsed=jobSchema.safeParse(claimed);
+  if(!parsed.success || parsed.data.org_id!==config.orgId || parsed.data.source_id!==sourceId) throw new Error("Invalid enrichment lease scope.");
+  const job=parsed.data;
+  const finish=async(outcome:string,result:unknown=null,error:string|null=null,retrySeconds=60)=>{
+    const status=await rpc("finish_crm_baserow_job",{p_org_id:config.orgId,p_job_id:job.id,p_lease_id:job.lease_id,
+      p_outcome:outcome,p_result:result,p_error:error,p_retry_seconds:retrySeconds});
+    if(!["completed","review_required","retry","failed","cancelled","lease_lost"].includes(String(status))) throw new Error("Unconfirmed enrichment result.");
+    return {status:String(status),claimed:1};
+  };
+  try {
+    if(job.contact_company_conflict)return await finish("review_required",{candidateIds:job.source_row_id?[job.source_row_id]:[]},"company_changed");
+    if(job.kind==="refresh" && (!job.input.companyName?.trim() || !job.accepted_company_name?.trim() ||
+      normalizeCompanyName(job.input.companyName)!==normalizeCompanyName(job.accepted_company_name)))
+      return await finish("review_required",{candidateIds:job.source_row_id?[job.source_row_id]:[]},"company_changed");
+    // Leave five seconds of the invocation budget for recording a failure. The
+    // native transport combines this deadline with the adapter's request timeout.
+    const boundedFetch:typeof fetch=(input,init)=>{
+      const left=deadline-now()-5000;
+      if(left<=0)throw new BaserowError("timeout");
+      const signal=AbortSignal.timeout(left);
+      return fetch(input,{...init,signal:init?.signal ? AbortSignal.any([init.signal,signal]) : signal});
+    };
+    const adapter=options.adapter??new BaserowClient(config,{fetch:boundedFetch,now});
+    let rowId=job.source_row_id, method=job.stored_match_method;
+    let snapshot:CompanySnapshot|null=null;
+    if(job.kind==="match") {
+      if(!job.input.companyName?.trim()) return await finish("review_required",{candidateIds:[]},"missing_company");
+      snapshot=await adapter.companySnapshot(config.orgId);
+      const match=matchBaserowCompany({companyName:job.input.companyName},snapshot,{orgId:config.orgId,origin:config.origin,
+        databaseId:config.databaseId,tableId:config.tableId,mappingVersion:BASEROW_MAPPING_VERSION},now());
+      if(match.status==="pending")throw new BaserowError("incomplete");
+      if(match.status==="not_matched")return await finish("not_matched",{candidateIds:[]});
+      if(match.status==="review_required")return await finish("review_required",{candidateIds:match.candidateIds.slice(0,100)},match.candidateIds.length>100?"candidate_limit":match.reason);
+      rowId=match.candidateId;method=match.method;
+    }
+    if(!rowId||!method)throw new BaserowError("invalid_response");
+    const observed=revision.safeParse(await rpc("read_crm_baserow_company_revision",{p_org_id:config.orgId,p_source_id:sourceId,p_row_id:rowId}));
+    if(!observed.success)throw new BaserowError("invalid_response");
+    const row=await adapter.companyById(config.orgId,rowId);
+    if(row.id!==rowId)throw new BaserowError("invalid_response");
+    if(snapshot && normalizeCompanyName(row.name)!==normalizeCompanyName(job.input.companyName!)) throw new BaserowError("incomplete");
+    const [contacts,outreach,activities]=await Promise.all([
+      adapter.relatedRows(config.orgId,"contacts",rowId),adapter.relatedRows(config.orgId,"outreach",rowId),adapter.relatedRows(config.orgId,"activities",rowId),
+    ]);
+    const imported=buildBaserowImport(row,observed.data,{contacts,outreach,activities});
+    return await finish("linked",{method,import:imported});
+  } catch(error) {
+    // Unknown storage/programming failures leave the lease intact for bounded
+    // recovery. Never turn a failed completion write into a second publication.
+    if(!(error instanceof BaserowError))throw error;
+    const retryable=["rate_limit","timeout","unavailable","incomplete"].includes(error.code);
+    const jitter=Math.min(1,Math.max(0,(options.random??Math.random)()));
+    const seconds=Math.max(1,Math.min(3600,Math.max(error.retryAfterSeconds??0,Math.ceil(15*2**(job.attempts-1)+15*jitter))));
+    return await finish(retryable&&job.attempts<8?"retry":"failed",null,error.code,seconds);
+  }
+}

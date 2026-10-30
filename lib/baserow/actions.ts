@@ -1,0 +1,132 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { getAccessState } from "@/lib/auth/access";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { BaserowClient,BaserowError,baserowConfigFromEnvironment,reviewedBaserowSchemaHash } from "./client";
+import { normalizeCompanyName } from "./matching";
+import { buildBaserowImport } from "./worker";
+import { BASEROW_MAPPING_VERSION } from "./schema";
+import { COMPANY_OVERRIDE_FIELDS,companyImportFields,effectiveCompanyFields,validCompanyOverrides,type CompanyField,type CompanyImport } from "./model";
+import type { CompanyResearchView,CompanyCandidatePreview,ResearchResult } from "./display";
+const enabled=()=>process.env.BASEROW_CRM_ENABLED==="true";
+const id=z.uuid(),revision=z.number().int().nonnegative().safe();
+const requestSchema=z.object({token:id,orgId:id,revision:z.coerce.number().int().nonnegative().safe(),sourceId:id,sourceRevision:z.coerce.number().int().positive().safe(),
+  companyId:id.nullable(),companyRevision:z.coerce.number().int().positive().safe().nullable(),rowId:z.number().int().positive().safe().nullable(),
+  origin:z.string(),databaseId:z.number(),tableId:z.number(),mappingVersion:z.number(),schemaHash:z.string().nullable()});
+function errorMessage(error:unknown) {
+  if(error instanceof BaserowError)return error.code==="source_missing"?"The saved company is missing in Baserow. Your last saved information is retained.":
+    error.code==="schema_changed"?"The Baserow fields changed. Ask an administrator to review the connection.":"Baserow is temporarily unavailable or its data needs review. Your saved information is retained.";
+  return "Could not complete the company request. Reload the record, check your access and try again.";
+}
+async function authorized(clientId:string) {
+  if(!enabled()||!id.safeParse(clientId).success)throw new Error("Unavailable");
+  const access=await getAccessState();if(access.kind!=="allowed")throw new Error("Unauthorized");
+  const db=await createClient();
+  const client=await db.from("clients").select("id,org_id,is_archived").eq("id",clientId).eq("org_id",access.membership.orgId).maybeSingle();
+  if(client.error||!client.data||client.data.is_archived)throw new Error("Unavailable");
+  const permitted=await db.rpc("can_manage_client_pipeline",{p_client_id:clientId});
+  if(permitted.error||permitted.data!==true)throw new Error("Unauthorized");
+  return {db,orgId:access.membership.orgId};
+}
+async function begin(clientId:string,kind:"search"|"select"|"refresh",expectedRevision:number) {
+  if(!revision.safeParse(expectedRevision).success)throw new Error("Invalid revision");
+  const {db,orgId}=await authorized(clientId);
+  const config=baserowConfigFromEnvironment(orgId);
+  const response=await db.rpc("begin_crm_baserow_manual",{p_client_id:clientId,p_kind:kind,p_expected_revision:expectedRevision});
+  const parsed=requestSchema.safeParse(response.data);
+  if(response.error||!parsed.success||parsed.data.orgId!==orgId)throw new Error("Unavailable or stale");
+  const context=parsed.data;
+  // Do not send the credential to a database-selected/unreviewed host.
+  if(context.origin!==config.origin||context.databaseId!==config.databaseId||context.tableId!==config.tableId||
+    context.mappingVersion!==BASEROW_MAPPING_VERSION||context.schemaHash!==reviewedBaserowSchemaHash())throw new BaserowError("configuration");
+  return {context,config,adapter:new BaserowClient(config),admin:createAdminClient()};
+}
+type ManualContext=Awaited<ReturnType<typeof begin>>;
+async function finish(clientId:string,work:ManualContext,imported:ReturnType<typeof buildBaserowImport>|null,replace=false,error:string|null=null) {
+  const result=await work.admin.rpc("finish_crm_baserow_manual",{p_client_id:clientId,p_token:work.context.token,p_import:imported,p_replace:replace,p_error:error});
+  if(result.error||result.data!==(error?"failed":"completed"))throw new Error("State or access changed");
+}
+export async function findBaserowCompany(clientId:string,query:string,expectedRevision:number):Promise<ResearchResult<{candidates:CompanyCandidatePreview[];total:number}>> {
+  const search=z.string().trim().min(2).max(300).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)).safeParse(query);
+  if(!search.success)return {ok:false,error:"Enter at least two characters of the company name."};
+  let work:ManualContext|undefined;
+  try{
+    work=await begin(clientId,"search",expectedRevision);
+    const snapshot=await work.adapter.companySnapshot(work.config.orgId),needle=normalizeCompanyName(search.data);
+    const matches=snapshot.candidates.filter(c=>!c.archived&&normalizeCompanyName(c.name).includes(needle))
+      .sort((a,b)=>Number(normalizeCompanyName(b.name)===needle)-Number(normalizeCompanyName(a.name)===needle)||a.name.localeCompare(b.name)||a.id-b.id);
+    // Recheck the actor's current permission/revisions after the external read.
+    await finish(clientId,work,null);
+    return {ok:true,data:{candidates:matches.slice(0,20).map(c=>({rowId:c.id,name:c.name,phone:c.phones[0]?.slice(0,100)??null,country:c.country?.slice(0,100)??null})),total:matches.length}};
+  }catch(error){if(work){try{await finish(clientId,work,null,false,error instanceof BaserowError?error.code:"request_failed");}catch{}}
+    return {ok:false,error:errorMessage(error)};}
+}
+export async function importBaserowCompany(clientId:string,kind:"select"|"refresh",rowId:number|null,expectedRevision:number,confirmReplace=false):Promise<ResearchResult<null>> {
+  if(!["select","refresh"].includes(kind)||!z.boolean().safeParse(confirmReplace).success||kind==="select"&&!z.number().int().positive().safe().safeParse(rowId).success)
+    return {ok:false,error:"Choose a valid company."};
+  let work:ManualContext|undefined;
+  try{
+    work=await begin(clientId,kind,expectedRevision);
+    const selected=kind==="refresh"?work.context.rowId:rowId;
+    if(!selected)throw new Error("No saved company");
+    if(kind==="select"&&work.context.rowId&&work.context.rowId!==selected&&!confirmReplace)throw new Error("Confirm replacement");
+    const observed=await work.admin.rpc("read_crm_baserow_company_revision",{p_org_id:work.config.orgId,p_source_id:work.context.sourceId,p_row_id:selected});
+    const version=z.coerce.number().int().nonnegative().safe().safeParse(observed.data);
+    if(observed.error||!version.success)throw new Error("Unavailable");
+    const row=await work.adapter.companyById(work.config.orgId,selected);
+    if(row.id!==selected)throw new BaserowError("invalid_response");
+    const [contacts,outreach,activities]=await Promise.all([work.adapter.relatedRows(work.config.orgId,"contacts",selected),
+      work.adapter.relatedRows(work.config.orgId,"outreach",selected),work.adapter.relatedRows(work.config.orgId,"activities",selected)]);
+    await finish(clientId,work,buildBaserowImport(row,version.data,{contacts,outreach,activities}),confirmReplace);
+    revalidatePath(`/meetings/clients/${clientId}`);return {ok:true,data:null};
+  }catch(error){if(work){try{await finish(clientId,work,null,false,error instanceof BaserowError?error.code:"request_failed");}catch{}}
+    return {ok:false,error:errorMessage(error)};}
+}
+export async function saveCompanyCorrection(clientId:string,field:CompanyField,value:string|null,clear:boolean,expectedRevision:number):Promise<ResearchResult<null>> {
+  if(!COMPANY_OVERRIDE_FIELDS.includes(field)||!validCompanyOverrides({[field]:value})||!z.boolean().safeParse(clear).success||!revision.safeParse(expectedRevision).success)
+    return {ok:false,error:"Enter a valid company correction."};
+  try{const {db}=await authorized(clientId);const result=await db.rpc("set_crm_company_override",{p_client_id:clientId,p_field:field,p_value:value,p_clear:clear,p_expected_revision:expectedRevision});
+    if(result.error||!z.coerce.number().int().positive().safe().safeParse(result.data).success)throw new Error("Save failed");
+    revalidatePath(`/meetings/clients/${clientId}`);return {ok:true,data:null};
+  }catch(error){return {ok:false,error:errorMessage(error)};}
+}
+export async function refreshCompanyProfile(clientId:string,expectedRevision:number):Promise<ResearchResult<null>> {
+  if(process.env.BASEROW_PROFILES_ENABLED!=="true"||!revision.safeParse(expectedRevision).success)return {ok:false,error:"Company profile refresh is not enabled."};
+  try{const {db}=await authorized(clientId);const result=await db.rpc("request_crm_company_profile",{p_client_id:clientId,p_expected_revision:expectedRevision});
+    if(result.error||!z.uuid().safeParse(result.data).success)throw new Error("Could not queue profile");revalidatePath(`/meetings/clients/${clientId}`);return {ok:true,data:null};
+  }catch(error){return {ok:false,error:errorMessage(error)};}
+}
+// Reads existing imports only. No source fetch/profile generation on page load.
+export async function getCompanyResearch(clientId:string):Promise<CompanyResearchView|null> {
+  if(!enabled()||!id.safeParse(clientId).success)return null;
+  const access=await getAccessState();if(access.kind!=="allowed")return null;
+  const db=await createClient(),orgId=access.membership.orgId;
+  const client=await db.from("clients").select("id,company_name,is_archived").eq("id",clientId).eq("org_id",orgId).maybeSingle();
+  if(client.error||!client.data)return null;
+  const [permission,link]=await Promise.all([db.rpc("can_use_crm_baserow_controls",{p_client_id:clientId}),db.from("crm_client_company_links")
+    .select("revision,company_id,match_status,field_overrides,booking_review_required").eq("client_id",clientId).eq("org_id",orgId).maybeSingle()]);
+  if(link.error||permission.error)return null;
+  const profile=link.data?.company_id?await db.from("crm_company_profiles")
+    .select("source_row_id,imported_company_name,imported_company_phone,imported_research_email,imported_owner_first_name,imported_owner_last_name,imported_city,imported_region,imported_country,imported_website_url,imported_about_text,imported_prepared_summary,profile_summary,profile_status,profile_source_url,profile_source_urls,profile_source_kind,profile_excerpt_kind,profile_retrieved_at,profile_attempted_at,profile_error_code,sync_status,last_synced_at,imported_contacts,imported_outreach,imported_activities")
+    .eq("id",link.data.company_id).eq("org_id",orgId).maybeSingle():null;
+  if(profile?.error)return null;
+  const p=profile?.data;
+  const imported=companyImportFields((p??{imported_company_name:client.data.company_name??null}) as CompanyImport);
+  for(const key of COMPANY_OVERRIDE_FIELDS)if(imported[key]===undefined)imported[key]=null;
+  const overrides=validCompanyOverrides(link.data?.field_overrides)?link.data.field_overrides:{};
+  const collection=(value:unknown)=>Array.isArray(value)?value.filter((r):r is {id:number;fields:Record<string,unknown>}=>Boolean(r&&typeof r==="object"&&Number.isSafeInteger(r.id)&&r.fields&&typeof r.fields==="object")):[];
+  const text=(fields:Record<string,unknown>,key:number)=>typeof fields[`field_${key}`]==="string"?(fields[`field_${key}`] as string).slice(0,20000):null;
+  const contacts=collection(p?.imported_contacts),outreach=collection(p?.imported_outreach),activities=collection(p?.imported_activities);
+  return {revision:Number(link.data?.revision??0),rowId:p?.source_row_id??null,matchStatus:link.data?.match_status??"not_started",syncStatus:p?.sync_status??null,
+    profileStatus:p?.profile_status??null,bookingReviewRequired:link.data?.booking_review_required===true,lastSyncedAt:p?.last_synced_at??null,canManage:permission.data===true&&!client.data.is_archived,
+    profileRefreshEnabled:process.env.BASEROW_PROFILES_ENABLED==="true",profileSourceKind:p?.profile_source_kind??null,profileExcerptKind:p?.profile_excerpt_kind??null,
+    profileSourceUrls:Array.isArray(p?.profile_source_urls)?p.profile_source_urls.filter((v:unknown):v is string=>typeof v==="string").slice(0,3):[],
+    profileRetrievedAt:p?.profile_retrieved_at??null,profileAttemptedAt:p?.profile_attempted_at??null,profileError:p?.profile_error_code??null,
+    fields:effectiveCompanyFields(imported,overrides),imported,overrides,researchEmail:p?.imported_research_email??null,preparedSummary:p?.imported_prepared_summary??null,
+    contacts:contacts.slice(0,50).map(r=>({id:r.id,name:text(r.fields,8246)??[text(r.fields,8249),text(r.fields,8250)].filter(Boolean).join(" "),title:text(r.fields,8251),email:text(r.fields,8252),phone:text(r.fields,8254),suppressed:r.fields.field_8324===true})),
+    outreach:outreach.slice(0,50).map(r=>({id:r.id,offer:text(r.fields,8212),sequence:text(r.fields,8213),status:text(r.fields,8241),route:text(r.fields,8329),sentAt:text(r.fields,8490),sendStatus:text(r.fields,8492)})),
+    activities:activities.slice(0,50).map(r=>({id:r.id,date:text(r.fields,8202),type:text(r.fields,8240),description:text(r.fields,8205)})),
+    counts:{contacts:contacts.length,outreach:outreach.length,activities:activities.length},truncated:[contacts,outreach,activities].some(r=>r.length>50)};
+}

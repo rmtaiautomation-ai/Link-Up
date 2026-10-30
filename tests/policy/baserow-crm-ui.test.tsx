@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import React from "react";
+import { act,cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { afterEach,beforeEach,expect,test,vi } from "vitest";
+const mocks=vi.hoisted(()=>({find:vi.fn(),import:vi.fn(),correct:vi.fn(),refresh:vi.fn(),profile:vi.fn()}));
+vi.mock("next/navigation",()=>({useRouter:()=>({refresh:mocks.refresh})}));
+vi.mock("@/lib/baserow/actions",()=>({findBaserowCompany:mocks.find,importBaserowCompany:mocks.import,saveCompanyCorrection:mocks.correct,refreshCompanyProfile:mocks.profile}));
+vi.mock("@/components/accessibility/ReadAloud",()=>({ReadAloudButton:({textToRead}:{textToRead:string})=><button aria-label="Read company research" data-text={textToRead}>Read aloud</button>}));
+import { CompanyResearchPanel } from "@/components/clients/CompanyResearchPanel";
+import { safeCompanyWebsite,type CompanyResearchView } from "@/lib/baserow/display";
+import { companyImportFields } from "@/lib/baserow/model";
+const fields=companyImportFields({imported_company_name:"Example Plumbing LLC",imported_company_phone:"+12125550123",imported_research_email:"mixed@example.test",imported_owner_first_name:null,imported_owner_last_name:null,
+  imported_city:"Source city",imported_region:"NY",imported_country:"US",imported_website_url:"https://example.test",imported_about_text:null,profile_summary:null});
+const view:CompanyResearchView={revision:1,rowId:54,matchStatus:"linked",syncStatus:"current",profileStatus:"pending",lastSyncedAt:"2026-10-29T12:00:00Z",canManage:true,
+  fields:{...fields,city:"Corrected city"},imported:fields,overrides:{city:"Corrected city"},researchEmail:"mixed@example.test",preparedSummary:"Prepared source summary",contacts:[],outreach:[],activities:[],counts:{contacts:0,outreach:0,activities:0},truncated:false};
+beforeEach(()=>{vi.clearAllMocks();mocks.find.mockResolvedValue({ok:true,data:{candidates:[{rowId:55,name:"Example Plumbing LLC",phone:null,country:"US"}],total:1}});
+  mocks.import.mockResolvedValue({ok:true,data:null});mocks.correct.mockResolvedValue({ok:true,data:null});});
+afterEach(cleanup);
+test("view separates booking context, protected correction, mixed email and prepared profile",()=>{
+  render(<CompanyResearchPanel clientId="client" view={view}/>);expect(screen.getByText("Corrected city")).toBeTruthy();
+  expect(screen.getByText(/not a verified company email/)).toBeTruthy();expect(screen.getByText("Baserow prepared summary")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Read company research"}).getAttribute("data-text")).toContain("Prepared source summary");
+});
+test("read-only viewer sees saved information without mutation controls",()=>{
+  render(<CompanyResearchPanel clientId="client" view={{...view,canManage:false}}/>);expect(screen.queryByRole("button",{name:"Find in Baserow"})).toBeNull();expect(screen.queryByText("Correct company information")).toBeNull();
+});
+test("search results require selection and explicit confirmation to replace a linked company",async()=>{
+  render(<CompanyResearchPanel clientId="client" view={view}/>);fireEvent.click(screen.getByRole("button",{name:"Find in Baserow"}));
+  fireEvent.submit(screen.getByRole("button",{name:"Search companies"}).closest("form")!);await screen.findByRole("radio");
+  expect(mocks.find).toHaveBeenCalledWith("client",fields.company_name,1);fireEvent.click(screen.getByRole("radio"));
+  const use=screen.getByRole("button",{name:"Use selected company"}) as HTMLButtonElement;expect(use.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));expect(use.disabled).toBe(false);fireEvent.click(use);
+  await waitFor(()=>expect(mocks.import).toHaveBeenCalledWith("client","select",55,1,true));expect(mocks.refresh).toHaveBeenCalledTimes(1);
+});
+test("refresh pending locks other controls and ignores duplicate clicks",async()=>{
+  let done!:(value:unknown)=>void;mocks.import.mockImplementation(()=>new Promise(resolve=>{done=resolve;}));
+  render(<CompanyResearchPanel clientId="client" view={view}/>);const refresh=screen.getByRole("button",{name:"Refresh from Baserow"});
+  fireEvent.click(refresh);fireEvent.click(refresh);expect(mocks.import).toHaveBeenCalledTimes(1);expect(screen.getByRole("button",{name:"Find in Baserow"}).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("status").textContent).toContain("Refreshing");await act(async()=>{done({ok:true,data:null});});expect(mocks.refresh).toHaveBeenCalledTimes(1);
+});
+test("failure retains saved information and permits retry",async()=>{
+  mocks.import.mockResolvedValueOnce({ok:false,error:"Saved source row missing; previous information retained."});
+  render(<CompanyResearchPanel clientId="client" view={view}/>);fireEvent.click(screen.getByRole("button",{name:"Refresh from Baserow"}));
+  expect((await screen.findByRole("alert")).textContent).toContain("previous information retained");expect(screen.getByText("Corrected city")).toBeTruthy();expect(mocks.refresh).not.toHaveBeenCalled();
+});
+test("empty correction is saved explicitly; clearing restores current source value",async()=>{
+  render(<CompanyResearchPanel clientId="client" view={view}/>);
+  fireEvent.change(screen.getByLabelText("Field to correct"),{target:{value:"city"}});fireEvent.change(screen.getByLabelText(/Your value/),{target:{value:""}});
+  fireEvent.submit(screen.getByRole("button",{name:"Save correction"}).closest("form")!);await waitFor(()=>expect(mocks.correct).toHaveBeenCalledWith("client","city","",false,1));
+  fireEvent.click(screen.getByRole("button",{name:"Use Baserow value"}));await waitFor(()=>expect(mocks.correct).toHaveBeenLastCalledWith("client","city",null,true,1));
+});
+test("fresh server revision replaces old draft and unsafe website is never a link",()=>{
+  const component=render(<CompanyResearchPanel clientId="client" view={view}/>);fireEvent.change(screen.getByLabelText(/Your value/),{target:{value:"old draft"}});
+  component.rerender(<CompanyResearchPanel clientId="client" view={{...view,revision:2,fields:{...fields,company_name:"Fresh name",website_url:"javascript:alert(1)"}}}/>);
+  expect((screen.getByLabelText(/Your value/) as HTMLTextAreaElement).value).toBe("Fresh name");expect(screen.queryByRole("link")).toBeNull();
+  expect(safeCompanyWebsite("https://user:password@example.test")).toBeNull();
+});
+test("source text renders as text and summaries disclose saved collections",()=>{
+  render(<CompanyResearchPanel clientId="client" view={{...view,preparedSummary:"<script>untrusted text</script>",contacts:[{id:17,name:"Source Person",email:"contact@example.test",phone:null,title:"Owner",suppressed:true}],counts:{contacts:1,outreach:0,activities:0}}}/>);
+  expect(screen.getByText("<script>untrusted text</script>")).toBeTruthy();expect(document.querySelector("script")).toBeNull();expect(screen.getByText("Do not contact")).toBeTruthy();
+  expect(screen.getByText("Research contacts (1)").tagName).toBe("SUMMARY");
+});
+test("profile provenance is shown and profile button queues work without claiming instant generation",async()=>{
+  mocks.profile.mockResolvedValue({ok:true,data:null});render(<CompanyResearchPanel clientId="client" view={{...view,profileRefreshEnabled:true,profileSourceKind:"website",profileExcerptKind:"source_excerpt",profileSourceUrls:["https://example.test/about"],profileRetrievedAt:"2026-10-30T00:00:00Z"}}/>);
+  expect(screen.getByText(/Profile source: Company website/)).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Refresh Company Profile"}));
+  await waitFor(()=>expect(mocks.profile).toHaveBeenCalledWith("client",1));expect(screen.getByText(/Profile refresh queued/)).toBeTruthy();expect(screen.getByRole("button",{name:"Check profile status"})).toBeTruthy();
+});
+test("Read Aloud respects an intentionally blank profile correction",()=>{
+  render(<CompanyResearchPanel clientId="client" view={{...view,overrides:{profile_summary:null},fields:{...view.fields,profile_summary:null}}}/>);
+  expect(screen.getByRole("button",{name:"Read company research"}).getAttribute("data-text")).not.toContain("Prepared source summary");
+});
+test("a different-company booking is visibly flagged while the existing saved company remains",()=>{
+  render(<CompanyResearchPanel clientId="client" view={{...view,bookingReviewRequired:true}}/>);
+  expect(screen.getByText(/latest booking names a different company/)).toBeTruthy();expect(screen.getByText("Corrected city")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Find in Baserow"})).toBeTruthy();
+});
