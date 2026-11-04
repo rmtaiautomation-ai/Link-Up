@@ -65,6 +65,49 @@ test("signed booking → research → prepared profile preserves booking/contact
   expect(await rows("select kind,status from crm_baserow_jobs order by created_at,id")).toEqual(expect.arrayContaining([{kind:"match",status:"completed"},{kind:"profile",status:"completed"}]));
   expect((await run()).status).toBe("idle");expect((await profile()).status).toBe("idle");
 });
+
+test("domain-only booking imports an HTTPS website and publishes a sourced profile",async()=>{
+  await deliver();const before=await snapshot();
+  const sourceCompany={...company(),website:"",domain:"flexprorenovation.com",preparedSummary:null};
+  expect((await run(adapter([sourceCompany]))).status).toBe("completed");
+  expect(await rows("select imported_website_url,imported_website_domain from crm_company_profiles"))
+    .toEqual([{imported_website_url:"https://flexprorenovation.com/",imported_website_domain:"flexprorenovation.com"}]);
+  const {buildCompanyProfile}=await import("@/lib/baserow/profile");
+  const result=await runCompanyProfileWorker(baserowWorkerSqlTransport(db),config,{build:input=>{
+    expect(input.website).toBe("https://flexprorenovation.com/");
+    return buildCompanyProfile(input,async url=>({pages:[{url:url+"about",text:summary}]}));
+  }});
+  expect(result.status).toBe("completed");
+  expect(await rows("select profile_status,profile_source_url from crm_company_profiles"))
+    .toEqual([{profile_status:"current",profile_source_url:"https://flexprorenovation.com/about"}]);
+  expect(await snapshot()).toEqual(before);
+});
+
+test("manual refresh repairs a previously blank website and keeps client corrections",async()=>{
+  await deliver();await run(adapter([{...company(),website:"",domain:null,preparedSummary:null}]));await profile();
+  expect(await rows("select profile_status,profile_error_code from crm_company_profiles"))
+    .toEqual([{profile_status:"unavailable",profile_error_code:"no_useful_text"}]);
+  const b=await identity();
+  const correctionRevision=await revision(b.client_id);
+  expect((await asUser(admin,()=>rpc("set_crm_company_override",{p_client_id:b.client_id,p_field:"city",p_value:"Keep my city",p_clear:false,p_expected_revision:correctionRevision}))).error).toBeNull();
+  const rev=await revision(b.client_id),request=await asUser(admin,()=>rpc("begin_crm_baserow_manual",{p_client_id:b.client_id,p_kind:"refresh",p_expected_revision:rev}));
+  expect(request.error).toBeNull();
+  const companyRevision=Number((await rows<{revision:number}>("select revision from crm_company_profiles"))[0]!.revision);
+  const imported=buildBaserowImport({...company(),website:"",domain:"flexprorenovation.com",preparedSummary:null},companyRevision,{contacts:[],outreach:[],activities:[]});
+  expect((await rpc("finish_crm_baserow_manual",{p_client_id:b.client_id,p_token:(request.data as {token:string}).token,p_import:imported})).data).toBe("completed");
+  expect(await rows("select imported_website_url from crm_company_profiles"))
+    .toEqual([{imported_website_url:"https://flexprorenovation.com/"}]);
+  // Existing records use the explicit Refresh Company Profile control after
+  // source Refresh. Age only the fixture job past its normal click cooldown.
+  await db.exec("update crm_baserow_jobs set created_at=now()-interval '11 seconds' where kind='profile'");
+  const profileRevision=await revision(b.client_id);
+  expect((await asUser(admin,()=>rpc("request_crm_company_profile",{p_client_id:b.client_id,p_expected_revision:profileRevision}))).error).toBeNull();
+  const {buildCompanyProfile}=await import("@/lib/baserow/profile");
+  expect((await runCompanyProfileWorker(baserowWorkerSqlTransport(db),config,{build:input=>
+    buildCompanyProfile(input,async url=>({pages:[{url,text:summary}]}))})).status).toBe("completed");
+  expect(await rows("select profile_status from crm_company_profiles")).toEqual([{profile_status:"current"}]);
+  expect(await rows("select field_overrides->>'city' city from crm_client_company_links")).toEqual([{city:"Keep my city"}]);
+});
 test("duplicate delivery and different contacts retain one company and separate booking recipients",async()=>{
   expect((await deliver()).status).toBe(200);await run();await profile();expect((await deliver()).status).toBe(200);
   expect((await deliver("second",company().name,"second@example.test")).status).toBe(200);await run();await profile();

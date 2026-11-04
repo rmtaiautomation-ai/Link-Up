@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BaserowClient, BaserowError, reviewedBaserowSchemaHash, type BaserowConfig, type MappedCompanySource, type RelatedResearchRow } from "./client";
 import { matchBaserowCompany, normalizeCompanyName,normalizeCompanyPhone, type CompanySnapshot } from "./matching";
 import { BASEROW_MAPPING_VERSION, TABLE_CONTRACTS } from "./schema";
+import { companyWebsite } from "./website";
 
 type RpcResult = { data: unknown; error: unknown };
 type RpcQuery = PromiseLike<RpcResult> & { abortSignal?: (signal: AbortSignal) => PromiseLike<RpcResult> };
@@ -46,7 +47,7 @@ export function buildBaserowImport(row: MappedCompanySource, observedRevision: n
     row.outreachIds.some(id=>!related.outreach.some(r=>r.id===id))) throw new BaserowError("incomplete");
   const value = { rowId:row.id,observedRevision,mappingVersion:BASEROW_MAPPING_VERSION,
     name:row.name,phone:row.phone,researchEmail:row.researchEmail,ownerFirstName:row.ownerFirstName,ownerLastName:row.ownerLastName,
-    city:row.city,region:row.region,country:row.country,website:row.website,domain:row.domain,industry:row.industry,subIndustry:row.subIndustry,
+    city:row.city,region:row.region,country:row.country,website:companyWebsite(row.website,row.domain),domain:row.domain,industry:row.industry,subIndustry:row.subIndustry,
     preparedSummary:row.preparedSummary,contacts:mappedRelated("contacts",related.contacts,row.id),
     outreach:mappedRelated("outreach",related.outreach,row.id),activities:mappedRelated("activities",related.activities,row.id),
     extra:{researchNotes:row.researchNotes,personalization:row.personalization} };
