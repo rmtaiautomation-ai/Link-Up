@@ -1,0 +1,76 @@
+{
+  "at": "2026-11-04T16:29:54.291Z",
+  "run": "6f86def993",
+  "scope": "Actual production UI, normal fresh QA sign-in, Baserow GET and scheduled profile processing; no vendor bookings, mail or media joins",
+  "checks": [
+    {
+      "name": "Fresh QA account and two labeled clients prepared without bookings or email",
+      "passed": true,
+      "at": "2026-11-04T16:26:29.910Z"
+    },
+    {
+      "name": "Authenticated deployed CRM displays exactly one Refresh action",
+      "passed": true,
+      "at": "2026-11-04T16:26:59.746Z"
+    },
+    {
+      "name": "Old separate action absent: Find in Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:26:59.748Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh from Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:26:59.750Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh Company Profile",
+      "passed": true,
+      "at": "2026-11-04T16:26:59.753Z"
+    },
+    {
+      "name": "Old separate action absent: Check profile status",
+      "passed": true,
+      "at": "2026-11-04T16:26:59.756Z"
+    },
+    {
+      "name": "Authenticated deployed CRM displays exactly one Refresh action",
+      "passed": true,
+      "at": "2026-11-04T16:28:41.060Z"
+    },
+    {
+      "name": "Old separate action absent: Find in Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:28:41.063Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh from Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:28:41.065Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh Company Profile",
+      "passed": true,
+      "at": "2026-11-04T16:28:41.067Z"
+    },
+    {
+      "name": "Old separate action absent: Check profile status",
+      "passed": true,
+      "at": "2026-11-04T16:28:41.069Z"
+    },
+    {
+      "name": "Four protected clients and their compared histories remain unchanged",
+      "passed": true,
+      "at": "2026-11-04T16:29:54.288Z"
+    },
+    {
+      "name": "Production source, cutoff and profiles remain as configured",
+      "passed": true,
+      "at": "2026-11-04T16:29:54.290Z"
+    }
+  ],
+  "cleanupComplete": true,
+  "protectedHistoryPreserved": true,
+  "passed": false,
+  "reason": "Initial browser harness clicked the server-rendered button before hydration and then timed out waiting for a transient loading label. No import had started on that initial click. A diagnostic click after network idle imported row 54 and queued its profile. Initial QA records were archived and membership suspended before a fresh acceptance run."
+}

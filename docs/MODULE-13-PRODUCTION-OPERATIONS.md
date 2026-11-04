@@ -46,6 +46,11 @@ manual pipeline stage remains unchanged.
    plus a controlled labeled production booking and authorized CRM controls.
    An enqueue or successful cron SQL run alone is insufficient.
 
+The Company research panel now uses one **Refresh** action for source details and
+profile processing, with automatic status checks. See
+[the single Refresh workflow](MODULE-13-SINGLE-REFRESH.md) for matching, partial
+failures and manual-review behavior.
+
 ## Routine checks
 
 ```powershell
@@ -71,7 +76,7 @@ The existing Daily and booking-email schedules are independent and preserved.
 | --- | --- |
 | Worker 401 | Compare matching Vercel/Vault Baserow secret configuration locally. Do not change Daily/email secrets. |
 | 503 or timeout | Check sanitized job/source status, schema binding and Baserow/website availability. Allow backoff; do not clear leases to force another publisher. |
-| Company needs review | An authorized user checks Find in Baserow candidates before selection. Mixed research/contact Email is not a verified company-email resolver. |
+| Company needs review | An authorized user clicks Refresh and reviews candidates before selection. Mixed research/contact Email is not a verified company-email resolver. |
 | Website unavailable/restricted | Retain imported research and manual corrections. Retry an available official source later; do not bypass robots, TLS or destination guards. |
 | Need to pause integration | Disable the exact source/profile controls and run [PAUSE_BASEROW_SCHEDULER.sql](../supabase/ops/PAUSE_BASEROW_SCHEDULER.sql). Already queued work may finish. |
 | Need to resume | Restore compatible settings, verify the same source and preserved cutoff, enable controls, activate only its job and observe new actual HTTP outcomes. |

@@ -39,9 +39,17 @@ are no new database migrations, permissions or schedule changes for this update.
 - Real Baserow GETs with disposable local SQL and the actual component/actions
   passed. That source's website was restricted; its safe partial-profile result
   was tested, not a successful website summary.
-- TypeScript, changed-file ESLint and a Webpack production build are release
-  gates. Deployment and controlled production evidence are recorded separately
-  under `output/module13/single-refresh/`.
+- TypeScript, changed-file ESLint and a Webpack production build passed.
+- The exact code release `d92f9dd97606fa6d9c4f7f522f6e7817f9491191` reached
+  Vercel Production. Sixteen controlled production checks passed, including two
+  profile requests completed by the real scheduler, automatic display of their
+  results, protection of a city correction and ambiguous-company review.
+  Fresh labeled QA clients were archived and the temporary membership and extra
+  permission disabled. Compared historical records and source settings were
+  unchanged. No vendor booking, email or media session was created.
+- An initial incomplete browser-harness run is retained separately and excluded
+  from the passing acceptance count. Deployment and controlled production
+  evidence are under `output/module13/single-refresh/`.
 
 Historical Module 13 coverage and outstanding limitations retain their original
 scope. This interface change does not establish new acceptance of unrelated

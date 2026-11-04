@@ -1,0 +1,93 @@
+{
+  "at": "2026-11-04T16:33:01.606Z",
+  "run": "c8fd5a6e17",
+  "scope": "Actual production UI, normal fresh QA sign-in, Baserow GET and scheduled profile processing; no vendor bookings, mail or media joins",
+  "checks": [
+    {
+      "name": "Fresh QA account and two labeled clients prepared without bookings or email",
+      "passed": true,
+      "at": "2026-11-04T16:30:15.602Z"
+    },
+    {
+      "name": "Authenticated deployed CRM displays exactly one Refresh action",
+      "passed": true,
+      "at": "2026-11-04T16:30:37.249Z"
+    },
+    {
+      "name": "Old separate action absent: Find in Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:30:37.253Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh from Baserow",
+      "passed": true,
+      "at": "2026-11-04T16:30:37.256Z"
+    },
+    {
+      "name": "Old separate action absent: Refresh Company Profile",
+      "passed": true,
+      "at": "2026-11-04T16:30:37.258Z"
+    },
+    {
+      "name": "Old separate action absent: Check profile status",
+      "passed": true,
+      "at": "2026-11-04T16:30:37.260Z"
+    },
+    {
+      "name": "One click resolves the exact company, imports the website and publishes its profile",
+      "passed": true,
+      "at": "2026-11-04T16:31:11.282Z",
+      "summaryCharacters": 1036
+    },
+    {
+      "name": "Automatic status checks display completion without a reload or extra button",
+      "passed": true,
+      "at": "2026-11-04T16:31:11.288Z"
+    },
+    {
+      "name": "Linked Refresh retains row 54 and preserves the manual city correction",
+      "passed": true,
+      "at": "2026-11-04T16:32:11.701Z"
+    },
+    {
+      "name": "Real scheduler completed both profile requests for the authenticated QA actor",
+      "passed": true,
+      "at": "2026-11-04T16:32:11.898Z"
+    },
+    {
+      "name": "Single Refresh panel fits a 390px mobile viewport",
+      "passed": true,
+      "at": "2026-11-04T16:32:12.013Z"
+    },
+    {
+      "name": "Ambiguous company Refresh displays candidates and does not import the first result",
+      "passed": true,
+      "at": "2026-11-04T16:32:28.735Z"
+    },
+    {
+      "name": "Ambiguous review still uses one Refresh action",
+      "passed": true,
+      "at": "2026-11-04T16:32:28.737Z"
+    },
+    {
+      "name": "Deployed browser has no uncaught page errors or backend credential exposure",
+      "passed": true,
+      "at": "2026-11-04T16:32:28.737Z",
+      "pageErrors": 0,
+      "credentialLeaks": 0
+    },
+    {
+      "name": "Four protected clients and their compared histories remain unchanged",
+      "passed": true,
+      "at": "2026-11-04T16:33:01.604Z"
+    },
+    {
+      "name": "Production source, cutoff and profiles remain as configured",
+      "passed": true,
+      "at": "2026-11-04T16:33:01.605Z"
+    }
+  ],
+  "passed": true,
+  "cleanupComplete": true,
+  "protectedHistoryPreserved": true
+}
