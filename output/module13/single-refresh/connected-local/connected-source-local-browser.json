@@ -1,0 +1,482 @@
+{
+  "startedAt": "2026-11-04T16:18:57.122Z",
+  "timezone": "Asia/Manila",
+  "scope": "Real Baserow GET and guarded public website reads; actual component/actions/workers and local SQL. Fixture authentication/navigation and signed webhook replay, not a real vendor booking or Next deployment.",
+  "sourceRowId": 348,
+  "sourceMutations": 0,
+  "hostedDatabaseMutations": 0,
+  "externalBookingsCreated": 0,
+  "paidAiCalls": 0,
+  "checks": [
+    "Signed local booking replay auto-matches the actual complete source index and imports exact row 348",
+    "Website fallback records a safe unavailable/retry result; positive website acceptance remains pending",
+    "Actual browser Refresh finds and explicitly selects the source, then imports and queues a profile through real actions/SQL",
+    "One browser Refresh preserves the correction and processes profile work; automatic status checks finish without another button",
+    "Local signed replay, UID rotation and cancellation retain exact meeting/client IDs and imported history",
+    "Signed-out action denied before any vendor read"
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/847/",
+      "status": 200,
+      "durationMs": 1398
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/348/",
+      "status": 200,
+      "durationMs": 1077
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "status": 200,
+      "durationMs": 421
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "status": 200,
+      "durationMs": 437
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "status": 200,
+      "durationMs": 422
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "status": 200,
+      "durationMs": 433
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "status": 200,
+      "durationMs": 460
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/348/",
+      "status": 200,
+      "durationMs": 553
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/852/",
+      "status": 200,
+      "durationMs": 548
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/850/",
+      "status": 200,
+      "durationMs": 1072
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/849/",
+      "status": 200,
+      "durationMs": 521
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/849/",
+      "status": 200,
+      "durationMs": 636
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/852/",
+      "status": 200,
+      "durationMs": 660
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/850/",
+      "status": 200,
+      "durationMs": 539
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/847/",
+      "status": 200,
+      "durationMs": 1127
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/348/",
+      "status": 200,
+      "durationMs": 1082
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/852/",
+      "status": 200,
+      "durationMs": 434
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/849/",
+      "status": 200,
+      "durationMs": 445
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/850/",
+      "status": 200,
+      "durationMs": 1042
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/852/",
+      "status": 200,
+      "durationMs": 562
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/849/",
+      "status": 200,
+      "durationMs": 507
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/850/",
+      "status": 200,
+      "durationMs": 526
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/847/",
+      "status": 200,
+      "durationMs": 1075
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/348/",
+      "status": 200,
+      "durationMs": 1040
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/852/",
+      "status": 200,
+      "durationMs": 489
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/849/",
+      "status": 200,
+      "durationMs": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/852/",
+      "status": 200,
+      "durationMs": 596
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/850/",
+      "status": 200,
+      "durationMs": 1494
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/849/",
+      "status": 200,
+      "durationMs": 525
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/850/",
+      "status": 200,
+      "durationMs": 636
+    }
+  ],
+  "sourceName": "Dummy Test Roofing",
+  "sourceWebsite": "https://217roofing.com",
+  "enrichmentAttempts": [
+    {
+      "result": {
+        "status": "completed",
+        "claimed": 1
+      },
+      "errorCode": null,
+      "nextDelaySeconds": 0
+    }
+  ],
+  "importCounts": {
+    "contacts": 1,
+    "outreach": 1,
+    "activities": 7
+  },
+  "profileResult": {
+    "status": "failed",
+    "claimed": 1
+  },
+  "profile": {
+    "profile_status": "unavailable",
+    "profile_source_kind": null,
+    "profile_source_urls": [],
+    "characters": null,
+    "profile_error_code": "website_restricted"
+  },
+  "actionResults": [
+    {
+      "name": "refresh",
+      "ok": true,
+      "error": null
+    },
+    {
+      "name": "refresh",
+      "ok": true,
+      "error": null
+    },
+    {
+      "name": "correct",
+      "ok": true,
+      "error": null
+    },
+    {
+      "name": "refresh",
+      "ok": true,
+      "error": null
+    }
+  ],
+  "manualProfileResult": {
+    "status": "failed",
+    "claimed": 1
+  },
+  "pageErrors": [],
+  "browserLeaks": [],
+  "auditActions": [
+    {
+      "action": "crm.baserow_job_finished",
+      "events": 1
+    },
+    {
+      "action": "crm.baserow_manual_refresh",
+      "events": 1
+    },
+    {
+      "action": "crm.baserow_manual_select",
+      "events": 2
+    },
+    {
+      "action": "crm.company_override_changed",
+      "events": 1
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "events": 3
+    }
+  ],
+  "passed": true,
+  "liveWebsiteProfilePassed": false,
+  "sqlTrace": [
+    {
+      "role": "service_role",
+      "name": "create_calcom_booking_with_company_details",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "begin_crm_baserow_manual",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "service_role",
+      "name": "finish_crm_baserow_manual",
+      "errorCode": null,
+      "result": "completed"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "begin_crm_baserow_manual",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "service_role",
+      "name": "read_crm_baserow_company_revision",
+      "errorCode": null,
+      "result": "number"
+    },
+    {
+      "role": "service_role",
+      "name": "finish_crm_baserow_manual",
+      "errorCode": null,
+      "result": "completed"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "request_crm_company_profile",
+      "errorCode": null,
+      "result": "string"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "set_crm_company_override",
+      "errorCode": null,
+      "result": "number"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "begin_crm_baserow_manual",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "service_role",
+      "name": "read_crm_baserow_company_revision",
+      "errorCode": null,
+      "result": "number"
+    },
+    {
+      "role": "service_role",
+      "name": "finish_crm_baserow_manual",
+      "errorCode": null,
+      "result": "completed"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_manage_client_pipeline",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "request_crm_company_profile",
+      "errorCode": null,
+      "result": "string"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "authenticated",
+      "name": "can_use_crm_baserow_controls",
+      "errorCode": null,
+      "result": "boolean"
+    },
+    {
+      "role": "service_role",
+      "name": "create_calcom_booking_with_company_details",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "service_role",
+      "name": "apply_calcom_booking_change_with_company_details",
+      "errorCode": null,
+      "result": "object"
+    },
+    {
+      "role": "service_role",
+      "name": "apply_calcom_booking_change_with_company_details",
+      "errorCode": null,
+      "result": "object"
+    }
+  ],
+  "finishedAt": "2026-11-04T16:19:37.431Z",
+  "localDatabaseDiscarded": true
+}

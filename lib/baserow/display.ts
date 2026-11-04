@@ -1,6 +1,7 @@
 import type { CompanyFields, CompanyOverrides } from "./model";
 export type CompanyCandidatePreview={rowId:number;name:string;phone:string|null;country:string|null};
 export type CompanyResearchView={revision:number;rowId:number|null;matchStatus:string;syncStatus:string|null;profileStatus:string|null;
+  bookingCompanyName?:string|null;
   bookingReviewRequired?:boolean;
   profileRefreshEnabled?:boolean;profileSourceKind?:"baserow"|"website"|null;profileExcerptKind?:"prepared_summary"|"source_excerpt"|null;
   profileSourceUrls?:string[];profileRetrievedAt?:string|null;profileAttemptedAt?:string|null;profileError?:string|null;
@@ -9,6 +10,8 @@ export type CompanyResearchView={revision:number;rowId:number|null;matchStatus:s
   outreach:{id:number;offer:string|null;sequence:string|null;status:string|null;route:string|null;sentAt:string|null;sendStatus:string|null}[];
   activities:{id:number;date:string|null;type:string|null;description:string|null}[];counts:{contacts:number;outreach:number;activities:number};truncated:boolean};
 export type ResearchResult<T>={ok:true;data:T}|{ok:false;error:string};
+export type CompanyRefreshData={state:"pending"|"complete"|"partial"|"review_required"|"not_matched";
+  view:CompanyResearchView;message:string;candidates?:CompanyCandidatePreview[];total?:number};
 export const COMPANY_FIELD_LABELS={company_name:"Company name",company_phone:"Company phone",company_email:"Company email",owner_first_name:"Owner first name",
   owner_last_name:"Owner last name",city:"City",region:"State / region",country:"Country",website_url:"Website",about_text:"About the company",profile_summary:"Company profile"} as const;
 export function safeCompanyWebsite(value:string|null):string|null {

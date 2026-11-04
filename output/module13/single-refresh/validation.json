@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-04T16:25:51.864Z",
+  "scope": "Single Refresh update; selected tests only, not a new full Modules 1–13 acceptance run",
+  "focusedRegression": {
+    "files": 13,
+    "passed": 306,
+    "failed": 0
+  },
+  "finalActionUiRerun": {
+    "files": 2,
+    "passed": 46,
+    "failed": 0,
+    "overlapsRegression": true
+  },
+  "componentBrowserChecks": {
+    "passed": 9,
+    "failed": 0
+  },
+  "connectedSourceLocalSqlBrowser": {
+    "passed": 1,
+    "failed": 0,
+    "liveWebsiteProfilePassed": false
+  },
+  "typecheck": "passed",
+  "changedFileEslint": "passed",
+  "webpackProductionBuild": "passed"
+}

@@ -8,11 +8,14 @@ vi.mock("@/lib/baserow/client",async()=>{
   const actual=await vi.importActual<typeof import("@/lib/baserow/client")>("@/lib/baserow/client");
   return {...actual,BaserowClient:class{companySnapshot=mocks.snapshot;companyById=mocks.row;relatedRows=mocks.related;}};
 });
-import { findBaserowCompany,importBaserowCompany,saveCompanyCorrection,getCompanyResearch,refreshCompanyProfile } from "@/lib/baserow/actions";
+import { findBaserowCompany,importBaserowCompany,saveCompanyCorrection,getCompanyResearch,refreshCompanyProfile,refreshCompanyResearch } from "@/lib/baserow/actions";
 import { reviewedBaserowSchemaHash,BaserowError } from "@/lib/baserow/client";
 import { REVIEWED_BASEROW_ORIGIN } from "@/lib/baserow/schema";
+import type { CompanyCandidate } from "@/lib/baserow/matching";
 const org="a0000000-0000-4000-8000-000000000001",client="b0000000-0000-4000-8000-000000000001",source="c0000000-0000-4000-8000-000000000001";
 const token="d0000000-0000-4000-8000-000000000001";
+const sourceSnapshot=(candidates:CompanyCandidate[])=>({scope:{orgId:org,origin:REVIEWED_BASEROW_ORIGIN,databaseId:263,tableId:847,mappingVersion:1},
+  observedAt:Date.now(),expiresAt:Date.now()+59000,complete:true,sourceCount:candidates.length,candidates,companyEmailSourceAvailable:false});
 const context=()=>({token,orgId:org,revision:0,sourceId:source,sourceRevision:1,companyId:null,companyRevision:null,rowId:null,
   origin:REVIEWED_BASEROW_ORIGIN,databaseId:263,tableId:847,mappingVersion:1,schemaHash:reviewedBaserowSchemaHash()});
 let userQueries:{table:string;filters:unknown[][]}[];
@@ -24,7 +27,7 @@ beforeEach(()=>{
   mocks.userFrom.mockImplementation(builder);mocks.admin.mockReturnValue({rpc:mocks.adminRpc});
   mocks.userRpc.mockImplementation(async(name:string)=>({data:name==="begin_crm_baserow_manual"?context():name==="set_crm_company_override"?2:true,error:null}));
   mocks.adminRpc.mockImplementation(async(name:string)=>({data:name==="read_crm_baserow_company_revision"?0:"completed",error:null}));
-  mocks.snapshot.mockResolvedValue({candidates:[{id:54,name:"Example Company",phones:["+12125550123"],country:"US",companyEmails:[],archived:false},{id:55,name:"Example Company",phones:[],country:null,companyEmails:[],archived:false}]});
+  mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:["+12125550123"],country:"US",companyEmails:[],archived:false},{id:55,name:"Example Company",phones:[],country:null,companyEmails:[],archived:false}]));
   mocks.row.mockResolvedValue({id:54,name:"Example Company",phone:null,researchEmail:"mixed@example.test",archived:false,ownerFirstName:null,ownerLastName:null,city:null,region:null,country:null,website:null,domain:null,industry:null,subIndustry:null,preparedSummary:null,researchNotes:null,personalization:null,contactIds:[],outreachIds:[],activityIds:[]});
   mocks.related.mockResolvedValue([]);
 });
@@ -105,4 +108,99 @@ test("profile refresh queues durable work through authenticated RPC with current
 test("disabled or unauthorized profile requests cannot queue/fetch",async()=>{
   vi.stubEnv("BASEROW_PROFILES_ENABLED","false");expect((await refreshCompanyProfile(client,1)).ok).toBe(false);expect(mocks.userFrom).not.toHaveBeenCalled();
   vi.stubEnv("BASEROW_PROFILES_ENABLED","true");mocks.access.mockResolvedValue({kind:"signed-out"});expect((await refreshCompanyProfile(client,1)).ok).toBe(false);expect(mocks.userRpc).not.toHaveBeenCalled();
+});
+
+function combinedFixture(options:{rowId?:number|null;review?:boolean;queueFails?:boolean}={}) {
+  vi.stubEnv("BASEROW_PROFILES_ENABLED","true");
+  const state={rowId:options.rowId===undefined?54:options.rowId,revision:7,profileStatus:"current"};
+  mocks.userFrom.mockImplementation((table:string)=>{
+    const q=builder(table);
+    if(table==="crm_client_company_links")q.maybeSingle.mockImplementation(async()=>({data:{revision:state.revision,company_id:state.rowId?source:null,match_status:state.rowId?"linked":"not_matched",field_overrides:{city:"My correction"},booking_review_required:!!options.review} as never,error:null}));
+    if(table==="crm_company_profiles")q.maybeSingle.mockImplementation(async()=>({data:{source_row_id:state.rowId,imported_company_name:"Example Company",imported_city:"Source city",profile_status:state.profileStatus,sync_status:"current",imported_contacts:[],imported_outreach:[],imported_activities:[]} as never,error:null}));
+    // The real booking company name supplies an unmatched refresh's search.
+    if(table==="clients")q.maybeSingle.mockResolvedValue({data:{id:client,org_id:org,is_archived:false,company_name:"Example Company"} as never,error:null});
+    return q;
+  });
+  mocks.userRpc.mockImplementation(async(name:string)=>{
+    if(name==="begin_crm_baserow_manual")return {data:{...context(),rowId:state.rowId,companyId:state.rowId?source:null,revision:state.revision},error:null};
+    if(name==="request_crm_company_profile"){
+      if(options.queueFails)return {data:null,error:{code:"PT409"}};
+      state.profileStatus="pending";return {data:token,error:null};
+    }
+    return {data:true,error:null};
+  });
+  mocks.adminRpc.mockImplementation(async(name:string,args:Record<string,unknown>)=>{
+    if(name==="read_crm_baserow_company_revision")return {data:3,error:null};
+    if(name==="finish_crm_baserow_manual"&&args.p_import){state.rowId=(args.p_import as {rowId:number}).rowId;state.revision++;}
+    return {data:"completed",error:null};
+  });
+  return state;
+}
+
+test("one Refresh imports the exact linked row then queues its profile with the newly saved revision",async()=>{
+  combinedFixture();const result=await refreshCompanyResearch(client,7);
+  expect(result).toMatchObject({ok:true,data:{state:"pending",view:{revision:8,rowId:54,fields:{city:"My correction"}}}});
+  expect(mocks.snapshot).not.toHaveBeenCalled();expect(mocks.row).toHaveBeenCalledWith(org,54);
+  expect(mocks.userRpc).toHaveBeenCalledWith("request_crm_company_profile",{p_client_id:client,p_expected_revision:8});
+  expect(mocks.adminRpc.mock.invocationCallOrder[1]).toBeLessThan(mocks.userRpc.mock.invocationCallOrder.at(-1)!);
+});
+
+test("one Refresh can resolve an unlinked unique exact name, import and queue the profile",async()=>{
+  combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:[],companyEmails:[],country:"US",archived:false}]));
+  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"pending",view:{rowId:54,revision:8}}});
+  expect(mocks.userRpc).toHaveBeenCalledWith("begin_crm_baserow_manual",{p_client_id:client,p_kind:"select",p_expected_revision:7});
+});
+
+test("ambiguous exact names are returned for review without choosing the first candidate",async()=>{
+  combinedFixture({rowId:null});const result=await refreshCompanyResearch(client,7);
+  expect(result).toMatchObject({ok:true,data:{state:"review_required",total:2,candidates:[{rowId:54},{rowId:55}]}});
+  expect(mocks.row).not.toHaveBeenCalled();expect(mocks.userRpc.mock.calls.some(([name])=>name==="request_crm_company_profile")).toBe(false);
+});
+
+test("a single substring candidate is not automatically treated as a unique exact match",async()=>{
+  combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company North",phones:[],companyEmails:[],country:null,archived:false}]));
+  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"review_required",total:1}});expect(mocks.row).not.toHaveBeenCalled();
+});
+
+test("a no-match Refresh retains the saved view and offers a name correction",async()=>{
+  combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([]));
+  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"not_matched",total:0,view:{revision:7}}});expect(mocks.row).not.toHaveBeenCalled();
+});
+
+test("a known different-company booking still requires explicit selection even with one exact name",async()=>{
+  combinedFixture({review:true});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:[],companyEmails:[],country:null,archived:false}]));
+  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"review_required",total:1}});expect(mocks.row).not.toHaveBeenCalled();
+});
+
+test("combined Refresh enforces replacement confirmation on the server",async()=>{
+  combinedFixture();expect((await refreshCompanyResearch(client,7,{rowId:55})).ok).toBe(false);expect(mocks.row).not.toHaveBeenCalled();
+  mocks.row.mockResolvedValueOnce({...await mocks.row.getMockImplementation()!(),id:55});
+  expect(await refreshCompanyResearch(client,7,{rowId:55,confirmReplace:true})).toMatchObject({ok:true,data:{state:"pending",view:{rowId:55}}});
+});
+
+test("profile queue failure is a partial result after successful source publication, not a full success",async()=>{
+  combinedFixture({queueFails:true});const result=await refreshCompanyResearch(client,7);
+  expect(result).toMatchObject({ok:true,data:{state:"partial",view:{revision:8,rowId:54}}});
+  expect(result.ok&&result.data.message).toContain("profile refresh could not start");
+  expect(mocks.adminRpc.mock.calls.filter(([name,args])=>name==="finish_crm_baserow_manual"&&args.p_error)).toHaveLength(0);
+});
+
+test("combined Refresh does not search by name if the established source row is missing",async()=>{
+  combinedFixture();mocks.row.mockRejectedValue(new BaserowError("source_missing"));
+  expect((await refreshCompanyResearch(client,7)).ok).toBe(false);expect(mocks.snapshot).not.toHaveBeenCalled();
+  expect(mocks.userRpc.mock.calls.some(([name])=>name==="request_crm_company_profile")).toBe(false);
+});
+
+test("stale or unauthorized combined Refresh cannot start provider work",async()=>{
+  combinedFixture();expect((await refreshCompanyResearch(client,6)).ok).toBe(false);expect(mocks.row).not.toHaveBeenCalled();
+  mocks.access.mockResolvedValue({kind:"signed-out"});expect((await refreshCompanyResearch(client,7)).ok).toBe(false);expect(mocks.admin).not.toHaveBeenCalled();
+});
+
+test("combined automatic matching retains archived-candidate and stale-snapshot guards",async()=>{
+  combinedFixture({rowId:null});
+  mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:[],companyEmails:[],country:null,archived:false},
+    {id:55,name:"Example Company",phones:[],companyEmails:[],country:null,archived:true}]));
+  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"review_required"}});expect(mocks.row).not.toHaveBeenCalled();
+  mocks.snapshot.mockResolvedValue({...sourceSnapshot([]),expiresAt:Date.now()-1});
+  expect((await refreshCompanyResearch(client,7)).ok).toBe(false);expect(mocks.row).not.toHaveBeenCalled();
 });

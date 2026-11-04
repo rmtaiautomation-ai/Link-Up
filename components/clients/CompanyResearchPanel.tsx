@@ -1,8 +1,8 @@
 "use client";
-import { useRef,useState,useSyncExternalStore } from "react";
+import { useEffect,useRef,useState,useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
-import { findBaserowCompany,importBaserowCompany,saveCompanyCorrection,refreshCompanyProfile } from "@/lib/baserow/actions";
+import { refreshCompanyResearch,getCompanyResearch,saveCompanyCorrection } from "@/lib/baserow/actions";
 import { COMPANY_FIELD_LABELS,safeCompanyWebsite,type CompanyCandidatePreview,type CompanyResearchView } from "@/lib/baserow/display";
 import type { CompanyField } from "@/lib/baserow/model";
 const control="rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-2 text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
@@ -18,25 +18,57 @@ function ResearchTime({value}:{value:string}) {
 export function CompanyResearchPanel({clientId,view}:{clientId:string;view:CompanyResearchView}) {
   return <ResearchEditor key={`${clientId}:${view.revision}:${view.lastSyncedAt}:${view.profileStatus}:${view.profileAttemptedAt}`} clientId={clientId} view={view}/>;
 }
-function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchView}) {
+function ResearchEditor({clientId,view:initialView}:{clientId:string;view:CompanyResearchView}) {
   const router=useRouter(),lock=useRef(false);
+  const [view,setView]=useState(initialView);
+  const [monitor,setMonitor]=useState<{rowId:number;revision:number;deadline:number}|null>(()=>initialView.canManage&&initialView.rowId&&initialView.profileStatus==="pending"?
+    {rowId:initialView.rowId,revision:initialView.revision,deadline:Date.now()+120000}:null);
   const [busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null),[message,setMessage]=useState<string|null>(null);
-  const [searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(view.fields.company_name??""),[candidates,setCandidates]=useState<CompanyCandidatePreview[]|null>(null),[total,setTotal]=useState(0);
+  const [searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(view.bookingCompanyName??view.fields.company_name??""),[candidates,setCandidates]=useState<CompanyCandidatePreview[]|null>(null),[total,setTotal]=useState(0);
   const [selected,setSelected]=useState<CompanyCandidatePreview|null>(null),[replace,setReplace]=useState(false);
   const [field,setField]=useState<CompanyField>("company_name"),[value,setValue]=useState(view.fields.company_name??"");
-  const pending=Boolean(busy);
+  const pending=Boolean(busy)||monitor!==null,refreshing=monitor!==null||busy==="Refreshing company information…";
+  useEffect(()=>{
+    if(!monitor)return;
+    let active=true,timer:ReturnType<typeof setTimeout>;
+    const check=async()=>{
+      if(Date.now()>=monitor.deadline){if(active){setMonitor(null);setMessage("Company details updated. The profile is still processing; its latest status will appear when you reopen or reload this page.");}return;}
+      if(document.visibilityState==="hidden"){timer=setTimeout(()=>void check(),5000);return;}
+      try{
+        const next=await getCompanyResearch(clientId);if(!active)return;
+        if(!next||!next.canManage||next.rowId!==monitor.rowId||next.revision!==monitor.revision){
+          setMonitor(null);setError("Company details or your access changed. Reload before refreshing again.");return;
+        }
+        setView(next);
+        if(next.profileStatus!=="pending"){
+          setMonitor(null);
+          if(next.profileStatus==="current")setMessage("Company details and profile refreshed. Your corrections were kept.");
+          else setError("Company details updated, but the profile could not be refreshed. Saved information was retained. Click Refresh to retry.");
+          return;
+        }
+        timer=setTimeout(()=>void check(),5000);
+      }catch{if(active){setMonitor(null);setError("Company details updated, but the profile status could not be checked. Reload to see the latest result.");}}
+    };
+    timer=setTimeout(()=>void check(),5000);
+    return()=>{active=false;clearTimeout(timer);};
+  },[clientId,monitor]);
   async function perform(label:string,work:()=>Promise<void>){
     if(lock.current)return;lock.current=true;setBusy(label);setError(null);setMessage(null);
     try{await work();}catch{setError("The request could not finish. Reload and try again.");}
     finally{lock.current=false;setBusy(null);}
   }
   const refresh=()=>perform("Refreshing company information…",async()=>{
-    const result=await importBaserowCompany(clientId,"refresh",null,view.revision);
-    if(!result.ok){setError(result.error);return;}setMessage("Company information refreshed. Your corrections were kept.");router.refresh();
-  });
-  const select=()=>perform("Saving the selected company…",async()=>{
-    if(!selected)return;const result=await importBaserowCompany(clientId,"select",selected.rowId,view.revision,replace);
-    if(!result.ok){setError(result.error);return;}setMessage("Company selected and information saved.");setSelected(null);setSearchOpen(false);router.refresh();
+    const options={...(searchOpen||view.bookingReviewRequired||!view.rowId?{search:query}:{}),...(selected?{rowId:selected.rowId,confirmReplace:replace}:{})};
+    const result=await refreshCompanyResearch(clientId,view.revision,options);
+    if(!result.ok){setError(result.error);return;}
+    const data=result.data;setView(data.view);setValue(data.view.fields[field]??"");
+    if(data.state==="review_required"||data.state==="not_matched"){
+      setSearchOpen(true);setSelected(null);setCandidates(data.candidates??[]);setTotal(data.total??0);setMessage(data.message);return;
+    }
+    setSearchOpen(false);setSelected(null);setCandidates(null);
+    if(data.state==="partial"){setError(data.message);return;}
+    setMessage(data.message);
+    if(data.state==="pending"&&data.view.rowId)setMonitor({rowId:data.view.rowId,revision:data.view.revision,deadline:Date.now()+120000});
   });
   const correction=(clear:boolean)=>perform(clear?"Restoring the Baserow value…":"Saving your correction…",async()=>{
     const result=await saveCompanyCorrection(clientId,field,clear?null:value,clear,view.revision);
@@ -57,8 +89,8 @@ function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchVie
       <span>Profile: {view.profileStatus?statusLabel(view.profileStatus):"Not available"}</span>
       <span>Last saved: {view.lastSyncedAt?<ResearchTime value={view.lastSyncedAt}/>:"Not yet"}</span>
     </div>
-    {view.matchStatus==="review_required"&&<p className="rounded-lg border border-border bg-surface p-3 text-text">A company match needs review. Use Find in Baserow and check the details before selecting.</p>}
-    {view.bookingReviewRequired&&<p role="status" className="rounded-lg border border-border bg-surface p-3 text-text">The latest booking names a different company. Saved company information is kept. Use Find in Baserow to review and confirm the correct company.</p>}
+    {view.matchStatus==="review_required"&&<p className="rounded-lg border border-border bg-surface p-3 text-text">A company match needs review. Click Refresh to review the possible matches.</p>}
+    {view.bookingReviewRequired&&<p role="status" className="rounded-lg border border-border bg-surface p-3 text-text">The latest booking names a different company. Saved company information is kept. Click Refresh to review and confirm the correct company.</p>}
     {view.syncStatus&&view.syncStatus!=="current"&&<p className="text-sm text-muted">The latest refresh is {statusLabel(view.syncStatus)}. Previously saved information is kept. You can retry Refresh or review the connection.</p>}
     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
       {(Object.entries(COMPANY_FIELD_LABELS) as [CompanyField,string][]).filter(([key])=>!["about_text","profile_summary"].includes(key)).map(([key,label])=><div key={key} className="min-w-0">
@@ -73,7 +105,8 @@ function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchVie
     {view.profileSourceKind&&<div className="text-sm text-muted space-y-1"><p>Profile source: {view.profileSourceKind==="baserow"?"Baserow":"Company website"} · {view.profileExcerptKind==="prepared_summary"?"Prepared source summary":"Extractive source summary"}</p>
       {view.profileRetrievedAt&&<p>Source retrieved: <ResearchTime value={view.profileRetrievedAt}/></p>}
       {view.profileSourceUrls?.map(url=>{const safe=safeCompanyWebsite(url);return safe?<a key={safe} href={safe} target="_blank" rel="noopener noreferrer" className="block underline break-words">{safe}</a>:null;})}</div>}
-    {view.profileError&&<p className="text-sm text-muted">The latest profile attempt did not finish. Previously saved text and your corrections are retained. Try Refresh Company Profile or ask an administrator to review the source.</p>}
+    {refreshing&&<p className="text-sm text-muted">Updating company information and profile. Saved information and your corrections are retained.</p>}
+    {view.profileError&&!refreshing&&view.profileStatus!=="pending"&&<p className="text-sm text-muted">The latest profile attempt did not finish. Previously saved text and your corrections are retained. {view.canManage?"Click Refresh to retry.":"Ask an administrator to review the source."}</p>}
     <details className="border-t border-border pt-3"><summary className="cursor-pointer font-semibold text-text">Research contacts ({view.counts.contacts})</summary>
       <ul className="mt-3 space-y-3">{view.contacts.map(c=><li key={c.id} className="text-sm text-text break-words"><strong>{c.name||"Unnamed contact"}</strong>{c.title&&` · ${c.title}`}<p>{[c.email,c.phone].filter(Boolean).join(" · ")}</p>{c.suppressed&&<p className="font-semibold">Do not contact</p>}</li>)}</ul>
       {!view.contacts.length&&<p className="text-sm text-muted mt-2">No linked contacts saved.</p>}</details>
@@ -86,23 +119,21 @@ function ResearchEditor({clientId,view}:{clientId:string;view:CompanyResearchVie
     {view.truncated&&<p className="text-sm text-muted">Showing the first 50 entries in each section. The saved totals are shown above.</p>}
     {view.canManage&&<>
       <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        <button className={control} disabled={pending} onClick={()=>{setSearchOpen(!searchOpen);setSelected(null);setCandidates(null);}}>Find in Baserow</button>
-        {view.rowId&&<button className={control} disabled={pending} onClick={()=>void refresh()}>Refresh from Baserow</button>}
-        {view.rowId&&view.profileRefreshEnabled&&<button className={control} disabled={pending} onClick={()=>void perform("Queuing profile refresh…",async()=>{
-          const result=await refreshCompanyProfile(clientId,view.revision);if(!result.ok){setError(result.error);return;}setMessage("Profile refresh queued. Check profile status shortly.");router.refresh();
-        })}>Refresh Company Profile</button>}
-        {view.rowId&&view.profileStatus==="pending"&&view.profileRefreshEnabled&&<button className={control} disabled={pending} onClick={()=>router.refresh()}>Check profile status</button>}
+        <button className={control} disabled={pending||replacing&&!replace} onClick={()=>void refresh()}>{refreshing?"Refreshing…":"Refresh"}</button>
       </div>
-      {searchOpen&&<div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-        <form onSubmit={e=>{e.preventDefault();void perform("Finding companies…",async()=>{setCandidates(null);setSelected(null);
-          const result=await findBaserowCompany(clientId,query,view.revision);if(!result.ok){setError(result.error);return;}setCandidates(result.data.candidates);setTotal(result.data.total);});}}>
+      {!!view.rowId&&!view.bookingReviewRequired&&<details open={searchOpen} onToggle={e=>{if(!pending)setSearchOpen(e.currentTarget.open);}}>
+        <summary className="cursor-pointer text-sm text-muted">Review company match</summary>
+        <p className="text-sm text-muted mt-2">Review a different company by name, then click Refresh. A replacement requires confirmation.</p>
+      </details>}
+      {(searchOpen||!view.rowId||view.bookingReviewRequired)&&<div className="rounded-lg border border-border bg-surface p-4 space-y-3">
+        <form onSubmit={e=>{e.preventDefault();if(!pending&&(!replacing||replace))void refresh();}}>
           <label htmlFor="company-search" className="block text-sm font-semibold text-text mb-2">Company name</label>
-          <div className="flex flex-col sm:flex-row gap-2"><input id="company-search" className={`${control} w-full min-w-0`} minLength={2} maxLength={300} required value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setCandidates(null);}} disabled={pending}/><button className={control} disabled={pending}>Search companies</button></div>
+          <input id="company-search" className={`${control} w-full min-w-0`} minLength={2} maxLength={300} required value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setCandidates(null);}} disabled={pending}/>
         </form>
         {candidates&&<p role="status" className="text-sm text-muted">{total===0?"No companies found. Try another name.":`${total} possible ${total===1?"match":"matches"}.${total>20?" Showing the first 20; narrow the name to see others.":""}`}</p>}
         {!!candidates?.length&&<fieldset disabled={pending} className="space-y-2"><legend className="text-sm font-semibold text-text mb-2">Review and select the correct company</legend>{candidates.map(c=><label key={c.rowId} className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer"><input type="radio" name="company-candidate" className="mt-1" checked={selected?.rowId===c.rowId} onChange={()=>{setSelected(c);setReplace(false);}}/><span className="min-w-0 break-words text-sm text-text"><strong>{c.name}</strong><span className="block text-muted">Row {c.rowId} · {c.phone||"Phone not provided"} · {c.country||"Country not provided"}</span></span></label>)}</fieldset>}
         {selected&&<div className="space-y-3">{replacing&&<label className="flex gap-2 text-sm text-text"><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)} disabled={pending}/><span>Replace the saved company (row {view.rowId}) with {selected.name} (row {selected.rowId}). Existing booking history and my corrections will be kept.</span></label>}
-          <button className={control} disabled={pending||replacing&&!replace} onClick={()=>void select()}>Use selected company</button></div>}
+          <p className="text-sm text-muted">Click Refresh to use the selected company and update its details and profile.</p></div>}
       </div>}
       {view.revision>0&&<details className="border-t border-border pt-3"><summary className="cursor-pointer font-semibold text-text">Correct company information</summary>
         <form className="space-y-3 mt-3" onSubmit={e=>{e.preventDefault();void correction(false);}}>
