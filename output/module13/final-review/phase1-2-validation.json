@@ -1,0 +1,49 @@
+{
+  "at": "2026-11-05T13:25:12.763Z",
+  "timezone": "Asia/Manila",
+  "scope": "Evidence/document validation only; revised application tests have not run because implementation has not started",
+  "checks": [
+    {
+      "name": "Baseline active source is the confirmed staging test boundary",
+      "passed": true
+    },
+    {
+      "name": "Both recent recorded worker results are healthy",
+      "passed": true
+    },
+    {
+      "name": "Phone/email optional and city absent in inspected event",
+      "passed": true
+    },
+    {
+      "name": "Preservation comparison passes for all 14 scoped tables and 17 files",
+      "passed": true
+    },
+    {
+      "name": "Ivan manual stage remains meeting_scheduled",
+      "passed": true
+    },
+    {
+      "name": "52 unique planned cases are explicitly not executed",
+      "passed": true
+    },
+    {
+      "name": "Critical no-guess and optional-email expectations are present",
+      "passed": true
+    },
+    {
+      "name": "New public documents and evidence contain no configured backend secret values",
+      "passed": true
+    },
+    {
+      "name": "All new Markdown file links resolve",
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "phase1": "complete",
+  "phase2": "complete_documented_not_deployed",
+  "phase3": "not_started",
+  "acceptanceCasesPlanned": 52,
+  "acceptanceCasesExecuted": 0
+}

@@ -10,6 +10,7 @@ const client="b0000000-0000-4000-8000-000000000001",other="b0000000-0000-4000-80
 const source="c0000000-0000-4000-8000-000000000001",team="c0000000-0000-4000-8000-000000000002";
 const admin="d0000000-0000-4000-8000-000000000001",member="d0000000-0000-4000-8000-000000000002",outsider="d0000000-0000-4000-8000-000000000003",suspended="d0000000-0000-4000-8000-000000000004";
 const migration=readFileSync("supabase/migrations/20261030000100_baserow_crm_controls.sql","utf8");
+const upgrade=readFileSync("supabase/migrations/20261105000100_baserow_company_phone_city_policy.sql","utf8");
 let db:PGlite;
 const rows=async<T=Record<string,unknown>>(sql:string,args:unknown[]=[])=> (await db.query<T>(sql,args)).rows;
 const rpc=async(name:string,args:Record<string,unknown>)=>await baserowWorkerSqlTransport(db).rpc(name,args);
@@ -28,9 +29,13 @@ beforeAll(async()=>{
   const core=readFileSync("supabase/migrations/20261014000100_module12_manual_client_pipeline.sql","utf8");
   await db.exec(core.match(/create or replace function public.can_manage_client_pipeline\([\s\S]*?\$\$;/)![0]);
   await db.exec(migration);
+  await db.exec(readFileSync("supabase/migrations/20261030000200_baserow_company_profiles.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261030000300_baserow_booking_identifiers.sql","utf8"));
+  await db.exec(upgrade);
 });
 afterAll(async()=>{await db?.close();});
 beforeEach(async()=>{
+  await db.exec(upgrade);
   await db.exec("reset role;select set_config('request.jwt.claim.sub','',false);truncate organizations,profiles,permission_fixture,teams,team_members,clients,meetings,org_members cascade");
   await db.query("insert into organizations(id) values($1),($2)",[org,foreign]);
   for(const [user,role,status,tenant] of [[admin,"administrator","active",org],[member,"team_member","active",org],[outsider,"administrator","active",foreign],[suspended,"administrator","suspended",org]]){
@@ -39,6 +44,32 @@ beforeEach(async()=>{
   await db.query("insert into teams values($1,$2,null)",[team,org]);await db.query("insert into team_members values($1,$2,null)",[team,member]);
   await db.query("insert into clients(id,org_id,name,email,company_name,responsible_team_id) values($1,$2,'Booking Contact','booker@example.test','Local name',$3),($4,$5,'Foreign','foreign@example.test','Foreign name',null)",[client,org,team,other,foreign]);
   await db.query("insert into crm_baserow_sources(id,org_id,instance_origin,database_id,company_table_id,schema_hash,enabled,starts_at) values($1,$2,$3,263,847,$4,true,now())",[source,org,REVIEWED_BASEROW_ORIGIN,reviewedBaserowSchemaHash()]);
+});
+
+test("verified Refresh reservation records company evidence and audits the original actor",async()=>{
+ const input={companyName:"Local name",companyPhone:"+12125550123",companyCity:"Source city",policyVersion:"company-name-phone-city-v1",selectionMode:"explicit"};
+ const r=await asUser(admin,()=>rpc("begin_crm_baserow_verified_manual",{p_client_id:client,p_kind:"select",p_expected_revision:0,p_input:input}));
+ expect(r.error).toBeNull();expect((await rows("select verification_input from crm_baserow_manual_requests"))[0]).toEqual({verification_input:input});
+ expect((await finish((r.data as {token:string}).token)).data).toBe("completed");
+ expect((await rows("select actor_user_id,metadata->'verification' as verification from audit_log"))[0]).toEqual({actor_user_id:admin,verification:input});
+});
+
+test("company answer reader returns only the latest authorized company-specific context",async()=>{
+ const b=await rpc("create_calcom_booking_with_company_details",{p_org_id:org,p_booking_uid:"qa-company-answers",p_attendee_email:"booker@example.test",p_attendee_name:"Booking Contact",p_company:"Local name",p_event_at:new Date().toISOString(),p_title:"QA",p_starts_at:new Date(Date.now()+86400000).toISOString(),p_ends_at:new Date(Date.now()+90000000).toISOString(),p_timezone:"UTC",p_notes:"",p_team_id:null,p_room_id:"qa",p_details:{companyPhone:"+12125550123",companyCity:"Austin",companyEmail:"company@example.test"}});
+ expect(b.error).toBeNull();
+ const r=await asUser(admin,()=>rpc("read_crm_baserow_company_answers",{p_client_id:client}));
+ expect(r.data).toEqual({companyPhone:"+12125550123",companyCity:"Austin"});
+ expect((await asUser(outsider,()=>rpc("read_crm_baserow_company_answers",{p_client_id:client}))).error).toHaveProperty("code","42501");
+ await db.query("update crm_baserow_sources set protected_client_ids=array[$1::uuid] where id=$2",[client,source]);
+ expect((await asUser(admin,()=>rpc("read_crm_baserow_company_answers",{p_client_id:client}))).error).toHaveProperty("code","42501");
+});
+
+test("verified entry point rejects foreign callers, forged metadata and public service access",async()=>{
+ const input={companyName:"Local name",policyVersion:"company-name-phone-city-v1",selectionMode:"automatic"};
+ for(const uid of [outsider,suspended])expect((await asUser(uid,()=>rpc("begin_crm_baserow_verified_manual",{p_client_id:client,p_kind:"select",p_expected_revision:0,p_input:input}))).error).toHaveProperty("code","42501");
+ expect((await asUser(admin,()=>rpc("begin_crm_baserow_verified_manual",{p_client_id:client,p_kind:"select",p_expected_revision:0,p_input:{...input,actorId:admin}}))).error).toHaveProperty("code","22023");
+ const rights=await rows("select has_function_privilege('anon','public.read_crm_baserow_company_answers(uuid)','execute') anon,has_function_privilege('service_role','public.begin_crm_baserow_verified_manual(uuid,text,bigint,jsonb)','execute') service,has_function_privilege('authenticated','public.begin_crm_baserow_verified_manual(uuid,text,bigint,jsonb)','execute') auth");
+ expect(rights).toEqual([{anon:false,service:false,auth:true}]);
 });
 test("manual selection imports and audits the real actor without changing a historical client",async()=>{
   const before=await rows("select * from clients order by id"),request=await start();expect((await finish(request.token)).data).toBe("completed");

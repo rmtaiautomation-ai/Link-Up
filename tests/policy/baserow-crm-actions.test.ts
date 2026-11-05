@@ -25,7 +25,7 @@ beforeEach(()=>{
   for(const [key,value] of Object.entries({BASEROW_CRM_ENABLED:"true",BASEROW_ORG_ID:org,BASEROW_API_BASE_URL:REVIEWED_BASEROW_ORIGIN,BASEROW_DATABASE_ID:"263",BASEROW_TABLE_ID:"847",BASEROW_API_TOKEN:"local-actions-read-token"}))vi.stubEnv(key,value);
   mocks.access.mockResolvedValue({kind:"allowed",membership:{orgId:org,role:"administrator",permissions:["teams.manage_clients"]}});
   mocks.userFrom.mockImplementation(builder);mocks.admin.mockReturnValue({rpc:mocks.adminRpc});
-  mocks.userRpc.mockImplementation(async(name:string)=>({data:name==="begin_crm_baserow_manual"?context():name==="set_crm_company_override"?2:true,error:null}));
+  mocks.userRpc.mockImplementation(async(name:string)=>({data:["begin_crm_baserow_manual","begin_crm_baserow_verified_manual"].includes(name)?context():name==="set_crm_company_override"?2:true,error:null}));
   mocks.adminRpc.mockImplementation(async(name:string)=>({data:name==="read_crm_baserow_company_revision"?0:"completed",error:null}));
   mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:["+12125550123"],country:"US",companyEmails:[],archived:false},{id:55,name:"Example Company",phones:[],country:null,companyEmails:[],archived:false}]));
   mocks.row.mockResolvedValue({id:54,name:"Example Company",phone:null,researchEmail:"mixed@example.test",archived:false,ownerFirstName:null,ownerLastName:null,city:null,region:null,country:null,website:null,domain:null,industry:null,subIndustry:null,preparedSummary:null,researchNotes:null,personalization:null,contactIds:[],outreachIds:[],activityIds:[]});
@@ -33,7 +33,7 @@ beforeEach(()=>{
 });
 afterEach(()=>vi.unstubAllEnvs());
 test("search returns only capped display fields after user/org authorization and publication recheck",async()=>{
-  const result=await findBaserowCompany(client,"Example",0);expect(result).toEqual({ok:true,data:{candidates:[{rowId:54,name:"Example Company",phone:"+12125550123",country:"US"},{rowId:55,name:"Example Company",phone:null,country:null}],total:2}});
+  const result=await findBaserowCompany(client,"Example",0);expect(result).toEqual({ok:true,data:{candidates:[{rowId:54,name:"Example Company",phone:"+12125550123",country:"US",city:null,region:null},{rowId:55,name:"Example Company",phone:null,country:null,city:null,region:null}],total:2}});
   expect(userQueries).toEqual([{table:"clients",filters:[["id",client],["org_id",org]]}]);
   expect(mocks.userRpc).toHaveBeenCalledWith("can_manage_client_pipeline",{p_client_id:client});
   expect(mocks.adminRpc).toHaveBeenCalledWith("finish_crm_baserow_manual",expect.objectContaining({p_client_id:client,p_token:token,p_import:null}));
@@ -57,7 +57,7 @@ test("revoked permission/stale completion suppresses search results",async()=>{
   mocks.adminRpc.mockResolvedValue({data:"stale",error:null});expect((await findBaserowCompany(client,"Example",0)).ok).toBe(false);
 });
 test("source configuration mismatch or unavailable begin never sends source credentials",async()=>{
-  mocks.userRpc.mockImplementation(async(name:string)=>({data:name==="begin_crm_baserow_manual"?{...context(),origin:"https://unreviewed.example"}:true,error:null}));
+  mocks.userRpc.mockImplementation(async(name:string)=>({data:["begin_crm_baserow_manual","begin_crm_baserow_verified_manual"].includes(name)?{...context(),origin:"https://unreviewed.example"}:true,error:null}));
   expect((await findBaserowCompany(client,"Example",0)).ok).toBe(false);expect(mocks.snapshot).not.toHaveBeenCalled();
 });
 test("selection reads exact row and related collections then publishes only mapped import",async()=>{
@@ -66,11 +66,11 @@ test("selection reads exact row and related collections then publishes only mapp
   expect(mocks.invalidate).toHaveBeenCalledWith(`/meetings/clients/${client}`);
 });
 test("refresh ignores a supplied row ID and uses only the saved source identity",async()=>{
-  mocks.userRpc.mockImplementation(async(name:string)=>({data:name==="begin_crm_baserow_manual"?{...context(),rowId:54,revision:1,companyId:source,companyRevision:1}:true,error:null}));
+  mocks.userRpc.mockImplementation(async(name:string)=>({data:["begin_crm_baserow_manual","begin_crm_baserow_verified_manual"].includes(name)?{...context(),rowId:54,revision:1,companyId:source,companyRevision:1}:true,error:null}));
   expect((await importBaserowCompany(client,"refresh",999,1)).ok).toBe(true);expect(mocks.row).toHaveBeenCalledWith(org,54);
 });
 test("replacement needs explicit confirmation and missing rows never fall back to name search",async()=>{
-  mocks.userRpc.mockImplementation(async(name:string)=>({data:name==="begin_crm_baserow_manual"?{...context(),rowId:55,revision:1,companyId:source,companyRevision:1}:true,error:null}));
+  mocks.userRpc.mockImplementation(async(name:string)=>({data:["begin_crm_baserow_manual","begin_crm_baserow_verified_manual"].includes(name)?{...context(),rowId:55,revision:1,companyId:source,companyRevision:1}:true,error:null}));
   expect((await importBaserowCompany(client,"select",54,1)).ok).toBe(false);expect(mocks.row).not.toHaveBeenCalled();
   mocks.row.mockRejectedValue(new BaserowError("source_missing"));expect((await importBaserowCompany(client,"refresh",null,1)).ok).toBe(false);expect(mocks.snapshot).not.toHaveBeenCalled();
 });
@@ -122,7 +122,7 @@ function combinedFixture(options:{rowId?:number|null;review?:boolean;queueFails?
     return q;
   });
   mocks.userRpc.mockImplementation(async(name:string)=>{
-    if(name==="begin_crm_baserow_manual")return {data:{...context(),rowId:state.rowId,companyId:state.rowId?source:null,revision:state.revision},error:null};
+    if(["begin_crm_baserow_manual","begin_crm_baserow_verified_manual"].includes(name))return {data:{...context(),rowId:state.rowId,companyId:state.rowId?source:null,revision:state.revision},error:null};
     if(name==="request_crm_company_profile"){
       if(options.queueFails)return {data:null,error:{code:"PT409"}};
       state.profileStatus="pending";return {data:token,error:null};
@@ -145,10 +145,11 @@ test("one Refresh imports the exact linked row then queues its profile with the 
   expect(mocks.adminRpc.mock.invocationCallOrder[1]).toBeLessThan(mocks.userRpc.mock.invocationCallOrder.at(-1)!);
 });
 
-test("one Refresh can resolve an unlinked unique exact name, import and queue the profile",async()=>{
-  combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:[],companyEmails:[],country:"US",archived:false}]));
-  expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"pending",view:{rowId:54,revision:8}}});
-  expect(mocks.userRpc).toHaveBeenCalledWith("begin_crm_baserow_manual",{p_client_id:client,p_kind:"select",p_expected_revision:7});
+test("one Refresh can resolve an unlinked exact name and company phone, import and queue the profile",async()=>{
+  combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:["+12125550123"],companyEmails:[],country:"US",archived:false}]));
+  mocks.row.mockResolvedValueOnce({...await mocks.row.getMockImplementation()!(),phone:"+12125550123",country:"US"});
+  expect(await refreshCompanyResearch(client,7,{companyPhone:"+12125550123"})).toMatchObject({ok:true,data:{state:"pending",view:{rowId:54,revision:8}}});
+  expect(mocks.userRpc).toHaveBeenCalledWith("begin_crm_baserow_verified_manual",expect.objectContaining({p_client_id:client,p_kind:"select",p_expected_revision:7,p_input:expect.objectContaining({companyPhone:"+12125550123",policyVersion:"company-name-phone-city-v1"})}));
 });
 
 test("ambiguous exact names are returned for review without choosing the first candidate",async()=>{
@@ -203,4 +204,24 @@ test("combined automatic matching retains archived-candidate and stale-snapshot 
   expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"review_required"}});expect(mocks.row).not.toHaveBeenCalled();
   mocks.snapshot.mockResolvedValue({...sourceSnapshot([]),expiresAt:Date.now()-1});
   expect((await refreshCompanyResearch(client,7)).ok).toBe(false);expect(mocks.row).not.toHaveBeenCalled();
+});
+
+test("unlinked Refresh cannot automatically import a unique name without a business phone",async()=>{
+ combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:["+12125550123"],city:"Austin",region:"TX",companyEmails:[],country:"US",archived:false}]));
+ expect(await refreshCompanyResearch(client,7)).toMatchObject({ok:true,data:{state:"review_required",candidates:[{rowId:54,city:"Austin",region:"TX"}]}});
+ expect(mocks.row).not.toHaveBeenCalled();
+});
+
+test("Refresh uses phone and city together and rechecks decisive values before import",async()=>{
+ combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([54,55].map(id=>({id,name:"Example Company",phones:["+12125550123"],city:id===54?"Austin":"Dallas",region:"TX",companyEmails:[],country:"US",archived:false}))));
+ mocks.row.mockResolvedValueOnce({...await mocks.row.getMockImplementation()!(),phone:"+12125550123",city:"Austin",region:"TX",country:"US"});
+ expect(await refreshCompanyResearch(client,7,{companyPhone:"+12125550123",companyCity:"Austin"})).toMatchObject({ok:true,data:{state:"pending",view:{rowId:54}}});
+ expect(mocks.userRpc).toHaveBeenCalledWith("begin_crm_baserow_verified_manual",expect.objectContaining({p_input:expect.objectContaining({selectionMode:"automatic",companyPhone:"+12125550123",companyCity:"Austin"})}));
+});
+
+test("Refresh rejects a source-row phone change after matching instead of importing stale identity",async()=>{
+ combinedFixture({rowId:null});mocks.snapshot.mockResolvedValue(sourceSnapshot([{id:54,name:"Example Company",phones:["+12125550123"],companyEmails:[],country:"US",archived:false}]));
+ mocks.row.mockResolvedValueOnce({...await mocks.row.getMockImplementation()!(),phone:"+12125550124",country:"US"});
+ expect((await refreshCompanyResearch(client,7,{companyPhone:"+12125550123"})).ok).toBe(false);
+ expect(mocks.adminRpc.mock.calls.some(([name,args])=>name==="finish_crm_baserow_manual"&&args.p_import)).toBe(false);
 });

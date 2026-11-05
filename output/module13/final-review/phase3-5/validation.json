@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-05T13:53:04.026Z",
+  "timezone": "Asia/Manila",
+  "status": "implemented_locally_not_deployed",
+  "focusedTests": {
+    "files": 10,
+    "passed": 275,
+    "failed": 0,
+    "skipped": 0
+  },
+  "componentBrowser": {
+    "scope": "Actual React component in local Chromium; example data and mocked server actions",
+    "passed": 9,
+    "errors": []
+  },
+  "typecheck": "passed",
+  "changedFileEslint": "passed",
+  "webpackProductionBuild": "passed",
+  "hostedHistoryPreserved": true,
+  "hostedSourceConfigurationPreserved": true,
+  "hostedMigrationApplied": false,
+  "policyActivated": false,
+  "calcomFormApplied": false,
+  "deployed": false,
+  "phase6FullAcceptanceComplete": false,
+  "verifiedEmailSourceField": "owner_dependency_not_created"
+}

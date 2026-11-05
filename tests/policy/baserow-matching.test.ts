@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { matchBaserowCompany, normalizeCompanyName, normalizeCompanyEmail, normalizeCompanyPhone,
+// Historical expectations are pinned to legacy queued jobs; new policy cases are in baserow-phone-city-policy.test.ts.
+import { matchLegacyBaserowCompany as matchBaserowCompany, normalizeCompanyName, normalizeCompanyEmail, normalizeCompanyPhone,
   type BaserowScope, type CompanyCandidate, type CompanySnapshot } from "@/lib/baserow/matching";
 const scope: BaserowScope = { orgId: "org-a", origin: "https://source.example", databaseId: 263, tableId: 847, mappingVersion: 1 };
 const candidate = (id: number, changes: Partial<CompanyCandidate> = {}): CompanyCandidate => ({ id, name: "ABC Plumbing, Inc.", phones: [], country: "US", companyEmails: [], archived: false, ...changes });

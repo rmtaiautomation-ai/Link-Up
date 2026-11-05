@@ -187,7 +187,7 @@ export class BaserowClient {
     const phone = row[`field_${COMPANY_FIELDS.phone}`] as string | null;
     return Object.freeze({ id: row.id, name, phones: Object.freeze(phone ? [phone] : []),
       country: (row[`field_${COMPANY_FIELDS.country}`] as Select)?.value ?? null,
-      companyEmails: Object.freeze([]), archived: row[`field_${COMPANY_FIELDS.archived}`] as boolean });
+      city: row[`field_${COMPANY_FIELDS.city}`] as string|null, region: row[`field_${COMPANY_FIELDS.region}`] as string|null, companyEmails: Object.freeze([]), archived: row[`field_${COMPANY_FIELDS.archived}`] as boolean });
   }
   async companySnapshot(orgId: string): Promise<CompanySnapshot> {
     this.#assertOrg(orgId);
@@ -197,7 +197,7 @@ export class BaserowClient {
     const work = (async () => {
       const observedAt = this.#now(), deadline = observedAt + 20000;
       await this.#validateSchema("companies",deadline);
-      const rows = await this.#allRows("companies",[COMPANY_FIELDS.name,COMPANY_FIELDS.phone,COMPANY_FIELDS.country,COMPANY_FIELDS.archived],deadline);
+      const rows = await this.#allRows("companies",[COMPANY_FIELDS.name,COMPANY_FIELDS.phone,COMPANY_FIELDS.city,COMPANY_FIELDS.region,COMPANY_FIELDS.country,COMPANY_FIELDS.archived],deadline);
       const result: CompanySnapshot = Object.freeze({ scope:this.scope, observedAt, expiresAt:Math.min(observedAt+TTL,this.#schema.get("companies")!.expiresAt),
         complete:true,sourceCount:rows.length,candidates:Object.freeze(rows.map(row=>this.#candidate(row))),companyEmailSourceAvailable:false });
       if (snapshots.size >= 16 && !snapshots.has(this.#key)) snapshots.delete(snapshots.keys().next().value!);

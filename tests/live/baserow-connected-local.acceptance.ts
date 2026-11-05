@@ -49,10 +49,11 @@ test.skipIf(process.env.BASEROW_READ_ONLY_PROBE!=="true")("actual source → loc
   try{
     db=await createBaserowWorkerTestDb();
     await db.exec("drop function can_manage_client_pipeline(uuid);create function can_manage_client_pipeline(p_client_id uuid) returns boolean language sql stable security definer as $$select exists(select 1 from clients c join org_members m on m.org_id=c.org_id where c.id=p_client_id and m.user_id=auth.uid() and m.role='administrator' and m.status='active' and m.removed_at is null)$$;");
-    for(const file of ["20261030000100_baserow_crm_controls.sql","20261030000200_baserow_company_profiles.sql","20261030000300_baserow_booking_identifiers.sql"])await db.exec(readFileSync("supabase/migrations/"+file,"utf8"));
+    for(const file of ["20261030000100_baserow_crm_controls.sql","20261030000200_baserow_company_profiles.sql","20261030000300_baserow_booking_identifiers.sql","20261105000100_baserow_company_phone_city_policy.sql"])await db.exec(readFileSync("supabase/migrations/"+file,"utf8"));
     await db.query("insert into organizations(id) values($1)",[org]);await db.query("insert into profiles values($1)",[actor]);await db.query("insert into org_members values($1,$2,'administrator','active',null)",[org,actor]);
     await db.query("insert into crm_baserow_sources(id,org_id,instance_origin,database_id,company_table_id,enabled,profiles_enabled,starts_at,schema_hash) values($1,$2,$3,263,847,true,true,now()-interval '1 hour',$4)",[source,org,config.origin,reviewedBaserowSchemaHash()]);
     for(const [key,value] of Object.entries({BASEROW_CRM_ENABLED:"true",BASEROW_PROFILES_ENABLED:"true",BASEROW_ORG_ID:org,BASEROW_API_BASE_URL:config.origin,BASEROW_DATABASE_ID:"263",BASEROW_TABLE_ID:"847"}))vi.stubEnv(key,value);
+    // This historical real-source fixture deliberately keeps legacy automatic-job policy; new-policy cases have dedicated SQL tests.
     const adapter=new BaserowClient(config);
     const company=await adapter.companyById(org,348).catch(async error=>{
       if(!(error instanceof BaserowError)||!["timeout","unavailable"].includes(error.code))throw error;

@@ -1,0 +1,16 @@
+{
+  "scope": "Actual React component in local Chromium; example data and mocked server actions",
+  "checks": [
+    "One Refresh action replaces all four old separate actions",
+    "Desktop renders saved source, review status and protected correction",
+    "Keyboard Refresh queues work and automatically displays the completed profile",
+    "Refresh collects explicit business phone/city and requires review selection",
+    "Company replacement requires explicit checkbox confirmation",
+    "Explicit blank correction succeeds",
+    "Double-click sends one combined refresh",
+    "390px mobile search has no horizontal overflow",
+    "Read-only view omits mutation controls"
+  ],
+  "errors": [],
+  "passed": true
+}

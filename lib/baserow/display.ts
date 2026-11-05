@@ -1,7 +1,8 @@
+import type { CompanyIdentifiers } from "@/lib/calcom/company";
 import type { CompanyFields, CompanyOverrides } from "./model";
-export type CompanyCandidatePreview={rowId:number;name:string;phone:string|null;country:string|null};
+export type CompanyCandidatePreview={rowId:number;name:string;phone:string|null;country:string|null;city?:string|null;region?:string|null};
 export type CompanyResearchView={revision:number;rowId:number|null;matchStatus:string;syncStatus:string|null;profileStatus:string|null;
-  bookingCompanyName?:string|null;
+  bookingCompanyName?:string|null;verification?:CompanyIdentifiers;
   bookingReviewRequired?:boolean;
   profileRefreshEnabled?:boolean;profileSourceKind?:"baserow"|"website"|null;profileExcerptKind?:"prepared_summary"|"source_excerpt"|null;
   profileSourceUrls?:string[];profileRetrievedAt?:string|null;profileAttemptedAt?:string|null;profileError?:string|null;

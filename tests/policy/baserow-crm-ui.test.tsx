@@ -49,7 +49,7 @@ test("search results require selection and explicit confirmation to replace a li
   await screen.findByLabelText("Company name");fireEvent.click(screen.getByRole("button",{name:"Refresh"}));await screen.findByRole("radio");
   fireEvent.click(screen.getByRole("radio"));const refresh=screen.getByRole("button",{name:"Refresh"}) as HTMLButtonElement;expect(refresh.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox"));expect(refresh.disabled).toBe(false);fireEvent.click(refresh);
-  await waitFor(()=>expect(mocks.combined).toHaveBeenLastCalledWith("client",1,{search:fields.company_name,rowId:55,confirmReplace:true}));
+  await waitFor(()=>expect(mocks.combined).toHaveBeenLastCalledWith("client",1,expect.objectContaining({search:fields.company_name,rowId:55,confirmReplace:true,companyPhone:null,companyCity:null})));
 });
 test("refresh pending locks other controls and ignores duplicate clicks",async()=>{
   let done!:(value:unknown)=>void;mocks.combined.mockImplementation(()=>new Promise(resolve=>{done=resolve;}));
@@ -127,4 +127,21 @@ test("automatic profile checks stop at the bounded deadline without claiming com
 test("profile polling stops on unmount and does not fetch source data",async()=>{
   vi.useFakeTimers();const component=render(<CompanyResearchPanel clientId="client" view={{...view,profileStatus:"pending"}}/>);component.unmount();
   await act(async()=>{await vi.advanceTimersByTimeAsync(10000);});expect(mocks.status).not.toHaveBeenCalled();expect(mocks.combined).not.toHaveBeenCalled();
+});
+
+test("verification inputs use booking evidence rather than source or manually corrected location",async()=>{
+ render(<CompanyResearchPanel clientId="client" view={{...view,rowId:null,matchStatus:"not_matched",verification:{companyPhone:"+12125550123",companyCity:"Booking city"}}}/>);
+ expect((screen.getByLabelText("Company business phone") as HTMLInputElement).value).toBe("+12125550123");
+ expect((screen.getByLabelText("Company city") as HTMLInputElement).value).toBe("Booking city");
+ expect((screen.getByLabelText("Company state / region") as HTMLInputElement).value).toBe("");
+ fireEvent.click(screen.getByRole("button",{name:"Refresh"}));
+ await waitFor(()=>expect(mocks.combined).toHaveBeenCalledWith("client",1,expect.objectContaining({companyPhone:"+12125550123",companyCity:"Booking city",companyRegion:null,companyCountry:null})));
+});
+
+test("changing the searched company clears previous company verification defaults",()=>{
+ render(<CompanyResearchPanel clientId="client" view={{...view,rowId:null,verification:{companyPhone:"+12125550123",companyCity:"Old company city"}}}/>);
+ fireEvent.change(screen.getByLabelText("Company name"),{target:{value:"Different company"}});
+ expect((screen.getByLabelText("Company business phone") as HTMLInputElement).value).toBe("");
+ expect((screen.getByLabelText("Company city") as HTMLInputElement).value).toBe("");
+ expect(screen.getAllByRole("button",{name:"Refresh"})).toHaveLength(1);
 });

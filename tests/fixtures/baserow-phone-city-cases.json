@@ -1,0 +1,846 @@
+{
+  "preparedOn": "2026-11-05",
+  "timezone": "Asia/Manila",
+  "policy": "company-name-phone-city-v1",
+  "status": "planned_not_executed",
+  "approvalScope": "Phases 1 and 2 documentation only; application implementation and testing are future phases",
+  "fixtureData": "All example company names, phone numbers, addresses and candidate IDs here are synthetic. These cases do not authorize vendor bookings or Baserow edits.",
+  "caseCount": 52,
+  "cases": [
+    {
+      "id": "M01",
+      "category": "matching",
+      "scenario": "Unique normalized name and matching international business phone; city absent",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M02",
+      "category": "matching",
+      "scenario": "Unique name without business phone",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": null
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M03",
+      "category": "matching",
+      "scenario": "Unique name with a conflicting business phone",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550999"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M04",
+      "category": "matching",
+      "scenario": "Unique name whose source business phone is blank",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": null,
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M05",
+      "category": "matching",
+      "scenario": "Same phone formatting differs only by punctuation",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+1 (202) 555-0123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M06",
+      "category": "matching",
+      "scenario": "National US business phone with explicit company country",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "202-555-0123",
+        "companyCountry": "US"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M07",
+      "category": "matching",
+      "scenario": "National business phone without reliable company country",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "202-555-0123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M08",
+      "category": "matching",
+      "scenario": "Duplicate exact names; business phone identifies one candidate",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550124",
+          "city": "Dallas",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M09",
+      "category": "matching",
+      "scenario": "Duplicate names and shared phone; supplied city safely distinguishes one",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Austin"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Dallas",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ],
+      "decisiveEvidence": [
+        "company_name",
+        "company_phone",
+        "company_city"
+      ]
+    },
+    {
+      "id": "M10",
+      "category": "matching",
+      "scenario": "Duplicate names and shared phone; city absent",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Dallas",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M11",
+      "category": "matching",
+      "scenario": "Duplicate names and shared phone; both cities equal",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Austin"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M12",
+      "category": "matching",
+      "scenario": "A competing phone-matched candidate has missing city",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Austin"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": null,
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M13",
+      "category": "matching",
+      "scenario": "Name and phone agree but supplied city conflicts",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Dallas"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M14",
+      "category": "matching",
+      "scenario": "Name and city agree but phone is absent",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": null,
+        "companyCity": "Austin"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M15",
+      "category": "matching",
+      "scenario": "Name and city agree but phone belongs to neither candidate",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550999",
+        "companyCity": "Austin"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Dallas",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M16",
+      "category": "matching",
+      "scenario": "Shared city and phone; explicit state distinguishes one candidate",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Springfield",
+        "companyRegion": "IL",
+        "companyCountry": "US"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Springfield",
+          "region": "IL",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Springfield",
+          "region": "MO",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M17",
+      "category": "matching",
+      "scenario": "Shared city and phone; competing candidate state is unknown",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Springfield",
+        "companyRegion": "IL",
+        "companyCountry": "US"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Springfield",
+          "region": "IL",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Springfield",
+          "region": null,
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M18",
+      "category": "matching",
+      "scenario": "Exact name absent; phone appears on unrelated company",
+      "expected": "not_matched",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Other Example Company",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M19",
+      "category": "matching",
+      "scenario": "Similar company names are suggestions only",
+      "expected": "not_matched",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing Services",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ],
+      "manualSuggestionsAllowed": true
+    },
+    {
+      "id": "M20",
+      "category": "matching",
+      "scenario": "Archived exact-name identity conflict",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": true
+        }
+      ]
+    },
+    {
+      "id": "M21",
+      "category": "matching",
+      "scenario": "Blank optional email does not prevent an otherwise verified match",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyEmail": ""
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M22",
+      "category": "matching",
+      "scenario": "Invalid optional email retains valid primary identifiers",
+      "expected": "linked",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyEmail": "not-an-email"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ],
+      "emailIssue": "invalid_optional_email",
+      "usablePhoneMustBePreserved": true
+    },
+    {
+      "id": "M23",
+      "category": "matching",
+      "scenario": "Mixed Baserow research email is never a company verification key",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": null,
+        "companyEmail": "person@example.test"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false,
+          "researchEmail": "person@example.test"
+        },
+        {
+          "id": 102,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false,
+          "researchEmail": "other@example.test"
+        }
+      ]
+    },
+    {
+      "id": "M24",
+      "category": "matching",
+      "scenario": "Personal attendee phone is present but company phone is absent",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": null,
+        "attendeePhone": "+12025550123"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M25",
+      "category": "matching",
+      "scenario": "Source country contradicts explicit company-country evidence",
+      "expected": "review_required",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123",
+        "companyCity": "Austin",
+        "companyCountry": "CA"
+      },
+      "candidates": [
+        {
+          "id": 101,
+          "name": "Example Plumbing, Inc.",
+          "companyPhone": "+12025550123",
+          "city": "Austin",
+          "region": "TX",
+          "country": "US",
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "M26",
+      "category": "matching",
+      "scenario": "No company candidates in a complete current snapshot",
+      "expected": "not_matched",
+      "input": {
+        "companyName": "Example Plumbing Inc",
+        "companyPhone": "+12025550123"
+      },
+      "candidates": []
+    },
+    {
+      "id": "M27",
+      "category": "matching",
+      "scenario": "Stale source snapshot",
+      "expected": "pending_or_retry",
+      "bookingMustSucceed": true,
+      "savedDataMustBeRetained": true
+    },
+    {
+      "id": "M28",
+      "category": "matching",
+      "scenario": "Incomplete paginated source snapshot",
+      "expected": "pending_or_retry",
+      "bookingMustSucceed": true,
+      "savedDataMustBeRetained": true
+    },
+    {
+      "id": "M29",
+      "category": "matching",
+      "scenario": "Wrong organization or source binding",
+      "expected": "pending_or_retry",
+      "bookingMustSucceed": true,
+      "savedDataMustBeRetained": true
+    },
+    {
+      "id": "M30",
+      "category": "matching",
+      "scenario": "Source unavailable or rate-limited",
+      "expected": "pending_or_retry",
+      "bookingMustSucceed": true,
+      "savedDataMustBeRetained": true
+    },
+    {
+      "id": "B01",
+      "category": "booking",
+      "scenario": "Company-specific answers remain separate from attendee identity",
+      "expected": "separate_storage",
+      "companyEmailOptional": true,
+      "attendeeEmailMustNotBeOverwritten": true
+    },
+    {
+      "id": "B02",
+      "category": "booking",
+      "scenario": "Optional city/phone/email all omitted",
+      "expected": "booking_succeeds_match_review_required"
+    },
+    {
+      "id": "B03",
+      "category": "booking",
+      "scenario": "Reschedule omits one optional company answer",
+      "expected": "preserve_prior_answer_without_cross_booking_substitution"
+    },
+    {
+      "id": "B04",
+      "category": "booking",
+      "scenario": "Older or duplicate signed webhook replays",
+      "expected": "idempotent_and_time_ordered",
+      "noDuplicateClientOrMeeting": true
+    },
+    {
+      "id": "B05",
+      "category": "booking",
+      "scenario": "Conflicting aliases for the business-phone answer",
+      "expected": "phone_issue_and_manual_review",
+      "acceptedBookingPreserved": true
+    },
+    {
+      "id": "B06",
+      "category": "booking",
+      "scenario": "Invalid optional email supplied with valid phone/city",
+      "expected": "retain_valid_fields_and_email_issue",
+      "acceptedBookingPreserved": true
+    },
+    {
+      "id": "R01",
+      "category": "refresh",
+      "scenario": "Linked company Refresh uses exact saved row even when old booking lacks phone",
+      "expected": "same_row_refreshed",
+      "noAutomaticRematch": true,
+      "legacyMatchingMethodPreserved": true
+    },
+    {
+      "id": "R02",
+      "category": "refresh",
+      "scenario": "Unlinked Refresh has name but no business phone",
+      "expected": "review_required",
+      "nameOnlyShortcutForbidden": true,
+      "manualSelectionAvailable": true
+    },
+    {
+      "id": "R03",
+      "category": "refresh",
+      "scenario": "Unlinked Refresh has valid company verification evidence",
+      "expected": "same_shared_policy_as_worker"
+    },
+    {
+      "id": "R04",
+      "category": "refresh",
+      "scenario": "Explicit manual candidate selection after reviewing name/phone/location",
+      "expected": "manual_link_with_actor_revision_and_audit",
+      "replacementRequiresConfirmation": true
+    },
+    {
+      "id": "R05",
+      "category": "refresh",
+      "scenario": "Unauthorized or cross-organization caller",
+      "expected": "denied_before_provider_read"
+    },
+    {
+      "id": "R06",
+      "category": "refresh",
+      "scenario": "Protected historical client targeted by any mutation path",
+      "expected": "denied_no_record_change"
+    },
+    {
+      "id": "R07",
+      "category": "refresh",
+      "scenario": "New profile request completes through scheduled worker",
+      "expected": "automatic_status_updates_and_single_primary_refresh"
+    },
+    {
+      "id": "R08",
+      "category": "refresh",
+      "scenario": "Selected row name/phone/decisive city changes between snapshot and fetch",
+      "expected": "retry_or_review_without_stale_publication"
+    },
+    {
+      "id": "P01",
+      "category": "preservation",
+      "scenario": "Manual correction including intentional blank survives source/profile refresh",
+      "expected": "correction_preserved"
+    },
+    {
+      "id": "P02",
+      "category": "preservation",
+      "scenario": "Protected historical clients and linked history compared before/after",
+      "expected": "fingerprints_unchanged",
+      "reference": "../phase1/protected-record-fingerprints.json"
+    },
+    {
+      "id": "P03",
+      "category": "preservation",
+      "scenario": "Website unavailable or restricted",
+      "expected": "retain_last_good_data_and_honest_profile_status"
+    },
+    {
+      "id": "P04",
+      "category": "preservation",
+      "scenario": "Profile provenance rendered",
+      "expected": "source_links_and_retrieval_dates_present",
+      "missingFactsMustNotBeInvented": true
+    },
+    {
+      "id": "P05",
+      "category": "preservation",
+      "scenario": "Source database and schedules compared before/after",
+      "expected": "no_unapproved_switch_or_schedule_change"
+    },
+    {
+      "id": "E01",
+      "category": "optional_email",
+      "scenario": "Dedicated verified Company Email source field absent",
+      "expected": "no_schema_guessing_and_no_source_write",
+      "phoneCityDeliveryBlocked": false
+    },
+    {
+      "id": "E02",
+      "category": "optional_email",
+      "scenario": "Future owner-added field is inspected and explicitly mapped",
+      "expected": "separate_optional_verified_source_context",
+      "sourceFieldIdMustBeObserved": true
+    },
+    {
+      "id": "E03",
+      "category": "optional_email",
+      "scenario": "Future verified source email conflicts with reliable primary identifiers",
+      "expected": "manual_review",
+      "emailMustNotOverrideConflict": true,
+      "dependsOnOwnerFieldAvailability": true
+    }
+  ]
+}

@@ -50,7 +50,7 @@ test("mixed research email is neither projected into the identity cache nor used
   const snapshot=await f.client.companySnapshot(org);
   expect(snapshot.candidates.every(c=>c.companyEmails.length===0)).toBe(true);
   expect(f.calls.filter(c=>c.url.includes("/rows/")).every(c=>!new URL(c.url).searchParams.get("include")?.includes("field_8162"))).toBe(true);
-  expect(matchBaserowCompany({companyName:"ABC Plumbing Inc",companyEmail:"one@example.com"},snapshot,f.client.scope,1001)).toMatchObject({status:"review_required",reason:"company_email_source_unavailable"});
+  expect(matchBaserowCompany({companyName:"ABC Plumbing Inc",companyEmail:"one@example.com"},snapshot,f.client.scope,1001)).toMatchObject({status:"review_required",reason:"missing_company_phone"});
 });
 test.each(["changed_count","missing_next","short_page","duplicate_id","row_cap"])("incomplete pagination %s fails without publishing a snapshot",async mode=>{
   const rows=Array.from({length:201},(_,i)=>row("companies",i+1));

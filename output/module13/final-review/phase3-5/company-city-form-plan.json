@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-05T13:44:50.903Z",
+  "eventId": 7287892,
+  "slug": "the-contractor-booking-engine",
+  "mode": "prepared_not_applied",
+  "changes": [
+    {
+      "slug": "companyCity",
+      "label": "Company city",
+      "required": false,
+      "operation": "add"
+    },
+    {
+      "slug": "companyPhone",
+      "label": "Company business phone number",
+      "required": false,
+      "operation": "clarify_label"
+    }
+  ],
+  "emailRemainsOptional": true,
+  "otherFieldsPreserved": true,
+  "eventSettingsPreserved": true,
+  "vendorMutations": 0
+}
