@@ -1,0 +1,66 @@
+{
+  "at": "2026-11-05T14:11:47.632Z",
+  "scope": "Latest passing execution per local test file; this is a merged validation inventory, not one newly executed global suite.",
+  "files": 88,
+  "total": 1381,
+  "passed": 1381,
+  "failed": 0,
+  "skipped": 0,
+  "executions": [
+    {
+      "file": "local-regression.json",
+      "files": 87,
+      "passed": 1359,
+      "failed": 5,
+      "note": "Original broader run. Five guest-conference assertions required an unused admin-client mock; failure evidence retained."
+    },
+    {
+      "file": "release-and-fixture-final.json",
+      "files": 2,
+      "passed": 34,
+      "failed": 0,
+      "note": "21 guest tests after credential-isolation fix plus 13 new release-gate checks."
+    },
+    {
+      "file": "new-policy-integration.json",
+      "files": 1,
+      "passed": 24,
+      "failed": 0,
+      "note": "20 previous and 4 new signed-webhook/SQL/worker tests; replaces the earlier 20-test execution."
+    }
+  ],
+  "excludedHosted": [
+    "auth.test.ts",
+    "calcom-booking-create-hosted.test.ts",
+    "calcom-reschedule-database.test.ts",
+    "chat.test.ts",
+    "client-pipeline-database.test.ts",
+    "dashboard.test.ts",
+    "drive-attachment-access.test.ts",
+    "drive-migration.test.ts",
+    "google-oauth.test.ts",
+    "guest-database.test.ts",
+    "meeting-lifecycle-hosted.test.ts",
+    "module12-database.test.ts",
+    "module12-settings-invitations.test.ts",
+    "module12-team-concurrency.test.ts",
+    "notifications.test.ts",
+    "security.test.ts",
+    "teams.test.ts"
+  ],
+  "externalNetworkBlockedInBroadRun": true,
+  "browser": {
+    "passed": 9,
+    "errors": 0,
+    "file": "browser/browser-component-check.json",
+    "scope": "Local actual component; mocked actions. External browser requests blocked."
+  },
+  "typecheck": "passed",
+  "changedTestEslint": "passed",
+  "webpackBuild": {
+    "status": "passed_prior_phase3_5",
+    "reference": "../phase3-5/validation.json",
+    "note": "No application runtime code changed during Phase 6."
+  },
+  "hostedReleaseVerified": false
+}

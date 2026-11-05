@@ -3,6 +3,9 @@ const state = vi.hoisted(() => ({ read: vi.fn(), sign: vi.fn(), daily: false }))
 vi.mock("@/lib/daily/selection", () => ({ dailyClientMeetingSelected: async () => state.daily }));
 vi.mock("@/lib/meetings/guest", async (original) => ({ ...await original<object>(), readGuestBooking: state.read }));
 vi.mock("@/lib/meetings/jaas-jwt", () => ({ generateJaasJwt: state.sign }));
+// Selection and booking reads are mocked in this local unit suite. Do not
+// require real backend credentials merely to construct the unused dependency.
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 import { getGuestConferenceAccess } from "@/lib/meetings/guest-conference";
 import { guestMeetingView, type GuestBookingRow } from "@/lib/meetings/guest";
 const row: GuestBookingRow = { id: "qa-meeting", org_id: "qa-org", client_id: "qa-client", booking_uid: "qa-booking",

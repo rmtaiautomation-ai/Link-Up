@@ -1,0 +1,27 @@
+{
+  "startedAt": "2026-11-05T14:01:10.788Z",
+  "finishedAt": "2026-11-05T14:03:24.356Z",
+  "exitCode": 1,
+  "selectedFiles": 87,
+  "excludedHosted": [
+    "auth.test.ts",
+    "calcom-booking-create-hosted.test.ts",
+    "calcom-reschedule-database.test.ts",
+    "chat.test.ts",
+    "client-pipeline-database.test.ts",
+    "dashboard.test.ts",
+    "drive-attachment-access.test.ts",
+    "drive-migration.test.ts",
+    "google-oauth.test.ts",
+    "guest-database.test.ts",
+    "meeting-lifecycle-hosted.test.ts",
+    "module12-database.test.ts",
+    "module12-settings-invitations.test.ts",
+    "module12-team-concurrency.test.ts",
+    "notifications.test.ts",
+    "security.test.ts",
+    "teams.test.ts"
+  ],
+  "nativeExternalFetchAndHttpBlocked": true,
+  "initialHarnessError": "First launch failed to resolve Windows preload path; corrected slash escaping before tests ran."
+}

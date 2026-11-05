@@ -6,7 +6,7 @@ import {createBaserowWorkerTestDb,baserowWorkerSqlTransport} from "./baserow-wor
 import {calcomSqlTransport} from "./calcom-sql-fixture";
 import {readCompanyIdentifiers} from "@/lib/calcom/company";
 import {runBaserowWorker} from "@/lib/baserow/worker";
-import {reviewedBaserowSchemaHash,type MappedCompanySource} from "@/lib/baserow/client";
+import {BaserowError,reviewedBaserowSchemaHash,type MappedCompanySource} from "@/lib/baserow/client";
 let db:PGlite;const org="a0000000-0000-4000-8000-000000000001",source="b0000000-0000-4000-8000-000000000001";
 const config={orgId:org,origin:"https://baserow-robotshelper.freeddns.org",databaseId:263,tableId:847,token:"local-fixture-read-token"};
 vi.mock("@/lib/env",()=>({serverEnv:()=>({CALCOM_WEBHOOK_SECRET:"fixture-secret",CALCOM_ORG_ID:org})}));
@@ -144,4 +144,32 @@ test("default migration gate leaves old-policy jobs compatible until explicitly 
  await baserowWorkerSqlTransport(db).rpc("reconcile_crm_baserow_jobs",{p_org_id:org,p_source_id:source,p_limit:5});
  expect((await rows("select input from crm_baserow_jobs"))[0]?.input).toEqual({companyName:"Example LLC",companyPhone:"+12025550123"});
  expect((await rows("select company_city from crm_baserow_booking_intents"))[0]?.company_city).toBe("Austin");
+});
+
+test("omitted company phone leaves a real accepted booking for review without importing a unique name",async()=>{
+ expect((await deliver({})).status).toBe(200);
+ const adapter={companySnapshot:async()=>({scope:{...config,mappingVersion:1},observedAt:Date.now(),expiresAt:Date.now()+59000,complete:true,sourceCount:1,companyEmailSourceAvailable:false,candidates:[{id:54,name:"Example LLC",phones:["+12025550123"],city:"Austin",country:"US",companyEmails:[],archived:false}]}),companyById:vi.fn(),relatedRows:vi.fn()};
+ expect(await runBaserowWorker(baserowWorkerSqlTransport(db),config,{adapter})).toEqual({status:"review_required",claimed:1});
+ expect(adapter.companyById).not.toHaveBeenCalled();
+ expect(await rows("select match_status,company_id from crm_client_company_links")).toEqual([{match_status:"review_required",company_id:null}]);
+ expect(await rows("select id from meetings")).toHaveLength(1);expect(await rows("select id from clients")).toHaveLength(1);
+});
+
+test("conflicting phone aliases preserve the booking and stop before provider access",async()=>{
+ expect((await deliver({companyPhone:"+12025550123",company_phone:"+12025550124",companyCity:"Austin"})).status).toBe(200);
+ const adapter={companySnapshot:vi.fn(),companyById:vi.fn(),relatedRows:vi.fn()};
+ expect(await runBaserowWorker(baserowWorkerSqlTransport(db),config,{adapter})).toEqual({status:"review_required",claimed:1});
+ expect(adapter.companySnapshot).not.toHaveBeenCalled();
+ expect((await rows("select details from crm_baserow_booking_answers"))[0]?.details).toEqual({companyPhone:null,companyCity:"Austin",issues:{companyPhone:"conflicting"}});
+ expect(await rows("select id from meetings")).toHaveLength(1);
+});
+
+test.each(["rate_limit","unavailable"] as const)("new-policy %s source failure schedules bounded retry without undoing booking",async code=>{
+ expect((await deliver({companyPhone:"+12025550123",companyCity:"Austin"})).status).toBe(200);
+ const before=await rows("select id,client_id,booking_uid,status from meetings");
+ const adapter={companySnapshot:async()=>{throw new BaserowError(code,45);},companyById:vi.fn(),relatedRows:vi.fn()};
+ expect(await runBaserowWorker(baserowWorkerSqlTransport(db),config,{adapter,random:()=>0})).toEqual({status:"retry",claimed:1});
+ expect(await rows("select id,client_id,booking_uid,status from meetings")).toEqual(before);
+ expect(await rows("select status,error_code,attempts::int from crm_baserow_jobs")).toEqual([{status:"retry",error_code:code,attempts:1}]);
+ expect(await rows("select id from crm_company_profiles")).toHaveLength(0);
 });

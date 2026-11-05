@@ -14,8 +14,8 @@ original results.
 | 3. Company location capture | Optional booking city, independent answer validation and compatible durable storage | Implemented locally; migration/form change prepared, not applied online. |
 | 4. Verification policy | Shared matcher, worker input and guarded publication | Implemented locally; hosted activation pending release. |
 | 5. Refresh/review alignment | One Refresh action, consistent missing-link verification and location-aware review | Implemented and checked locally; not deployed. |
-| 6. Automated verification | Focused regression, SQL/access checks and build gates | Not started. |
-| 7. Controlled live acceptance | Actual scheduled work, authorized Refresh and preservation comparisons | Not started. |
+| 6. Automated verification | [Expanded regression, SQL/access checks and build gates](../output/module13/final-review/phase6/RESULTS.md) | Complete within the recorded local/read-only scopes; future verified-email cases remain owner-dependent. |
+| 7. Controlled live acceptance | Actual scheduled work, authorized Refresh and preservation comparisons | In progress; compatible schema installed with the legacy policy still active. Deployment and activation pending. |
 | 8. Short final report | Direct answers to Horace's four requests with accurate evidence and limits | Not started. |
 
 The [implementation scope](../output/module13/final-review/phase2/IMPLEMENTATION_SCOPE.md)

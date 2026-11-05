@@ -1,0 +1,854 @@
+{
+  "startedAt": "2026-11-05T14:12:13.540Z",
+  "timezone": "Asia/Manila",
+  "scope": "SELECT-only application database reads, read-only monitoring RPCs, and vendor GET requests. Local evidence writes only.",
+  "mutations": {
+    "application": 0,
+    "database": 0,
+    "baserow": 0,
+    "calcom": 0,
+    "scheduledDispatchesTriggered": 0
+  },
+  "sourcePurpose": {
+    "name": "staging",
+    "workspaceId": 158,
+    "databaseId": 263,
+    "companyTableId": 847,
+    "authority": "Rommel explicitly confirmed staging is intentional while testing and said Horace is aware.",
+    "futureLiveProspectAuthority": "Not asserted. A future source switch requires explicit approval."
+  },
+  "codeFiles": {
+    "lib/baserow/matching.ts": "c25e221ebd20a8e8e7aa389f7a8177571aa9bf505279fc3727f2159b8b2b9281",
+    "lib/baserow/client.ts": "9b4b2d1ea2c5deb47757d37cb9a860fbc7eeb509dc13a1e24367837fe7f5285d",
+    "lib/baserow/schema.ts": "861d5accc5f8cd995289cd04f21ef6e03c4ea34ea564f0bde4ab3c3041d5e180",
+    "lib/baserow/worker.ts": "255e8e931946845291354e834bad03a918fd732fc77284ae14cd50d31d54578d",
+    "lib/baserow/actions.ts": "447f8b96ae46203dca5faf1542d1a7b5e63f5ee6e27d612f1a192a554220c3eb",
+    "lib/baserow/display.ts": "2853a6cda9acd612e8aad6baf1076c1be3d807876adf19ccda21383c6c5d3812",
+    "lib/baserow/model.ts": "8cbc5b5ca913953650a7a3e63c854beef66f0281bd08a22e9fa152ccd74a154d",
+    "lib/baserow/profile.ts": "a4557d92a3116e618f1d1a290173d518ee20daa47a23ee819cec55644d432556",
+    "lib/baserow/profile-worker.ts": "1c5f713c7758cab7bf6ff0fcfbd33acd5da0e7122e92b94d01dcbb30dec720b6",
+    "lib/calcom/company.ts": "424f232971327d02dc4654b7ef45dbe3da90eb29bffbca5fb4a97cfdfb057039",
+    "app/api/webhooks/calcom/route.ts": "ffab942ac13b78928f9c8366b6b1d3f6e093ab6d266fe543325e23cceedca2d8",
+    "components/clients/CompanyResearchPanel.tsx": "b37c5cb0c01bc3a4d564dbbd5fdf5a78c9c21197bf748d5c00c63a072d393b52",
+    "supabase/migrations/20261029000200_baserow_crm_foundation.sql": "0a3ee4e7ad04a5017c8082b70305906c77c8dffb68c7544e6352d8878562446d",
+    "supabase/migrations/20261029000300_baserow_booking_worker.sql": "dfc5ee13e28665b48e9df926346038a8e4097cbf4a1799294270717be2acce15",
+    "supabase/migrations/20261030000100_baserow_crm_controls.sql": "37ac8042b164064ec3b0e7a604647c6fbca3f52194608e65d0babc0f4cefa3f2",
+    "supabase/migrations/20261030000200_baserow_company_profiles.sql": "4cd7d22c7a2277ae8c35fdc425989c8799961c0e6e94b332b83c2ac380ae1949",
+    "supabase/migrations/20261030000300_baserow_booking_identifiers.sql": "365542b8fffa0e1b7c8171b9167e2962342c73ca986ec99d893fd742a753570f"
+  },
+  "source": {
+    "id": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+    "org_id": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+    "instance_origin": "https://baserow-robotshelper.freeddns.org",
+    "database_id": 263,
+    "company_table_id": 847,
+    "enabled": true,
+    "profiles_enabled": true,
+    "starts_at": "2026-10-30T16:26:57.633+00:00",
+    "mapping_version": 1,
+    "schema_hash": "9fb1d4c280047b59df9bbc89efebb5885cbdf0ec4b23f21e0f015e0ea760499d",
+    "revision": 2,
+    "protected_client_ids": [
+      "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+      "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+      "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+      "67091df4-097a-4dff-96cb-7074291ae0a8"
+    ]
+  },
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-05T14:12:00.101314+00:00",
+    "lastRunStartedAt": "2026-11-05T14:12:00.060672+00:00"
+  },
+  "httpOutcomes": [
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61456,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61455,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61452,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:11:00.146919+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61449,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:11:00.146919+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61448,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:10:00.072847+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61447,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:10:00.072847+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61444,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:09:00.129616+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61443,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:09:00.129616+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61440,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:08:00.06108+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61439,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:08:00.06108+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61436,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:07:00.19395+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61435,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:07:00.19395+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61432,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:06:00.05285+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61431,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:06:00.05285+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61428,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:05:00.25016+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61427,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:05:00.25016+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61424,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:04:00.087449+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61423,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:04:00.087449+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61420,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:03:00.282092+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61419,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:03:00.282092+00:00",
+      "workerStatus": "idle"
+    }
+  ],
+  "latestWorkers": [
+    {
+      "worker": "baserow-enrichment",
+      "latest": {
+        "state": "completed",
+        "worker": "baserow-enrichment",
+        "claimed": 0,
+        "requestId": 61455,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+        "workerStatus": "idle"
+      },
+      "latestCompleted": {
+        "state": "completed",
+        "worker": "baserow-enrichment",
+        "claimed": 0,
+        "requestId": 61455,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+        "workerStatus": "idle"
+      }
+    },
+    {
+      "worker": "baserow-profiles",
+      "latest": {
+        "state": "completed",
+        "worker": "baserow-profiles",
+        "claimed": 0,
+        "requestId": 61456,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+        "workerStatus": "idle"
+      },
+      "latestCompleted": {
+        "state": "completed",
+        "worker": "baserow-profiles",
+        "claimed": 0,
+        "requestId": 61456,
+        "httpStatus": 200,
+        "dispatchedAt": "2026-11-05T14:12:00.061355+00:00",
+        "workerStatus": "idle"
+      }
+    }
+  ],
+  "operational": true,
+  "protected": {
+    "observedAt": "2026-11-05T14:12:16.113Z",
+    "scope": "Full-row SHA-256 fingerprints for the explicitly listed tables and exact protected client/meeting IDs. Raw history, notes, contact data and credentials are not saved.",
+    "tables": {
+      "clients": {
+        "count": 4,
+        "sha256": "19ed3384431be68ecf11dc53385114648e985b9568840e2aab9502dd9009395f"
+      },
+      "meetings": {
+        "count": 2,
+        "sha256": "831ad98c6ce399851e27603a1025600dcbfba895c75fc9764c4db3b167ed9036"
+      },
+      "client_notes": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "client_activities": {
+        "count": 3,
+        "sha256": "8ec14a7795a4e6bd07f103fe64615adac4932e94cd0c04e086bdc9c116a93407"
+      },
+      "client_follow_ups": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_client_company_links": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "notifications": {
+        "count": 12,
+        "sha256": "0f612a12c9368a7e4a6b20c1e48035ad78a6361309a0f4ecb60a2a41e473b014"
+      },
+      "calcom_booking_aliases": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "daily_meeting_rooms": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "booking_email_jobs": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "meeting_participants": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "call_signals": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_baserow_booking_answers": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_baserow_booking_intents": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    "clients": [
+      {
+        "id": "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "f7945ef2c6dfa2fc4b92ae2c968e7531c9ca241c599084d9725f301ee9e6e5f8",
+        "relatedCounts": {
+          "meetings": 0,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "f098b82db8c4d88a1a028b30b767a1188e4d0d26459e380067e5b8079ae41e42",
+        "relatedCounts": {
+          "meetings": 1,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "67091df4-097a-4dff-96cb-7074291ae0a8",
+        "pipelineStage": "meeting_scheduled",
+        "isArchived": false,
+        "rowSha256": "e4067a6f9052d92b9c21f9c6c326df7eff3243f0c5e63cb88abc63667bb89a4a",
+        "relatedCounts": {
+          "meetings": 0,
+          "client_notes": 0,
+          "client_activities": 3,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "df513284dfdffc553572a12f60a72457e6aa721126fe1d47545494865ef357ba",
+        "relatedCounts": {
+          "meetings": 1,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      }
+    ]
+  },
+  "companyFields": [
+    {
+      "id": 8153,
+      "name": "Company Name",
+      "type": "text"
+    },
+    {
+      "id": 8154,
+      "name": "Website Domain",
+      "type": "text"
+    },
+    {
+      "id": 8155,
+      "name": "Industry",
+      "type": "single_select"
+    },
+    {
+      "id": 8156,
+      "name": "Sub-Industry",
+      "type": "text"
+    },
+    {
+      "id": 8158,
+      "name": "State",
+      "type": "text"
+    },
+    {
+      "id": 8159,
+      "name": "City",
+      "type": "text"
+    },
+    {
+      "id": 8160,
+      "name": "Owner First Name",
+      "type": "text"
+    },
+    {
+      "id": 8161,
+      "name": "Owner Last Name",
+      "type": "text"
+    },
+    {
+      "id": 8162,
+      "name": "Email",
+      "type": "email"
+    },
+    {
+      "id": 8163,
+      "name": "Phone",
+      "type": "phone_number"
+    },
+    {
+      "id": 8164,
+      "name": "Website",
+      "type": "url"
+    },
+    {
+      "id": 8165,
+      "name": "Facebook URL",
+      "type": "url"
+    },
+    {
+      "id": 8166,
+      "name": "Instagram URL",
+      "type": "url"
+    },
+    {
+      "id": 8167,
+      "name": "LinkedIn URL",
+      "type": "url"
+    },
+    {
+      "id": 8168,
+      "name": "YouTube URL",
+      "type": "url"
+    },
+    {
+      "id": 8169,
+      "name": "Google Business URL",
+      "type": "url"
+    },
+    {
+      "id": 8170,
+      "name": "Marketing Score",
+      "type": "number"
+    },
+    {
+      "id": 8171,
+      "name": "AI Score",
+      "type": "number"
+    },
+    {
+      "id": 8172,
+      "name": "Opportunity Score",
+      "type": "number"
+    },
+    {
+      "id": 8173,
+      "name": "Last Social Activity",
+      "type": "date"
+    },
+    {
+      "id": 8174,
+      "name": "Last Marketing Scan",
+      "type": "date"
+    },
+    {
+      "id": 8177,
+      "name": "Campaign Status",
+      "type": "single_select"
+    },
+    {
+      "id": 8178,
+      "name": "Last Contacted",
+      "type": "date"
+    },
+    {
+      "id": 8179,
+      "name": "Next Contact Date",
+      "type": "date"
+    },
+    {
+      "id": 8180,
+      "name": "AI Summary",
+      "type": "long_text"
+    },
+    {
+      "id": 8181,
+      "name": "AI Notes",
+      "type": "long_text"
+    },
+    {
+      "id": 8182,
+      "name": "AI Personalization",
+      "type": "long_text"
+    },
+    {
+      "id": 8183,
+      "name": "Personalized Video URL",
+      "type": "url"
+    },
+    {
+      "id": 8184,
+      "name": "Personalized Video Status",
+      "type": "single_select"
+    },
+    {
+      "id": 8186,
+      "name": "Duplicate Status",
+      "type": "single_select"
+    },
+    {
+      "id": 8187,
+      "name": "Review Status",
+      "type": "single_select"
+    },
+    {
+      "id": 8188,
+      "name": "Romel Approved",
+      "type": "boolean"
+    },
+    {
+      "id": 8189,
+      "name": "Automation Status",
+      "type": "single_select"
+    },
+    {
+      "id": 8190,
+      "name": "Created",
+      "type": "date"
+    },
+    {
+      "id": 8191,
+      "name": "Updated",
+      "type": "date"
+    },
+    {
+      "id": 8192,
+      "name": "Last Scanned",
+      "type": "date"
+    },
+    {
+      "id": 8208,
+      "name": "RHIE_Activities",
+      "type": "link_row",
+      "linkedTableId": 849
+    },
+    {
+      "id": 8221,
+      "name": "RHIE_Outreach",
+      "type": "link_row",
+      "linkedTableId": 850
+    },
+    {
+      "id": 8229,
+      "name": "RHIE_AI_Opportunities",
+      "type": "link_row",
+      "linkedTableId": 851
+    },
+    {
+      "id": 8232,
+      "name": "Clean Domain",
+      "type": "text"
+    },
+    {
+      "id": 8233,
+      "name": "Archived",
+      "type": "boolean"
+    },
+    {
+      "id": 8238,
+      "name": "Country",
+      "type": "single_select"
+    },
+    {
+      "id": 8239,
+      "name": "Email Verified",
+      "type": "single_select"
+    },
+    {
+      "id": 8242,
+      "name": "Recommended Service",
+      "type": "link_row",
+      "linkedTableId": 848
+    },
+    {
+      "id": 8244,
+      "name": "Current Campaign",
+      "type": "link_row",
+      "linkedTableId": 850
+    },
+    {
+      "id": 8259,
+      "name": "Contacts",
+      "type": "link_row",
+      "linkedTableId": 852
+    },
+    {
+      "id": 8260,
+      "name": "Retry Count",
+      "type": "number"
+    },
+    {
+      "id": 8320,
+      "name": "RHIE_Reply_Events",
+      "type": "link_row",
+      "linkedTableId": 854
+    },
+    {
+      "id": 8472,
+      "name": "Has Captions",
+      "type": "single_select"
+    },
+    {
+      "id": 8473,
+      "name": "Days Since Last Post",
+      "type": "number"
+    },
+    {
+      "id": 8474,
+      "name": "Avg Views",
+      "type": "number"
+    },
+    {
+      "id": 8475,
+      "name": "Primary Audit Gap",
+      "type": "single_select"
+    },
+    {
+      "id": 8476,
+      "name": "Audit Source",
+      "type": "text"
+    },
+    {
+      "id": 8477,
+      "name": "Audit Checked At",
+      "type": "date"
+    },
+    {
+      "id": 8478,
+      "name": "Video Screenshot URL",
+      "type": "url"
+    },
+    {
+      "id": 8479,
+      "name": "Video R2 URL",
+      "type": "url"
+    },
+    {
+      "id": 8480,
+      "name": "Carrd Video URL",
+      "type": "url"
+    },
+    {
+      "id": 8481,
+      "name": "Video Rendered At",
+      "type": "date"
+    },
+    {
+      "id": 8482,
+      "name": "Video Error",
+      "type": "long_text"
+    },
+    {
+      "id": 8483,
+      "name": "Ad Platforms",
+      "type": "text"
+    },
+    {
+      "id": 8484,
+      "name": "Ad Format",
+      "type": "single_select"
+    },
+    {
+      "id": 8485,
+      "name": "Ad Text",
+      "type": "long_text"
+    },
+    {
+      "id": 8486,
+      "name": "Ad Started At",
+      "type": "date"
+    },
+    {
+      "id": 8487,
+      "name": "Ad Page Category",
+      "type": "text"
+    },
+    {
+      "id": 8488,
+      "name": "Ad Library ID",
+      "type": "text"
+    },
+    {
+      "id": 8489,
+      "name": "Phone Check",
+      "type": "text"
+    }
+  ],
+  "verifiedCompanyEmailFieldAvailable": false,
+  "bookingEvent": {
+    "id": 7287892,
+    "slug": "the-contractor-booking-engine",
+    "scope": "Only this previously approved event was inspected; no all-event claim.",
+    "fields": [
+      {
+        "slug": "Company",
+        "label": "Company",
+        "type": "shortText",
+        "required": true,
+        "hidden": false
+      },
+      {
+        "slug": "name",
+        "label": null,
+        "type": "name",
+        "required": null,
+        "hidden": null
+      },
+      {
+        "slug": "email",
+        "label": null,
+        "type": "email",
+        "required": true,
+        "hidden": false
+      },
+      {
+        "slug": "attendeePhoneNumber",
+        "label": null,
+        "type": "attendeePhoneNumber",
+        "required": false,
+        "hidden": true
+      },
+      {
+        "slug": "location",
+        "label": null,
+        "type": "location",
+        "required": null,
+        "hidden": null
+      },
+      {
+        "slug": "title",
+        "label": null,
+        "type": "title",
+        "required": true,
+        "hidden": true
+      },
+      {
+        "slug": "notes",
+        "label": null,
+        "type": "notes",
+        "required": false,
+        "hidden": true
+      },
+      {
+        "slug": "guests",
+        "label": null,
+        "type": "guests",
+        "required": false,
+        "hidden": true
+      },
+      {
+        "slug": "rescheduleReason",
+        "label": null,
+        "type": "rescheduleReason",
+        "required": false,
+        "hidden": true
+      },
+      {
+        "slug": "companyPhone",
+        "label": "Company phone number",
+        "type": "shortText",
+        "required": false,
+        "hidden": false
+      },
+      {
+        "slug": "companyEmail",
+        "label": "Company email address",
+        "type": "shortText",
+        "required": false,
+        "hidden": false
+      }
+    ]
+  },
+  "baserowRows": {
+    "http": 200,
+    "rowCount": 952,
+    "rowValuesSaved": false
+  },
+  "refreshEvidence": {
+    "scope": "Recorded live functional acceptance; no Refresh click repeated in this read-only phase.",
+    "path": "output/module13/single-refresh/production-acceptance.json",
+    "recordedAt": "2026-11-04T16:33:01.606Z",
+    "passed": true,
+    "checks": 16,
+    "cleanupComplete": true
+  },
+  "repositoryHead": "67d7bc39a8de932068053fe520d375f05779c928",
+  "historicalReference": {
+    "scope": "Compared whole-client, meeting and activity fingerprints with the November 5 single-Refresh pre-test snapshot; other tables have a fresh baseline only.",
+    "sameClients": true,
+    "sameMeetings": true,
+    "sameActivities": true
+  },
+  "finishedAt": "2026-11-05T14:12:16.615Z"
+}

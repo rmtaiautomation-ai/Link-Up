@@ -1,0 +1,18 @@
+{
+  "observedAt": "2026-11-05T14:00:51.149Z",
+  "protectedTablesUnchanged": true,
+  "sourceConfigurationUnchanged": true,
+  "applicationAndMigrationFilesUnchanged": false,
+  "comparedTableCount": 14,
+  "localEditsAuthorized": true,
+  "localEditedFiles": [
+    "lib/baserow/matching.ts",
+    "lib/baserow/client.ts",
+    "lib/baserow/worker.ts",
+    "lib/baserow/actions.ts",
+    "lib/baserow/display.ts",
+    "lib/calcom/company.ts",
+    "components/clients/CompanyResearchPanel.tsx"
+  ],
+  "passed": true
+}

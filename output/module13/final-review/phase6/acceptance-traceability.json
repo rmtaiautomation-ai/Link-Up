@@ -1,0 +1,528 @@
+{
+  "at": "2026-11-05T14:12:58.080Z",
+  "policy": "company-name-phone-city-v1",
+  "caseCount": 52,
+  "scope": "Traceability to latest local suites and current read-only baseline. This is not 52 independent live vendor tests.",
+  "cases": [
+    {
+      "id": "M01",
+      "scenario": "Unique normalized name and matching international business phone; city absent",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M01: Unique normalized name and matching international business phone; city absent"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M02",
+      "scenario": "Unique name without business phone",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M02: Unique name without business phone"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M03",
+      "scenario": "Unique name with a conflicting business phone",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M03: Unique name with a conflicting business phone"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M04",
+      "scenario": "Unique name whose source business phone is blank",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M04: Unique name whose source business phone is blank"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M05",
+      "scenario": "Same phone formatting differs only by punctuation",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M05: Same phone formatting differs only by punctuation"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M06",
+      "scenario": "National US business phone with explicit company country",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M06: National US business phone with explicit company country"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M07",
+      "scenario": "National business phone without reliable company country",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M07: National business phone without reliable company country"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M08",
+      "scenario": "Duplicate exact names; business phone identifies one candidate",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M08: Duplicate exact names; business phone identifies one candidate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M09",
+      "scenario": "Duplicate names and shared phone; supplied city safely distinguishes one",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M09: Duplicate names and shared phone; supplied city safely distinguishes one"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M10",
+      "scenario": "Duplicate names and shared phone; city absent",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M10: Duplicate names and shared phone; city absent"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M11",
+      "scenario": "Duplicate names and shared phone; both cities equal",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M11: Duplicate names and shared phone; both cities equal"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M12",
+      "scenario": "A competing phone-matched candidate has missing city",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M12: A competing phone-matched candidate has missing city"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M13",
+      "scenario": "Name and phone agree but supplied city conflicts",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M13: Name and phone agree but supplied city conflicts"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M14",
+      "scenario": "Name and city agree but phone is absent",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M14: Name and city agree but phone is absent"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M15",
+      "scenario": "Name and city agree but phone belongs to neither candidate",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M15: Name and city agree but phone belongs to neither candidate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M16",
+      "scenario": "Shared city and phone; explicit state distinguishes one candidate",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M16: Shared city and phone; explicit state distinguishes one candidate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M17",
+      "scenario": "Shared city and phone; competing candidate state is unknown",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M17: Shared city and phone; competing candidate state is unknown"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M18",
+      "scenario": "Exact name absent; phone appears on unrelated company",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M18: Exact name absent; phone appears on unrelated company"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M19",
+      "scenario": "Similar company names are suggestions only",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M19: Similar company names are suggestions only"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M20",
+      "scenario": "Archived exact-name identity conflict",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M20: Archived exact-name identity conflict"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M21",
+      "scenario": "Blank optional email does not prevent an otherwise verified match",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M21: Blank optional email does not prevent an otherwise verified match"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M22",
+      "scenario": "Invalid optional email retains valid primary identifiers",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M22: Invalid optional email retains valid primary identifiers"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M23",
+      "scenario": "Mixed Baserow research email is never a company verification key",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M23: Mixed Baserow research email is never a company verification key"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M24",
+      "scenario": "Personal attendee phone is present but company phone is absent",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M24: Personal attendee phone is present but company phone is absent"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M25",
+      "scenario": "Source country contradicts explicit company-country evidence",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M25: Source country contradicts explicit company-country evidence"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M26",
+      "scenario": "No company candidates in a complete current snapshot",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-policy.test.ts",
+        "M26: No company candidates in a complete current snapshot"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M27",
+      "scenario": "Stale source snapshot",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-release.test.ts",
+        "strict policy retains the stale snapshot safety gate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M28",
+      "scenario": "Incomplete paginated source snapshot",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-release.test.ts",
+        "strict policy retains the incomplete snapshot safety gate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M29",
+      "scenario": "Wrong organization or source binding",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-phone-city-release.test.ts",
+        "strict policy retains the foreign snapshot safety gate"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "M30",
+      "scenario": "Source unavailable or rate-limited",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "new-policy rate_limit/unavailable source failure schedules bounded retry without undoing booking"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B01",
+      "scenario": "Company-specific answers remain separate from attendee identity",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "real signed handler stores company answers atomically, excludes attendee fields, and replay is idempotent"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B02",
+      "scenario": "Optional city/phone/email all omitted",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "omitted company phone leaves a real accepted booking for review without importing a unique name"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B03",
+      "scenario": "Reschedule omits one optional company answer",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "reschedule retains absent answers, newer answers replace them, stale events cannot overwrite"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B04",
+      "scenario": "Older or duplicate signed webhook replays",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "same-timestamp identifier conflict / real signed handler replay / reschedule ordering"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B05",
+      "scenario": "Conflicting aliases for the business-phone answer",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "conflicting phone aliases preserve the booking and stop before provider access"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "B06",
+      "scenario": "Invalid optional email supplied with valid phone/city",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-booking-identifiers.test.ts",
+        "phone/city answers and independent email issue survive capture, lease and reschedule"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R01",
+      "scenario": "Linked company Refresh uses exact saved row even when old booking lacks phone",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-actions.test.ts",
+        "refresh ignores a supplied row ID and uses only the saved source identity / exact linked row"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R02",
+      "scenario": "Unlinked Refresh has name but no business phone",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-actions.test.ts",
+        "unlinked Refresh cannot automatically import a unique name without a business phone"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R03",
+      "scenario": "Unlinked Refresh has valid company verification evidence",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-actions.test.ts",
+        "Refresh uses phone and city together and rechecks decisive values before import"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R04",
+      "scenario": "Explicit manual candidate selection after reviewing name/phone/location",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-controls.test.ts",
+        "verified Refresh reservation records company evidence and audits the original actor / explicit replacement"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R05",
+      "scenario": "Unauthorized or cross-organization caller",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-actions.test.ts; baserow-crm-controls.test.ts",
+        "client-specific denial before provider creation / foreign and suspended actors"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R06",
+      "scenario": "Protected historical client targeted by any mutation path",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-controls.test.ts",
+        "protect during retrieval prevents publishing / private answer-reader protection"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R07",
+      "scenario": "New profile request completes through scheduled worker",
+      "status": "covered_local_only",
+      "evidence": [
+        "baserow-crm-ui.test.tsx; browser/browser-component-check.json",
+        "automatic pending-profile checks and one Refresh; mocked actions only, actual scheduled new-policy acceptance remains Phase 7"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "R08",
+      "scenario": "Selected row name/phone/decisive city changes between snapshot and fetch",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-actions.test.ts; baserow-booking-identifiers.test.ts",
+        "source-row phone change / decisive city change stops stale publication"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "P01",
+      "scenario": "Manual correction including intentional blank survives source/profile refresh",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-crm-controls.test.ts; baserow-crm-ui.test.tsx",
+        "corrections and explicit blanks retained; clearing restores source"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "P02",
+      "scenario": "Protected historical clients and linked history compared before/after",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "preservation-verification.json",
+        "14 protected table fingerprints equal Phase 1 before release; post-release comparison still Phase 7"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "P03",
+      "scenario": "Website unavailable or restricted",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-profile-worker.test.ts; baserow-crm-ui.test.tsx",
+        "safe profile failure retains last-good information"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "P04",
+      "scenario": "Profile provenance rendered",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "baserow-profile-summary.test.ts; baserow-crm-ui.test.tsx",
+        "source extracts, source links, retrieval dates, missing/unsafe text handling"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "P05",
+      "scenario": "Source database and schedules compared before/after",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "../phase7/baseline.json; preservation-verification.json",
+        "source binding/cutoff and current schedules inspected before release; post-release comparison still Phase 7"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "E01",
+      "scenario": "Dedicated verified Company Email source field absent",
+      "status": "covered_in_recorded_scope",
+      "evidence": [
+        "../phase7/baseline.json; baserow-client.test.ts",
+        "no dedicated verified source email; mixed research field excluded and GET-only adapter"
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "E02",
+      "scenario": "Future owner-added field is inspected and explicitly mapped",
+      "status": "deferred_owner_field",
+      "evidence": [
+        "owner dependency",
+        "No verified Company Email source field exists. Field verification and explicit mapping deferred."
+      ],
+      "liveVendorForced": false
+    },
+    {
+      "id": "E03",
+      "scenario": "Future verified source email conflicts with reliable primary identifiers",
+      "status": "deferred_owner_field",
+      "evidence": [
+        "owner dependency",
+        "Future verified-email conflict handling depends on the absent owner-provided field. Not implemented or claimed passed."
+      ],
+      "liveVendorForced": false
+    }
+  ]
+}
