@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-05T14:28:05.834Z",
+  "passed": false,
+  "scope": "Retry selector matched both the saved city display and textarea. Not counted as acceptance.",
+  "error": "locator.waitFor: Error: strict mode violation: locator('section').filter({ has: getByRole('heading', { name: 'Company research', exact: true }) }).getByText('QA protected city b32337f54c', { exact: true }) resolved to 2 elements:\n    1) <dd class=\"mt-1 text-sm text-text break-words\">QA protected city b32337f54c</dd> aka getByRole('definition').filter({ hasText: 'QA protected city b32337f54c' })\n    2) <textarea rows=\"3\" disabled maxlength=\"300\" id=\"company-correction-value\" class=\"rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-2 text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 w-full\">QA protected city b32337f54c</textarea> aka getByRole('textbox', { name: 'Your value (leave empty to' })\n\nCall log:\n\u001b[2m  - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Company research', exact: true }) }).getByText('QA protected city b32337f54c', { exact: true }) to be visible\u001b[22m\n"
+}

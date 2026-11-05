@@ -11,11 +11,11 @@ original results.
 |---|---|---|
 | 1. Baseline | [Current source, booking fields, health and protected records](../output/module13/final-review/phase1/BASELINE.md) | Complete; read-only inspection. |
 | 2. Matching contract | [Name + company phone, city support and optional email](../output/module13/final-review/phase2/MATCHING_CONTRACT.md) | Complete; documented for implementation, not deployed. |
-| 3. Company location capture | Optional booking city, independent answer validation and compatible durable storage | Implemented locally; migration/form change prepared, not applied online. |
-| 4. Verification policy | Shared matcher, worker input and guarded publication | Implemented locally; hosted activation pending release. |
-| 5. Refresh/review alignment | One Refresh action, consistent missing-link verification and location-aware review | Implemented and checked locally; not deployed. |
+| 3. Company location capture | Optional booking city, independent answer validation and compatible durable storage | Released; additive schema and optional public-event city question applied during Phase 7. |
+| 4. Verification policy | Shared matcher, worker input and guarded publication | Released and activated for the same staging source; controlled scheduled matching passed. |
+| 5. Refresh/review alignment | One Refresh action, consistent missing-link verification and location-aware review | Released; authorized and read-only production checks passed. |
 | 6. Automated verification | [Expanded regression, SQL/access checks and build gates](../output/module13/final-review/phase6/RESULTS.md) | Complete within the recorded local/read-only scopes; future verified-email cases remain owner-dependent. |
-| 7. Controlled live acceptance | Actual scheduled work, authorized Refresh and preservation comparisons | In progress; compatible schema installed with the legacy policy still active. Deployment and activation pending. |
+| 7. Controlled live acceptance | [Actual scheduled work, authorized Refresh and preservation comparisons](../output/module13/final-review/phase7/RESULTS.md) | Complete within the recorded live scope; QA cleanup and all 14 protected-history comparisons passed. |
 | 8. Short final report | Direct answers to Horace's four requests with accurate evidence and limits | Not started. |
 
 The [implementation scope](../output/module13/final-review/phase2/IMPLEMENTATION_SCOPE.md)

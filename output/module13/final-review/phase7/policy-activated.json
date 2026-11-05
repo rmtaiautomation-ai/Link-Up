@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-05T14:20:13.530Z",
+  "passed": true,
+  "source": {
+    "id": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+    "instance_origin": "https://baserow-robotshelper.freeddns.org",
+    "database_id": 263,
+    "company_table_id": 847,
+    "matching_policy": "company-name-phone-city-v1",
+    "revision": 3,
+    "starts_at": "2026-10-30T16:26:57.633+00:00",
+    "protected_client_ids": [
+      "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+      "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+      "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+      "67091df4-097a-4dff-96cb-7074291ae0a8"
+    ],
+    "enabled": true,
+    "profiles_enabled": true
+  },
+  "operatorAppliedGuardedActivation": true
+}

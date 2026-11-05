@@ -10,9 +10,11 @@ check. Existing correction controls remain inside their collapsed section.
 
 1. For an existing link, read that exact Baserow company row and its related
    contacts, outreach and research activity.
-2. For a missing link, use the reviewed company-name matcher. Only a unique exact
-   normalized name can be selected automatically. Ambiguous matches, known
-   booking conflicts and substring searches require explicit candidate selection.
+2. For a missing link, use exact normalized company name plus the explicitly
+   supplied company business phone. City, region and company country can narrow
+   shared name/phone matches. Missing or conflicting phone/location goes to review;
+   a unique name alone is insufficient. Personal attendee details are not used.
+   Ambiguous matches, known booking conflicts and substring searches require explicit candidate selection.
    The same Refresh button applies the selection. Replacing an existing link also
    requires the confirmation checkbox in Review company match.
 3. Save the import with the existing authorization, source, revision and
@@ -27,9 +29,13 @@ check. Existing correction controls remain inside their collapsed section.
 If source import fails, keep saved data. If the import succeeds but the profile
 cannot start or finish, identify that partial result instead of claiming full
 success. Missing source values remain missing. Baserow stays read-only. There
-are no new database migrations, permissions or schedule changes for this update.
+were no database migrations, permissions or schedule changes for the original
+single-button update. The subsequent phone/city correction has a compatible
+migration and explicit policy activation; see
+[the current implementation notes](MODULE-13-PHONE-CITY-IMPLEMENTATION.md) and
+[Phase 7 release evidence](../output/module13/final-review/phase7/).
 
-## Verification scope
+## Original single-Refresh verification scope
 
 - 306 focused tests across 13 files passed in two disjoint runs. A final rerun
   of the action/UI subset passed 46 tests; it overlaps that total.

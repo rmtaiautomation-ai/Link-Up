@@ -1,0 +1,77 @@
+{
+  "at": "2026-11-05T14:37:11.656Z",
+  "scope": "Completed functional production UI assertions. The harness was stopped after those assertions while waiting on all response-body promises. No all-traffic credential-audit pass is claimed.",
+  "checks": [
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": true,
+      "at": "2026-11-05T14:25:23.047Z"
+    },
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": true,
+      "at": "2026-11-05T14:27:03.988Z"
+    },
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": true,
+      "at": "2026-11-05T14:28:15.543Z"
+    },
+    {
+      "name": "Intentional empty phone correction saved explicitly",
+      "passed": true,
+      "at": "2026-11-05T14:28:35.826Z"
+    },
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": true,
+      "at": "2026-11-05T14:33:00.745Z"
+    },
+    {
+      "name": "Intentional empty phone correction saved explicitly",
+      "passed": true,
+      "at": "2026-11-05T14:33:16.071Z"
+    },
+    {
+      "name": "Linked Refresh keeps exact source identity, manual city and intentional blank phone",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.365Z"
+    },
+    {
+      "name": "Authorized Refresh queues profile work for its original actor",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.548Z"
+    },
+    {
+      "name": "Unavailable profile is disclosed without claiming successful website research",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.551Z",
+      "profileStatus": "unavailable"
+    },
+    {
+      "name": "Production panel fits 390px mobile viewport",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.665Z"
+    },
+    {
+      "name": "Unlinked verification does not borrow a personal contact phone",
+      "passed": true,
+      "at": "2026-11-05T14:34:14.837Z"
+    },
+    {
+      "name": "Name without business phone requires review instead of silently importing",
+      "passed": true,
+      "at": "2026-11-05T14:34:25.769Z"
+    },
+    {
+      "name": "Unlinked one-click Refresh uses real company phone/city to import the exact row",
+      "passed": true,
+      "at": "2026-11-05T14:35:10.110Z"
+    },
+    {
+      "name": "Read-only team member sees saved research without Refresh controls",
+      "passed": true,
+      "at": "2026-11-05T14:35:17.874Z"
+    }
+  ]
+}

@@ -53,6 +53,18 @@ failures and manual-review behavior.
 
 ## Routine checks
 
+The November 5 final-review correction uses policy
+`company-name-phone-city-v1`: company name and company business phone are the main
+verification fields, with city as optional supporting evidence. Email stays
+optional; mixed research/contact email is not a verified company-email key.
+Missing verification never rejects an accepted booking: it requires company review.
+Existing linked Refresh uses its saved row and retains corrections. Do not bulk
+rematch historical clients or infer company evidence from personal contact data.
+
+The source remains database 263/table 847, named **staging**, intentionally used
+during testing as confirmed by Rommel. No claim that it is the future authoritative
+live-prospect source is made. A source switch needs separate approval.
+
 ```powershell
 node --use-system-ca scripts/check-baserow-lifecycle.mjs
 ```

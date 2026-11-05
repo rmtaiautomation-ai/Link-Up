@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-05T14:25:10.311Z",
+  "passed": false,
+  "scope": "First browser harness assertion before explicitly waiting for the streamed Refresh control; not counted as acceptance.",
+  "checks": [
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": false,
+      "at": "2026-11-05T14:23:00.673Z"
+    }
+  ],
+  "error": "Check failed: Authorized production panel exposes exactly one primary Refresh"
+}

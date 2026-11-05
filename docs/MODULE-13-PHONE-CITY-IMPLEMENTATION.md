@@ -1,8 +1,9 @@
 # Module 13 final review: Phases 3-5 implementation
 
-November 5, 2026, Asia/Manila. Implemented and checked locally. The hosted
-application, database, current policy and Cal.com configuration are unchanged.
-Full acceptance/release remain Phases 6 and 7.
+November 5, 2026, Asia/Manila. This records the original local Phases 3–5
+implementation. It was subsequently released and activated during
+[Phase 7](../output/module13/final-review/phase7/RESULTS.md), after
+[Phase 6 validation](../output/module13/final-review/phase6/RESULTS.md).
 
 ## Phase 3: company-location capture
 
@@ -75,7 +76,7 @@ acceptance case or the full Phase 6/7 workflow as passed. The historical
 real-source local browser fixture now loads the compatible migration but pins
 its automatic-job path to the legacy policy; it is not new-policy acceptance.
 
-## Safe release order - not performed yet
+## Reviewed release order
 
 1. Complete Phase 6's expanded regression and review.
 2. Apply `supabase/migrations/20261105000100_baserow_company_phone_city_policy.sql`.

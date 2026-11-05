@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-05T14:32:30.166Z",
+  "passed": false,
+  "scope": "Browser action did not produce a server reservation before timeout. Follow-up hydrated browser action did reserve and queue successfully; this attempt is not acceptance.",
+  "error": "page.waitForFunction: Timeout 160000ms exceeded."
+}

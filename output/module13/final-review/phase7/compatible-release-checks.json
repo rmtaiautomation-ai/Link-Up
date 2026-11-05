@@ -1,0 +1,36 @@
+{
+  "at": "2026-11-05T14:17:35.216Z",
+  "checks": [
+    {
+      "path": "/api/cron/baserow-enrichment",
+      "unauthorizedHttp": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/cron/baserow-profiles",
+      "unauthorizedHttp": 401,
+      "passed": true
+    }
+  ],
+  "latestWorkers": [
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61475,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:17:00.264113+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61476,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:17:00.264113+00:00",
+      "workerStatus": "idle"
+    }
+  ],
+  "passed": true
+}

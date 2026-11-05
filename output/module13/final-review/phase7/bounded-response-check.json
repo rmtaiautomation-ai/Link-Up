@@ -1,0 +1,9 @@
+{
+  "at": "2026-11-05T14:37:33.513Z",
+  "scope": "Fresh normal QA page load; bounded inspection of completed same-origin response bodies only. Unfinished/failed bodies are counted separately; no complete traffic audit is claimed.",
+  "completedBodies": 16,
+  "unavailableBodies": 5,
+  "pageErrors": 0,
+  "credentialLeaks": 0,
+  "passed": true
+}

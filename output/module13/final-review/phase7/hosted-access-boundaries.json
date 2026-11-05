@@ -1,0 +1,97 @@
+{
+  "at": "2026-11-05T14:29:30.112Z",
+  "scope": "Normal fresh QA sessions; SQL functions deny before request reservation/source calls. Protected business conflicts intentionally return PT409; permission denials return 42501.",
+  "checks": [
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+      "rpc": "read_crm_baserow_company_answers",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+      "rpc": "begin_crm_baserow_verified_manual",
+      "expectedCode": "PT409",
+      "actualCode": "PT409",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+      "rpc": "read_crm_baserow_company_answers",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+      "rpc": "begin_crm_baserow_verified_manual",
+      "expectedCode": "PT409",
+      "actualCode": "PT409",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+      "rpc": "read_crm_baserow_company_answers",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+      "rpc": "begin_crm_baserow_verified_manual",
+      "expectedCode": "PT409",
+      "actualCode": "PT409",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "67091df4-097a-4dff-96cb-7074291ae0a8",
+      "rpc": "read_crm_baserow_company_answers",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    },
+    {
+      "role": "administrator",
+      "target": "protected-client",
+      "clientId": "67091df4-097a-4dff-96cb-7074291ae0a8",
+      "rpc": "begin_crm_baserow_verified_manual",
+      "expectedCode": "PT409",
+      "actualCode": "PT409",
+      "passed": true
+    },
+    {
+      "role": "team_member",
+      "target": "read-only-client",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "rpc": "read_crm_baserow_company_answers",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    },
+    {
+      "role": "team_member",
+      "target": "read-only-client",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "rpc": "begin_crm_baserow_verified_manual",
+      "expectedCode": "42501",
+      "actualCode": "42501",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-05T14:26:52.004Z",
+  "passed": false,
+  "scope": "Harness waited for a correction message inside a collapsed section after router refresh. Not counted as acceptance.",
+  "error": "locator.waitFor: Timeout 45000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Company research', exact: true }) }).getByText('Your saved correction is protected from refresh.', { exact: true }) to be visible\u001b[22m\n\u001b[2m    79 × locator resolved to hidden <p class=\"text-sm text-text\">Your saved correction is protected from refresh.</p>\u001b[22m\n"
+}

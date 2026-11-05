@@ -1,0 +1,149 @@
+{
+  "at": "2026-11-05T14:40:23.204Z",
+  "scope": "Readiness and recent HTTP outcomes; active schedule plus a distinct successful scheduled request must be observed before operational acceptance.",
+  "dispatchRequested": false,
+  "configuredLocalSecret": true,
+  "checks": [
+    {
+      "name": "hosted_dispatch_migration",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "name": "hosted_schedule_inspection",
+      "passed": true,
+      "errorCode": null
+    },
+    {
+      "name": "anonymous_diagnostic_denial",
+      "passed": true,
+      "errorCode": "42501"
+    },
+    {
+      "name": "public_worker_denial",
+      "passed": true,
+      "httpStatus": 401
+    }
+  ],
+  "dispatchHealth": [
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61565,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:40:00.186943+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61563,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:39:00.363921+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61558,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:38:00.120465+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61553,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:37:00.318051+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61550,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:36:00.26212+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61546,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:35:00.363782+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61541,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:34:00.52092+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61538,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:33:00.116419+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61534,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:32:00.266851+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 61530,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:31:00.309196+00:00"
+    }
+  ],
+  "scheduleState": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-05T14:40:00.210013+00:00",
+    "lastRunStartedAt": "2026-11-05T14:40:00.187335+00:00"
+  },
+  "passed": true
+}

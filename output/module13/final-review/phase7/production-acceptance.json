@@ -1,0 +1,465 @@
+{
+  "at": "2026-11-05T14:41:58.087Z",
+  "run": "b32337f54c",
+  "application": "https://robots-helper-two.vercel.app",
+  "codeSha": "262fcbc3523af552313f7de0c2987085a30d5fe5",
+  "scope": "Actual Cal.com create/reschedule/cancel, signed production webhook, unchanged staging Baserow GET-only data, normal fresh QA logins, authorized UI Refresh, normal scheduled work and scoped cleanup.",
+  "passed": true,
+  "checkCount": 32,
+  "checks": [
+    {
+      "name": "Hidden QA Cal.com event created with optional company identifiers",
+      "passed": true,
+      "at": "2026-11-05T14:17:09.598Z",
+      "eventId": 7790849,
+      "fields": [
+        {
+          "slug": "Company",
+          "required": true
+        },
+        {
+          "slug": "companyPhone",
+          "required": false
+        },
+        {
+          "slug": "companyCity",
+          "required": false
+        },
+        {
+          "slug": "companyEmail",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Deployed administrator authentication and dashboard",
+      "passed": true,
+      "at": "2026-11-05T14:17:22.117Z",
+      "userId": "09ec72d6-7630-49ef-a680-1d5a96720a94"
+    },
+    {
+      "name": "Deployed team_member authentication and dashboard",
+      "passed": true,
+      "at": "2026-11-05T14:17:27.099Z",
+      "userId": "8f12f110-a2eb-4227-9d6a-636819f66b0f"
+    },
+    {
+      "name": "QA team mapping configured without existing team edits",
+      "passed": true,
+      "at": "2026-11-05T14:17:27.389Z",
+      "teamId": "b064c388-f4cd-42c0-acaf-41f14d50c982"
+    },
+    {
+      "name": "QA event-only signed webhook configured for protected Production",
+      "passed": true,
+      "at": "2026-11-05T14:20:44.491Z",
+      "hookId": "fd106cca-be96-4ed2-8a59-67a09904e7d5"
+    },
+    {
+      "name": "Real vendor booking accepted with controlled recipient",
+      "passed": true,
+      "at": "2026-11-05T14:20:48.080Z",
+      "eventId": 7790849,
+      "bookingUidHash": "0d8a55b67a1ddd4eb8d3166443f828e1caa732e864ccd435b584a751b93c1b39",
+      "start": "2026-11-06T02:00:00.000Z",
+      "fieldsDeliveredOnVendorRecord": [
+        "email",
+        "name",
+        "Company",
+        "location",
+        "companyCity",
+        "companyEmail",
+        "companyPhone",
+        "displayEmail"
+      ]
+    },
+    {
+      "name": "Actual Cal.com webhook created one Production meeting with mapped QA team",
+      "passed": true,
+      "at": "2026-11-05T14:21:26.368Z",
+      "meetingId": "7bf1fe69-b445-4402-967b-ed139263546a",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "teamId": "b064c388-f4cd-42c0-acaf-41f14d50c982"
+    },
+    {
+      "name": "Booking contact email remains separate from research/company email",
+      "passed": true,
+      "at": "2026-11-05T14:21:26.575Z"
+    },
+    {
+      "name": "Automatic signed webhook stores optional company identifiers separately",
+      "passed": true,
+      "at": "2026-11-05T14:21:26.791Z"
+    },
+    {
+      "name": "Booking reconciliation preserves optional identifiers",
+      "passed": true,
+      "at": "2026-11-05T14:21:27.085Z"
+    },
+    {
+      "name": "Scheduled worker receives and completes optional company identifiers",
+      "passed": true,
+      "at": "2026-11-05T14:22:12.287Z"
+    },
+    {
+      "name": "Deployed worker imported the verified business-phone source row",
+      "passed": true,
+      "at": "2026-11-05T14:22:12.481Z",
+      "companyId": "15019da9-8609-452c-8f7f-64f08955d860",
+      "counts": {
+        "contacts": 0,
+        "outreach": 0,
+        "activities": 1
+      }
+    },
+    {
+      "name": "Authorized production panel exposes exactly one primary Refresh",
+      "passed": true,
+      "at": "2026-11-05T14:33:00.745Z"
+    },
+    {
+      "name": "Intentional empty phone correction saved explicitly",
+      "passed": true,
+      "at": "2026-11-05T14:33:16.071Z"
+    },
+    {
+      "name": "Linked Refresh keeps exact source identity, manual city and intentional blank phone",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.365Z"
+    },
+    {
+      "name": "Authorized Refresh queues profile work for its original actor",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.548Z"
+    },
+    {
+      "name": "Unavailable profile is disclosed without claiming successful website research",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.551Z",
+      "profileStatus": "unavailable"
+    },
+    {
+      "name": "Production panel fits 390px mobile viewport",
+      "passed": true,
+      "at": "2026-11-05T14:34:07.665Z"
+    },
+    {
+      "name": "Unlinked verification does not borrow a personal contact phone",
+      "passed": true,
+      "at": "2026-11-05T14:34:14.837Z"
+    },
+    {
+      "name": "Name without business phone requires review instead of silently importing",
+      "passed": true,
+      "at": "2026-11-05T14:34:25.769Z"
+    },
+    {
+      "name": "Unlinked one-click Refresh uses real company phone/city to import the exact row",
+      "passed": true,
+      "at": "2026-11-05T14:35:10.110Z"
+    },
+    {
+      "name": "Read-only team member sees saved research without Refresh controls",
+      "passed": true,
+      "at": "2026-11-05T14:35:17.874Z"
+    },
+    {
+      "name": "Bounded fresh-page response inspection finds no exposed backend credentials or page error",
+      "passed": true,
+      "at": "2026-11-05T14:37:42.278Z",
+      "completedBodies": 16,
+      "unavailableBodies": 5
+    },
+    {
+      "name": "Company with no business phone remains unlinked until authorized explicit selection",
+      "passed": true,
+      "at": "2026-11-05T14:38:08.405Z"
+    },
+    {
+      "name": "Explicit review records manual provenance and exact source identity",
+      "passed": true,
+      "at": "2026-11-05T14:39:08.854Z"
+    },
+    {
+      "name": "Actual scheduled profile completion displays source links and retrieval date",
+      "passed": true,
+      "at": "2026-11-05T14:39:08.857Z",
+      "summaryCharacters": 1036,
+      "sourceUrls": [
+        "https://www.flexprorenovation.com/",
+        "https://www.flexprorenovation.com/about-us"
+      ],
+      "retrievedAt": "2026-11-04T14:17:08.509191+00:00"
+    },
+    {
+      "name": "Successful reviewed profile job completed for original QA actor",
+      "passed": true,
+      "at": "2026-11-05T14:39:09.026Z"
+    },
+    {
+      "name": "Real reschedule preserves meeting, contact and mapped test team",
+      "passed": true,
+      "at": "2026-11-05T14:39:47.051Z"
+    },
+    {
+      "name": "Reschedule retains separately stored company phone, city and optional email",
+      "passed": true,
+      "at": "2026-11-05T14:39:47.219Z"
+    },
+    {
+      "name": "Reschedule preserves company link and protected corrections",
+      "passed": true,
+      "at": "2026-11-05T14:39:47.390Z"
+    },
+    {
+      "name": "Real vendor cancellation reaches the same controlled CRM appointment",
+      "passed": true,
+      "at": "2026-11-05T14:40:50.523Z"
+    },
+    {
+      "name": "Cancellation retains company research and any saved QA corrections",
+      "passed": true,
+      "at": "2026-11-05T14:40:50.721Z"
+    }
+  ],
+  "source": {
+    "id": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+    "databaseId": 263,
+    "tableId": 847,
+    "purpose": "staging intentionally used during testing",
+    "matchingPolicy": "company-name-phone-city-v1",
+    "rolloutCutoff": "2026-10-30T16:26:57.633+00:00",
+    "identityAndCutoffPreserved": true
+  },
+  "sourceWrites": 0,
+  "manualWorkerDispatches": 0,
+  "booking": {
+    "eventId": 7790849,
+    "meetingId": "7bf1fe69-b445-4402-967b-ed139263546a",
+    "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+    "companyRowId": 212,
+    "createPassed": true,
+    "reschedulePassed": true,
+    "cancelled": true,
+    "attendeeAddressScope": "Operator-controlled address only; no prospect inbox used"
+  },
+  "profileCases": {
+    "unsupportedSource": {
+      "status": "unavailable",
+      "errorCode": "unsafe_destination",
+      "summaryCharacters": 0,
+      "sourceUrls": [],
+      "retrievedAt": null
+    },
+    "accessibleCompany": {
+      "rowId": 54,
+      "scope": "Explicit authorized review followed by successful scheduled profile; cache may be reused."
+    }
+  },
+  "jobs": [
+    {
+      "id": "22ea613e-89c9-40b3-aa6c-0793a6b20275",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "kind": "match",
+      "status": "completed",
+      "errorCode": null,
+      "attempts": 1,
+      "policyVersion": "company-name-phone-city-v1",
+      "hasCompanyPhone": true,
+      "hasCompanyCity": true,
+      "requestedBy": null,
+      "createdAt": "2026-11-05T14:22:02.540224+00:00"
+    },
+    {
+      "id": "4a05d9d0-ba28-4f9c-a4d6-811510427848",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": null,
+      "createdAt": "2026-11-05T14:22:10.666686+00:00"
+    },
+    {
+      "id": "4a13de23-d15f-42fe-8bc7-2007aea70977",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:31:28.417231+00:00"
+    },
+    {
+      "id": "c60465fb-4c8f-4d26-b9d1-426107468baa",
+      "clientId": "4ee1e766-2a4c-4eea-8bf9-bab2cf3b96df",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:33:43.339825+00:00"
+    },
+    {
+      "id": "3fedd667-d171-447a-8c8f-9dba176eac48",
+      "clientId": "3456f3ce-4ec3-41dd-ae50-83d9746ca008",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:34:38.416863+00:00"
+    },
+    {
+      "id": "edf2dbc4-ef43-465a-9e4a-656c2ffeeead",
+      "clientId": "2f7dd337-4432-474a-a0dc-3ec309d045cc",
+      "kind": "profile",
+      "status": "completed",
+      "errorCode": null,
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:38:18.678687+00:00"
+    }
+  ],
+  "audit": [
+    {
+      "action": "crm.baserow_job_finished",
+      "actor": null,
+      "at": "2026-11-05T14:22:10.666686+00:00",
+      "status": "completed"
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "actor": null,
+      "at": "2026-11-05T14:23:01.467687+00:00",
+      "status": "failed"
+    },
+    {
+      "action": "crm.company_override_changed",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:25:25.753042+00:00"
+    },
+    {
+      "action": "crm.company_override_changed",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:28:26.450494+00:00"
+    },
+    {
+      "action": "crm.baserow_manual_refresh",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:31:22.430544+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "refresh"
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:32:02.042271+00:00",
+      "status": "failed"
+    },
+    {
+      "action": "crm.baserow_manual_refresh",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:33:37.081019+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "refresh"
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:34:03.701109+00:00",
+      "status": "failed"
+    },
+    {
+      "action": "crm.baserow_manual_select",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:34:24.005281+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "automatic"
+    },
+    {
+      "action": "crm.baserow_manual_select",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:34:33.384547+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "automatic"
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:35:01.944951+00:00",
+      "status": "failed"
+    },
+    {
+      "action": "crm.baserow_manual_select",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:38:06.764153+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "automatic"
+    },
+    {
+      "action": "crm.baserow_manual_select",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:38:14.522167+00:00",
+      "status": "completed",
+      "verificationPolicy": "company-name-phone-city-v1",
+      "selectionMode": "explicit"
+    },
+    {
+      "action": "crm.company_profile_finished",
+      "actor": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "at": "2026-11-05T14:39:01.704797+00:00",
+      "status": "completed"
+    }
+  ],
+  "cleanup": {
+    "bookingCancelled": true,
+    "temporaryHookRemoved": true,
+    "temporaryEventRemoved": true,
+    "eventHttp": 404,
+    "qaClientsArchived": 3,
+    "qaMembershipsSuspended": 2,
+    "extraPermissionsDisabled": true,
+    "qaTeamArchived": true,
+    "historyRetained": true,
+    "providerRooms": [
+      {
+        "generation": 1,
+        "status": "retired",
+        "providerHttp": 404
+      }
+    ],
+    "emailJobStatuses": [
+      "skipped"
+    ],
+    "unfinishedCompanyJobs": 0
+  },
+  "limits": [
+    "Shared-phone/city disambiguation has local fixture/SQL coverage; no suitable live shared-phone case existed in the source scan.",
+    "The actual booking used a hidden labeled test event; the public event form was changed and verified separately.",
+    "Source-provided HTTP website was rejected by existing safety rules; failed/unavailable jobs remain recorded.",
+    "Early browser harness attempts and its incomplete full-response collection are retained separately. The passing bounded response sampler covers completed bodies on a fresh page load.",
+    "No new full media/audio, inbox-delivery or all-module audit is claimed.",
+    "Verified source Company Email is still owner-dependent and optional; no Baserow field was created."
+  ]
+}

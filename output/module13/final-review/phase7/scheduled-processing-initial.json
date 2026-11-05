@@ -1,0 +1,269 @@
+{
+  "at": "2026-11-05T14:38:38.170Z",
+  "scope": "Actual normal minute scheduler; no manual worker dispatch for this acceptance.",
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-05T14:38:00.157726+00:00",
+    "lastRunStartedAt": "2026-11-05T14:38:00.117898+00:00"
+  },
+  "http": [
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61560,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:38:00.117963+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61559,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:38:00.117963+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61556,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:37:00.322201+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61555,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:37:00.322201+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61552,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:36:00.266898+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61551,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:36:00.266898+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "failed",
+      "worker": "baserow-profiles",
+      "claimed": 1,
+      "requestId": 61548,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:35:00.367189+00:00",
+      "workerStatus": "failed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61545,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:35:00.367189+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "failed",
+      "worker": "baserow-profiles",
+      "claimed": 1,
+      "requestId": 61544,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:34:00.52434+00:00",
+      "workerStatus": "failed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61543,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:34:00.52434+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61540,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:33:00.120378+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61539,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:33:00.120378+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "failed",
+      "worker": "baserow-profiles",
+      "claimed": 1,
+      "requestId": 61536,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:32:00.267943+00:00",
+      "workerStatus": "failed"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61535,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:32:00.267943+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61532,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:31:00.307331+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61531,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:31:00.307331+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61528,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:30:00.128372+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61527,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:30:00.128372+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 61524,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:29:00.38584+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 61521,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T14:29:00.38584+00:00",
+      "workerStatus": "idle"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "22ea613e-89c9-40b3-aa6c-0793a6b20275",
+      "kind": "match",
+      "status": "completed",
+      "errorCode": null,
+      "attempts": 1,
+      "policyVersion": "company-name-phone-city-v1",
+      "hasCompanyPhone": true,
+      "hasCompanyCity": true,
+      "requestedBy": null,
+      "createdAt": "2026-11-05T14:22:02.540224+00:00"
+    },
+    {
+      "id": "4a05d9d0-ba28-4f9c-a4d6-811510427848",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": null,
+      "createdAt": "2026-11-05T14:22:10.666686+00:00"
+    },
+    {
+      "id": "4a13de23-d15f-42fe-8bc7-2007aea70977",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:31:28.417231+00:00"
+    },
+    {
+      "id": "c60465fb-4c8f-4d26-b9d1-426107468baa",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:33:43.339825+00:00"
+    },
+    {
+      "id": "3fedd667-d171-447a-8c8f-9dba176eac48",
+      "kind": "profile",
+      "status": "failed",
+      "errorCode": "unsafe_destination",
+      "attempts": 1,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:34:38.416863+00:00"
+    },
+    {
+      "id": "edf2dbc4-ef43-465a-9e4a-656c2ffeeead",
+      "kind": "profile",
+      "status": "pending",
+      "errorCode": null,
+      "attempts": 0,
+      "policyVersion": null,
+      "hasCompanyPhone": false,
+      "hasCompanyCity": false,
+      "requestedBy": "09ec72d6-7630-49ef-a680-1d5a96720a94",
+      "createdAt": "2026-11-05T14:38:18.678687+00:00"
+    }
+  ],
+  "forcedDispatches": 0
+}
