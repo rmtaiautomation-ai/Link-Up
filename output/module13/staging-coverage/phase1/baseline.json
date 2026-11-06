@@ -1,0 +1,329 @@
+{
+  "observedAt": "2026-11-05T22:29:36.817Z",
+  "protected": {
+    "observedAt": "2026-11-05T22:29:40.048Z",
+    "scope": "Full-row SHA-256 fingerprints for the explicitly listed tables and exact protected client/meeting IDs. Raw history, notes, contact data and credentials are not saved.",
+    "tables": {
+      "clients": {
+        "count": 4,
+        "sha256": "19ed3384431be68ecf11dc53385114648e985b9568840e2aab9502dd9009395f"
+      },
+      "meetings": {
+        "count": 2,
+        "sha256": "831ad98c6ce399851e27603a1025600dcbfba895c75fc9764c4db3b167ed9036"
+      },
+      "client_notes": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "client_activities": {
+        "count": 3,
+        "sha256": "8ec14a7795a4e6bd07f103fe64615adac4932e94cd0c04e086bdc9c116a93407"
+      },
+      "client_follow_ups": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_client_company_links": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "notifications": {
+        "count": 12,
+        "sha256": "0f612a12c9368a7e4a6b20c1e48035ad78a6361309a0f4ecb60a2a41e473b014"
+      },
+      "calcom_booking_aliases": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "daily_meeting_rooms": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "booking_email_jobs": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "meeting_participants": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "call_signals": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_baserow_booking_answers": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "crm_baserow_booking_intents": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    "clients": [
+      {
+        "id": "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "f7945ef2c6dfa2fc4b92ae2c968e7531c9ca241c599084d9725f301ee9e6e5f8",
+        "relatedCounts": {
+          "meetings": 0,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "f098b82db8c4d88a1a028b30b767a1188e4d0d26459e380067e5b8079ae41e42",
+        "relatedCounts": {
+          "meetings": 1,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "67091df4-097a-4dff-96cb-7074291ae0a8",
+        "pipelineStage": "meeting_scheduled",
+        "isArchived": false,
+        "rowSha256": "e4067a6f9052d92b9c21f9c6c326df7eff3243f0c5e63cb88abc63667bb89a4a",
+        "relatedCounts": {
+          "meetings": 0,
+          "client_notes": 0,
+          "client_activities": 3,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      },
+      {
+        "id": "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+        "pipelineStage": "new_booking",
+        "isArchived": false,
+        "rowSha256": "df513284dfdffc553572a12f60a72457e6aa721126fe1d47545494865ef357ba",
+        "relatedCounts": {
+          "meetings": 1,
+          "client_notes": 0,
+          "client_activities": 0,
+          "client_follow_ups": 0,
+          "crm_client_company_links": 0
+        }
+      }
+    ]
+  },
+  "source": {
+    "id": "7751bfc4-08b0-4516-b0cd-a72729b77215",
+    "org_id": "8ec2d578-6aa6-4b2f-8525-d8fa80703d6d",
+    "instance_origin": "https://baserow-robotshelper.freeddns.org",
+    "database_id": 263,
+    "company_table_id": 847,
+    "enabled": true,
+    "profiles_enabled": true,
+    "starts_at": "2026-10-30T16:26:57.633+00:00",
+    "mapping_version": 1,
+    "schema_hash": "9fb1d4c280047b59df9bbc89efebb5885cbdf0ec4b23f21e0f015e0ea760499d",
+    "revision": 3,
+    "matching_policy": "company-name-phone-city-v1",
+    "protected_client_ids": [
+      "b8ce4ea8-88d2-4d6f-8d32-79897173b6b1",
+      "09bcb6e0-dda7-474d-a7d0-f126b4c7f3f1",
+      "1f6dfb31-34d8-46f1-b8d4-6ef845dbfbee",
+      "67091df4-097a-4dff-96cb-7074291ae0a8"
+    ]
+  },
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-05T22:29:00.066182+00:00",
+    "lastRunStartedAt": "2026-11-05T22:29:00.034527+00:00"
+  },
+  "workers": [
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63444,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:29:00.034667+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63443,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:29:00.034667+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63440,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:28:00.119165+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63439,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:28:00.119165+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63436,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:27:00.071831+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63435,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:27:00.071831+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63432,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:26:00.110732+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63431,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:26:00.110732+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63428,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:25:00.437596+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63427,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:25:00.437596+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63424,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:24:00.122948+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63423,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:24:00.122948+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63420,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:23:00.056563+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63419,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:23:00.056563+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63416,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:22:00.145911+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63415,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:22:00.145911+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63412,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:21:00.043915+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63411,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:21:00.043915+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-profiles",
+      "claimed": 0,
+      "requestId": 63408,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:20:00.114854+00:00",
+      "workerStatus": "idle"
+    },
+    {
+      "state": "completed",
+      "worker": "baserow-enrichment",
+      "claimed": 0,
+      "requestId": 63407,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-05T22:20:00.114854+00:00",
+      "workerStatus": "idle"
+    }
+  ]
+}

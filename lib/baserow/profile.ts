@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { ProfileError,readOfficialCompanyWebsite,type WebsiteExtract } from "./profile-web";
 export const PROFILE_GENERATOR_VERSION="source-summary-v2";
-export type ProfileInput={name:string;rowId:number;preparedSummary:string|null;aboutText:string|null;website:string|null};
+export type ProfileInput={tableId?:number;name:string;rowId:number;preparedSummary:string|null;aboutText:string|null;website:string|null};
 export type SourcedCompanyProfile={summary:string;sourceKind:"baserow"|"website";sourceUrl:string|null;sourceUrls:string[];
   contentHash:string;generatorVersion:typeof PROFILE_GENERATOR_VERSION;excerptKind:"prepared_summary"|"source_excerpt";
   extracts:{url:string|null;text:string}[]};

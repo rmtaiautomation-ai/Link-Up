@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { baserowScopeKey, type BaserowScope, type CompanyCandidate, type CompanySnapshot } from "./matching";
+import { baserowScopeKey, normalizeCompanyEmail, type BaserowScope, type CompanyCandidate, type CompanySnapshot } from "./matching";
 import { BASEROW_COMPANY_TABLE_ID, BASEROW_DATABASE_ID, BASEROW_MAPPING_VERSION, REVIEWED_BASEROW_ORIGIN,
   COMPANY_FIELDS, TABLE_CONTRACTS, fieldMetadata, linkedValues, selectValue, sourceText, type BaserowTable } from "./schema";
 
@@ -52,12 +52,18 @@ class Gate {
   }
 }
 const gates = new Map<string, Gate>();
+export function baserowReadGate(origin:string){if(!gates.has(origin))gates.set(origin,new Gate());return gates.get(origin)!;}
 const pageSchema = z.object({ count: z.number().int().nonnegative().safe(), next: z.string().nullable(),
   results: z.array(z.record(z.string(), z.unknown())).max(PAGE_SIZE) });
 const positiveId = z.number().int().positive().safe();
 type SourceRow = Record<string, unknown> & { id: number };
 type Select = { id: number; value: string } | null;
 export type MappedCompanySource = {
+  evidence?: import("./staging").SourceEvidence[];
+  evidenceTruncated?:boolean;
+  sourceTableId?: number;
+  sourceContact?: { firstName:string|null;lastName:string|null;title:string|null;email:string|null;phone:string|null };
+  sourceLocationHint?: string|null;
   id: number; name: string; phone: string | null; researchEmail: string | null; archived: boolean;
   ownerFirstName: string | null; ownerLastName: string | null; city: string | null; region: string | null; country: string | null;
   website: string | null; domain: string | null; industry: string | null; subIndustry: string | null;
@@ -221,6 +227,18 @@ export class BaserowClient {
       website:text(COMPANY_FIELDS.website),domain:text(COMPANY_FIELDS.domain),industry:(row[`field_${COMPANY_FIELDS.industry}`] as Select)?.value??null,subIndustry:text(COMPANY_FIELDS.subIndustry),
       preparedSummary:text(COMPANY_FIELDS.preparedSummary),researchNotes:text(COMPANY_FIELDS.researchNotes),personalization:text(COMPANY_FIELDS.personalization),
       contactIds:links(COMPANY_FIELDS.contacts),outreachIds:links(COMPANY_FIELDS.outreach),activityIds:links(COMPANY_FIELDS.activities)};
+  }
+  /** Email discovers possible research associations only. It never verifies the
+   * company or changes the booking contact. Orphan contacts do not invent links. */
+  async contactEmailCompanyRows(orgId:string,email:string):Promise<number[]> {
+    this.#assertOrg(orgId);const key=normalizeCompanyEmail(email);if(!key)return [];
+    const deadline=this.#now()+20000;
+    await this.#validateSchema("companies",deadline);await this.#validateSchema("contacts",deadline);
+    const companies=await this.#allRows("companies",[COMPANY_FIELDS.name,COMPANY_FIELDS.researchEmail,COMPANY_FIELDS.archived],deadline);
+    const ids=new Set(companies.filter(r=>r[`field_${COMPANY_FIELDS.archived}`]===false&&normalizeCompanyEmail(r[`field_${COMPANY_FIELDS.researchEmail}`] as string|null)===key).map(r=>r.id));
+    const contacts=await this.#allRows("contacts",[8252,8258],deadline,{},5000);
+    for(const c of contacts)if(normalizeCompanyEmail(c.field_8252 as string|null)===key)for(const link of c.field_8258 as {id:number}[])ids.add(link.id);
+    return [...ids].filter(id=>companies.some(c=>c.id===id&&c[`field_${COMPANY_FIELDS.archived}`]===false));
   }
   async relatedRows(orgId: string, kind: Exclude<BaserowTable,"companies">, companyRowId: number): Promise<RelatedResearchRow[]> {
     this.#assertOrg(orgId); if (!positiveId.safeParse(companyRowId).success || !["contacts","outreach","activities"].includes(kind)) throw new BaserowError("configuration");

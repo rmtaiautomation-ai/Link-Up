@@ -1,0 +1,24 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {parse} from 'dotenv';
+import {expect,test} from 'vitest';
+import {StagingBaserowClient,reviewedStagingSchemaHash} from '@/lib/baserow/staging-client';
+import {matchStagingCompany,STAGING_PROSPECT_TABLES} from '@/lib/baserow/staging';
+import {normalizeCompanyName} from '@/lib/baserow/matching';
+import {REVIEWED_BASEROW_ORIGIN} from '@/lib/baserow/schema';
+test('read-only actual staging lookup retrieves prospects absent from RHIE_Companies',async()=>{
+ if(process.env.BASEROW_STAGING_READ_ONLY!=='true')throw Error('Explicit read-only flag required');
+ const env=parse(readFileSync(resolve('../../.env.local'))),orgId='8ec2d578-6aa6-4b2f-8525-d8fa80703d6d';
+ const calls:{method:string;path:string;http:number}[]=[],checks:string[]=[];
+ const transport:typeof fetch=async(u,i)=>{const url=new URL(String(u));if(url.origin!==REVIEWED_BASEROW_ORIGIN||i?.method!=='GET'||!url.pathname.startsWith('/api/database/'))throw Error('Read-only scope refused');const r=await fetch(u,i);calls.push({method:'GET',path:url.pathname,http:r.status});return r;};
+ const c=new StagingBaserowClient({orgId,origin:REVIEWED_BASEROW_ORIGIN,databaseId:263,tableId:847,token:env.BASEROW_API_TOKEN!},{fetch:transport});
+ const snapshot=await c.snapshot(orgId);expect(snapshot.complete).toBe(true);expect(snapshot.tables).toEqual(STAGING_PROSPECT_TABLES);checks.push('Complete populated-source snapshot and database binding verified');
+ const names=new Set(snapshot.candidates.filter(r=>r.tableId===847).map(r=>normalizeCompanyName(r.name)));
+ const independent=snapshot.candidates.filter(r=>r.tableId!==847&&!names.has(normalizeCompanyName(r.name)));expect(independent.length).toBeGreaterThan(0);checks.push('Named prospects outside RHIE_Companies were retrieved');
+ for(const r of independent){const m=matchStagingCompany({companyName:r.name,companyPhone:'+12025550123'},snapshot);expect(m.status).toBe('review_required');}checks.push('Unverified lead phone does not authorize automatic linking');
+ const selected=independent.find(r=>r.tableId===841&&r.id===15)??independent[0]!,row=await c.byRef(orgId,{tableId:selected.tableId,rowId:selected.id});expect(row.id).toBe(selected.id);expect(row.sourceTableId).toBe(selected.tableId);expect(row.name).toBe(selected.name);expect(row.sourceContact).toBeDefined();expect(row.ownerFirstName).toBeNull();expect(row.phone).toBeNull();if(selected.id===15)expect(row.sourceContact?.phone).toBeTruthy();checks.push('Exact non-Companies source record read with separate contact evidence; available scraped phone retained');
+ const company=snapshot.candidates.find(r=>r.tableId===847&&r.id===54)??snapshot.candidates.find(r=>r.tableId===847)!;
+ const companyRow=await c.byRef(orgId,{tableId:847,rowId:company.id});expect(companyRow.id).toBe(company.id);expect(Array.isArray(companyRow.evidence)).toBe(true);checks.push('Explicit service/opportunity/reply research reads verified for an existing company');
+ expect(calls.every(r=>r.method==='GET'&&r.http===200)).toBe(true);checks.push('Provider requests were GET-only and successful');
+ const out=resolve('../../output/module13/staging-coverage/phase6');mkdirSync(out,{recursive:true});writeFileSync(out+'/live-read-only.json',JSON.stringify({observedAt:new Date().toISOString(),passed:true,scope:'Actual Baserow GET adapter reads only. No hosted SQL/app publication, booking, email, source activation or Baserow writes.',coverageHash:reviewedStagingSchemaHash(),counts:STAGING_PROSPECT_TABLES.map(tableId=>({tableId,namedCandidates:snapshot.candidates.filter(c=>c.tableId===tableId).length})),independentProspects:independent.length,checkedRef:{tableId:selected.tableId,rowId:selected.id},checks,requests:calls,mutations:0},null,2)+'\n');
+},90000);

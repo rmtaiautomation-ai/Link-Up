@@ -6,7 +6,8 @@ import type { BaserowWorkerDb } from "./worker";
 import { buildCompanyProfile,PROFILE_GENERATOR_VERSION,type SourcedCompanyProfile,type ProfileInput } from "./profile";
 import { ProfileError } from "./profile-web";
 import { BASEROW_MAPPING_VERSION } from "./schema";
-const inputSchema=z.object({name:z.string().min(1).max(300),rowId:z.number().int().positive().safe(),preparedSummary:z.string().max(20000).nullable(),
+import { reviewedStagingSchemaHash } from "./staging-client";
+const inputSchema=z.object({tableId:z.union([z.literal(847),z.literal(841)]).optional(),name:z.string().min(1).max(300),rowId:z.number().int().positive().safe(),preparedSummary:z.string().max(20000).nullable(),
   aboutText:z.string().max(20000).nullable(),website:z.string().max(2048).nullable()});
 const profileSchema=z.object({summary:z.string().min(120).max(1600),sourceKind:z.enum(["baserow","website"]),sourceUrl:z.string().max(2048).nullable(),
   sourceUrls:z.array(z.string().url().max(2048)).max(3),contentHash:z.string().regex(/^[a-f0-9]{64}$/),generatorVersion:z.literal(PROFILE_GENERATOR_VERSION),
@@ -20,6 +21,7 @@ export async function runCompanyProfileWorker(db:BaserowWorkerDb,config:BaserowC
   if(!source||source.profiles_enabled!==true)return {status:"disabled",claimed:0};
   if(source.org_id!==config.orgId||source.instance_origin!==config.origin||source.database_id!==config.databaseId||source.company_table_id!==config.tableId||
     source.mapping_version!==BASEROW_MAPPING_VERSION||source.schema_hash!==reviewedBaserowSchemaHash())throw new BaserowError("configuration");
+  if(source.coverage_version===2&&source.coverage_schema_hash!==reviewedStagingSchemaHash())throw new BaserowError("configuration");
   await rpc("reconcile_crm_company_profiles",{p_org_id:config.orgId,p_source_id:source.id});
   const claimed=await rpc("claim_crm_company_profile",{p_org_id:config.orgId,p_source_id:source.id});if(!claimed)return {status:"idle",claimed:0};
   const parsed=z.object({id:z.uuid(),lease_id:z.uuid(),org_id:z.literal(config.orgId),source_id:z.literal(String(source.id)),attempts:z.number().int().min(1).max(8),

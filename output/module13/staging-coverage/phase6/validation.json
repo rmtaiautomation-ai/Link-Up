@@ -1,0 +1,82 @@
+{
+  "observedAt": "2026-11-05T23:25:43.969Z",
+  "clientDate": "2026-11-06",
+  "timezone": "Asia/Manila",
+  "status": "locally_validated_not_deployed",
+  "scope": "Current populated-source expansion only. No hosted SQL installation, activation, new vendor booking or Production deployment.",
+  "localRegression": {
+    "passed": 519,
+    "failed": 0,
+    "skipped": 0,
+    "files": 26,
+    "scope": "Latest result per test file: broad regression plus later changed/new suites; overlapping runs are replaced, not added.",
+    "executions": [
+      {
+        "path": "regression-final.json",
+        "passed": 509,
+        "files": 25
+      },
+      {
+        "path": "last-tests.json",
+        "passed": 57,
+        "files": 4
+      }
+    ]
+  },
+  "quality": [
+    {
+      "name": "typecheck",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "name": "changed-file lint",
+      "exitCode": 0,
+      "passed": true
+    }
+  ],
+  "webpackBuild": {
+    "passed": true,
+    "logSha256": "24ed38275db99a5c9997571727397ccd2a5fe2bcce9164d0acfa0f36d4161728",
+    "scope": "Local Webpack production build with dummy public build settings; not a deployed configuration check."
+  },
+  "browser": {
+    "passed": true,
+    "checks": 8,
+    "scope": "Actual React component, local Chromium, synthetic records and mocked actions only. No hosted sign-in or provider mutation.",
+    "path": "browser/results.json"
+  },
+  "sourceProbe": {
+    "passed": true,
+    "checks": 6,
+    "scope": "Actual Baserow GET adapter reads only. No hosted SQL/app publication, booking, email, source activation or Baserow writes.",
+    "path": "live-read-only.json"
+  },
+  "preservation": {
+    "passed": true,
+    "comparedTables": 14,
+    "sourceConfigurationUnchanged": true,
+    "path": "../phase1/postflight.json"
+  },
+  "sourceContractHash": "a8f3494d3dccb604644aedc39c6b513844e9ceee4418702a63d510c591ad9a01",
+  "preparedFiles": {
+    "components/clients/CompanyResearchPanel.tsx": "bbb44c70fbce0aff275acff2cabb71ab6bf88f1bb09da5bd822b860052e5dd08",
+    "lib/baserow/actions.ts": "1945330ea424ba75144594edcfd261b889b3ded26e17d91a209cd3d587458428",
+    "lib/baserow/client.ts": "04d65738922393612bb9094e7dd96d6eb9aa41834b204630b18e5e78134ef1ea",
+    "lib/baserow/display.ts": "8371ac1c91fa67fd649cd663057819573aea485b6b6aacfaa2211d7676c91513",
+    "lib/baserow/profile-worker.ts": "6089625966d5ab386b99eefea661e73aa40fc505226d575515da8e5a3ca2f2d0",
+    "lib/baserow/profile.ts": "a48a1d8a433c460b640f432c04d15c37e89ec75bab071af76d0c165bf1a41625",
+    "lib/baserow/worker.ts": "357e34d13e5389ee9340898fb2e3e8a85ec8093c59e7ff95383e0d9df9a5037c",
+    "lib/baserow/staging.ts": "489c105cd41832b13eb86187a260268c500d910bc837f664c6d95fb82d3342db",
+    "lib/baserow/staging-client.ts": "4f20ea15f2fd3525b0c4ee22db675c2ad9f04290af574e6d6fcf1ef86ff685b5",
+    "supabase/migrations/20261106000100_baserow_staging_table_coverage.sql": "59e41d9e7fdf1b9a5767050a1b3363f314e68d6d43a415cb51221e7262af6aac",
+    "supabase/ops/VERIFY_STAGING_TABLE_COVERAGE.sql": "c377ab2cbe303d90d70f31d5d9bd070f898db823b13fa9da587a52e81b0712fd",
+    "supabase/ops/ACTIVATE_STAGING_TABLE_COVERAGE.sql": "e832485a7e2b47e5c120326bd450b567dbfb955a6d2fe890362138ca08feaf5b"
+  },
+  "baserowWrites": 0,
+  "hostedMutations": 0,
+  "pushed": false,
+  "deployed": false,
+  "phase7": "Pending operator migration, isolated Preview/Production release, activation and actual queued-work acceptance",
+  "phase8": "Final completion report remains on hold"
+}

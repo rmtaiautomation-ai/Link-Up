@@ -1,0 +1,79 @@
+{
+  "observedAt": "2026-11-05T23:15:14.405Z",
+  "scope": "Read-only postflight after local development. No hosted migration, activation, booking or provider writes.",
+  "protectedTables": {
+    "clients": {
+      "count": 4,
+      "sha256": "19ed3384431be68ecf11dc53385114648e985b9568840e2aab9502dd9009395f",
+      "unchanged": true
+    },
+    "meetings": {
+      "count": 2,
+      "sha256": "831ad98c6ce399851e27603a1025600dcbfba895c75fc9764c4db3b167ed9036",
+      "unchanged": true
+    },
+    "client_notes": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "client_activities": {
+      "count": 3,
+      "sha256": "8ec14a7795a4e6bd07f103fe64615adac4932e94cd0c04e086bdc9c116a93407",
+      "unchanged": true
+    },
+    "client_follow_ups": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "crm_client_company_links": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "notifications": {
+      "count": 12,
+      "sha256": "0f612a12c9368a7e4a6b20c1e48035ad78a6361309a0f4ecb60a2a41e473b014",
+      "unchanged": true
+    },
+    "calcom_booking_aliases": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "daily_meeting_rooms": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "booking_email_jobs": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "meeting_participants": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "call_signals": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "crm_baserow_booking_answers": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    },
+    "crm_baserow_booking_intents": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "unchanged": true
+    }
+  },
+  "sourceConfigurationUnchanged": true,
+  "passed": true,
+  "mutations": 0
+}

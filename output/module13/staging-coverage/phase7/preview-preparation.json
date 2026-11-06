@@ -1,0 +1,20 @@
+{
+  "observedAt": "2026-11-06T00:52:27.928Z",
+  "run": "cd713485ab",
+  "scope": "Fresh isolated QA organization/source/accounts only; production source still coverage version 1.",
+  "qaOrg": "1a903965-4359-406d-a967-2bcdf3f6b5c4",
+  "qaSource": "d60127a1-7c47-4a66-a071-285d76c4f0e2",
+  "sourceEnabled": false,
+  "profileEnabled": false,
+  "accountCount": 2,
+  "branch": "module13-acceptance",
+  "environmentNames": [
+    "BASEROW_ORG_ID",
+    "BASEROW_CRM_ENABLED",
+    "BASEROW_WORKER_ENABLED",
+    "BASEROW_PROFILES_ENABLED"
+  ],
+  "credentialValuesExported": false,
+  "existingUsersChanged": 0,
+  "productionActivation": false
+}

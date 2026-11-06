@@ -1,0 +1,137 @@
+{
+  "observedAt": "2026-11-05T23:24:20.626Z",
+  "passed": true,
+  "scope": "Actual Baserow GET adapter reads only. No hosted SQL/app publication, booking, email, source activation or Baserow writes.",
+  "coverageHash": "a8f3494d3dccb604644aedc39c6b513844e9ceee4418702a63d510c591ad9a01",
+  "counts": [
+    {
+      "tableId": 841,
+      "namedCandidates": 8
+    },
+    {
+      "tableId": 847,
+      "namedCandidates": 1002
+    }
+  ],
+  "independentProspects": 8,
+  "checkedRef": {
+    "tableId": 841,
+    "rowId": 15
+  },
+  "checks": [
+    "Complete populated-source snapshot and database binding verified",
+    "Named prospects outside RHIE_Companies were retrieved",
+    "Unverified lead phone does not authorize automatic linking",
+    "Exact non-Companies source record read with separate contact evidence; available scraped phone retained",
+    "Explicit service/opportunity/reply research reads verified for an existing company",
+    "Provider requests were GET-only and successful"
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/database/tables/all-tables/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/841/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/841/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/tables/all-tables/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/841/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/841/15/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/tables/all-tables/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/54/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/847/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/847/54/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/851/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/851/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/fields/table/854/",
+      "http": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/database/rows/table/854/",
+      "http": 200
+    }
+  ],
+  "mutations": 0
+}

@@ -1,0 +1,10 @@
+{
+  "observedAt": "2026-11-05T23:01:10.727Z",
+  "scope": "Actual component/local Chromium with mocked actions. Observation retained from the recorded tool result after a later rerun replaced the original result file.",
+  "checks": [
+    "One primary Refresh button"
+  ],
+  "errors": [],
+  "passed": false,
+  "failure": "Timed out waiting for candidate radios because the initial helper had not opened the search fixture. Corrected helper explicitly opens company-match review before searching."
+}

@@ -1,0 +1,16 @@
+{
+  "observedAt": "2026-11-05T23:19:22.075Z",
+  "scope": "Actual React component, local Chromium, synthetic records and mocked actions only. No hosted sign-in or provider mutation.",
+  "checks": [
+    "One primary Refresh button",
+    "Candidates from different tables display their sources",
+    "Same row number in different tables still requires replacement confirmation",
+    "Keyboard Refresh forwards exact table, row and explicit confirmation",
+    "Source provenance follows saved selection",
+    "Scraped source phone remains visible with unverified-type labeling",
+    "375px mobile layout has no horizontal overflow",
+    "Read-only viewer has no Refresh"
+  ],
+  "errors": [],
+  "passed": true
+}

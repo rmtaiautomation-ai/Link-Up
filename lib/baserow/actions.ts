@@ -8,12 +8,14 @@ import { BaserowClient,BaserowError,baserowConfigFromEnvironment,reviewedBaserow
 import { normalizeCompanyName,matchBaserowCompany,COMPANY_MATCH_POLICY,type CompanySnapshot,type CompanyMatchInput } from "./matching";
 import { buildBaserowImport } from "./worker";
 import { readCompanyIdentifiers,type CompanyIdentifiers } from "@/lib/calcom/company";
+import { StagingBaserowClient,reviewedStagingSchemaHash } from "./staging-client";
+import { matchStagingCompany,sourceEvidenceSchema,STAGING_TABLE_NAMES,type SourceRef,type StagingSnapshot } from "./staging";
 import { BASEROW_MAPPING_VERSION } from "./schema";
 import { COMPANY_OVERRIDE_FIELDS,companyImportFields,effectiveCompanyFields,validCompanyOverrides,type CompanyField,type CompanyImport } from "./model";
 import type { CompanyResearchView,CompanyCandidatePreview,CompanyRefreshData,ResearchResult } from "./display";
 const enabled=()=>process.env.BASEROW_CRM_ENABLED==="true";
 const id=z.uuid(),revision=z.number().int().nonnegative().safe();
-const requestSchema=z.object({token:id,orgId:id,revision:z.coerce.number().int().nonnegative().safe(),sourceId:id,sourceRevision:z.coerce.number().int().positive().safe(),
+const requestSchema=z.object({coverageVersion:z.number().int().optional(),coverageSchemaHash:z.string().nullable().optional(),rowTableId:z.number().int().optional(),token:id,orgId:id,revision:z.coerce.number().int().nonnegative().safe(),sourceId:id,sourceRevision:z.coerce.number().int().positive().safe(),
   companyId:id.nullable(),companyRevision:z.coerce.number().int().positive().safe().nullable(),rowId:z.number().int().positive().safe().nullable(),
   origin:z.string(),databaseId:z.number(),tableId:z.number(),mappingVersion:z.number(),schemaHash:z.string().nullable()});
 function errorMessage(error:unknown) {
@@ -42,21 +44,26 @@ async function begin(clientId:string,kind:"search"|"select"|"refresh",expectedRe
   // Do not send the credential to a database-selected/unreviewed host.
   if(context.origin!==config.origin||context.databaseId!==config.databaseId||context.tableId!==config.tableId||
     context.mappingVersion!==BASEROW_MAPPING_VERSION||context.schemaHash!==reviewedBaserowSchemaHash())throw new BaserowError("configuration");
-  return {context,config,adapter:new BaserowClient(config),admin:createAdminClient()};
+  if(context.coverageVersion===2&&context.coverageSchemaHash!==reviewedStagingSchemaHash())throw new BaserowError("configuration");
+  const contact=context.coverageVersion===2?await db.from("clients").select("email").eq("id",clientId).eq("org_id",orgId).single():null;
+  if(contact?.error)throw new Error("Contact unavailable");
+  return {context,config,contactEmail:contact?.data?.email as string|undefined,adapter:new BaserowClient(config),staging:context.coverageVersion===2?new StagingBaserowClient(config):null,admin:createAdminClient()};
 }
 type ManualContext=Awaited<ReturnType<typeof begin>>;
 async function finish(clientId:string,work:ManualContext,imported:ReturnType<typeof buildBaserowImport>|null,replace=false,error:string|null=null) {
   const result=await work.admin.rpc("finish_crm_baserow_manual",{p_client_id:clientId,p_token:work.context.token,p_import:imported,p_replace:replace,p_error:error});
   if(result.error||result.data!==(error?"failed":"completed"))throw new Error("State or access changed");
 }
-async function importSelectedCompany(clientId:string,work:ManualContext,selected:number,confirmReplace:boolean,proof?:{input:CompanyMatchInput;snapshot:CompanySnapshot;method:string}) {
-  const observed=await work.admin.rpc("read_crm_baserow_company_revision",{p_org_id:work.config.orgId,p_source_id:work.context.sourceId,p_row_id:selected});
+async function importSelectedCompany(clientId:string,work:ManualContext,selected:number,confirmReplace:boolean,proof?:{input:CompanyMatchInput;snapshot:CompanySnapshot;method:string},tableId:number=847,stagingProof?:{input:CompanyMatchInput;snapshot:StagingSnapshot;method:string}) {
+  const observed=await work.admin.rpc(work.staging?"read_crm_baserow_company_revision_ref":"read_crm_baserow_company_revision",{p_org_id:work.config.orgId,p_source_id:work.context.sourceId,p_row_id:selected,...(work.staging?{p_table_id:tableId}:{})});
   const version=z.coerce.number().int().nonnegative().safe().safeParse(observed.data);
   if(observed.error||!version.success)throw new Error("Unavailable");
-  const row=await work.adapter.companyById(work.config.orgId,selected);
+  if(!work.staging&&tableId!==847)throw new BaserowError("configuration");
+  const row=work.staging?await work.staging.byRef(work.config.orgId,{tableId:tableId as SourceRef["tableId"],rowId:selected}):await work.adapter.companyById(work.config.orgId,selected);
+  if(stagingProof){const verified=matchStagingCompany(stagingProof.input,{...stagingProof.snapshot,candidates:stagingProof.snapshot.candidates.map(c=>c.tableId===tableId&&c.id===selected?{...c,name:row.name,phones:row.phone?[row.phone]:[],city:row.city,region:row.region,country:row.country,archived:row.archived}:c)});if(verified.status!=="linked"||verified.ref.tableId!==tableId||verified.ref.rowId!==selected||verified.method!==stagingProof.method)throw new BaserowError("incomplete");}
   if(row.id!==selected)throw new BaserowError("invalid_response");
   if(proof){const verified=matchBaserowCompany(proof.input,{...proof.snapshot,candidates:proof.snapshot.candidates.map(c=>c.id===selected?{...c,name:row.name,phones:row.phone?[row.phone]:[],city:row.city,region:row.region,country:row.country,archived:row.archived}:c)},proof.snapshot.scope);if(verified.status!=="linked"||verified.candidateId!==selected||verified.method!==proof.method)throw new BaserowError("incomplete");}
-  const [contacts,outreach,activities]=await Promise.all([work.adapter.relatedRows(work.config.orgId,"contacts",selected),
+  const [contacts,outreach,activities]=tableId!==847?[[],[],[]]:await Promise.all([work.adapter.relatedRows(work.config.orgId,"contacts",selected),
     work.adapter.relatedRows(work.config.orgId,"outreach",selected),work.adapter.relatedRows(work.config.orgId,"activities",selected)]);
   await finish(clientId,work,buildBaserowImport(row,version.data,{contacts,outreach,activities}),confirmReplace);
 }
@@ -66,25 +73,25 @@ export async function findBaserowCompany(clientId:string,query:string,expectedRe
   let work:ManualContext|undefined;
   try{
     work=await begin(clientId,"search",expectedRevision);
-    const snapshot=await work.adapter.companySnapshot(work.config.orgId),needle=normalizeCompanyName(search.data);
+    const snapshot=work.staging?await work.staging.snapshot(work.config.orgId):await work.adapter.companySnapshot(work.config.orgId),needle=normalizeCompanyName(search.data);
     const matches=snapshot.candidates.filter(c=>!c.archived&&normalizeCompanyName(c.name).includes(needle))
       .sort((a,b)=>Number(normalizeCompanyName(b.name)===needle)-Number(normalizeCompanyName(a.name)===needle)||a.name.localeCompare(b.name)||a.id-b.id);
     // Recheck the actor's current permission/revisions after the external read.
     await finish(clientId,work,null);
-    return {ok:true,data:{candidates:matches.slice(0,20).map(c=>({rowId:c.id,name:c.name,phone:c.phones[0]?.slice(0,100)??null,country:c.country?.slice(0,100)??null,city:c.city?.slice(0,300)??null,region:c.region?.slice(0,300)??null})),total:matches.length}};
+    return {ok:true,data:{candidates:matches.slice(0,20).map(c=>({...('tableId' in c?{tableId:Number(c.tableId),sourceName:STAGING_TABLE_NAMES[c.tableId as SourceRef['tableId']]}:{}),rowId:c.id,name:c.name,phone:c.phones[0]?.slice(0,100)??null,country:c.country?.slice(0,100)??null,city:c.city?.slice(0,300)??null,region:c.region?.slice(0,300)??null})),total:matches.length}};
   }catch(error){if(work){try{await finish(clientId,work,null,false,error instanceof BaserowError?error.code:"request_failed");}catch{}}
     return {ok:false,error:errorMessage(error)};}
 }
-export async function importBaserowCompany(clientId:string,kind:"select"|"refresh",rowId:number|null,expectedRevision:number,confirmReplace=false):Promise<ResearchResult<null>> {
-  if(!["select","refresh"].includes(kind)||!z.boolean().safeParse(confirmReplace).success||kind==="select"&&!z.number().int().positive().safe().safeParse(rowId).success)
+export async function importBaserowCompany(clientId:string,kind:"select"|"refresh",rowId:number|null,expectedRevision:number,confirmReplace=false,sourceTableId:number=847):Promise<ResearchResult<null>> {
+  if(![847,841].includes(sourceTableId)||!["select","refresh"].includes(kind)||!z.boolean().safeParse(confirmReplace).success||kind==="select"&&!z.number().int().positive().safe().safeParse(rowId).success)
     return {ok:false,error:"Choose a valid company."};
   let work:ManualContext|undefined;
   try{
     work=await begin(clientId,kind,expectedRevision);
     const selected=kind==="refresh"?work.context.rowId:rowId;
     if(!selected)throw new Error("No saved company");
-    if(kind==="select"&&work.context.rowId&&work.context.rowId!==selected&&!confirmReplace)throw new Error("Confirm replacement");
-    await importSelectedCompany(clientId,work,selected,confirmReplace);
+    if(kind==="select"&&work.context.rowId&&(work.context.rowId!==selected||(work.context.rowTableId??847)!==sourceTableId)&&!confirmReplace)throw new Error("Confirm replacement");
+    await importSelectedCompany(clientId,work,selected,confirmReplace,undefined,kind==="refresh"?work.context.rowTableId??847:sourceTableId);
     revalidatePath(`/meetings/clients/${clientId}`);return {ok:true,data:null};
   }catch(error){if(work){try{await finish(clientId,work,null,false,error instanceof BaserowError?error.code:"request_failed");}catch{}}
     return {ok:false,error:errorMessage(error)};}
@@ -93,9 +100,9 @@ export async function importBaserowCompany(clientId:string,kind:"select"|"refres
  * link), then queue its profile using the newly saved revision. Each publication
  * retains the existing actor, tenant, reservation, revision and lease guards.
  */
-export async function refreshCompanyResearch(clientId:string,expectedRevision:number,options:{search?:string;rowId?:number;confirmReplace?:boolean;companyPhone?:string|null;companyCity?:string|null;companyRegion?:string|null;companyCountry?:string|null}={}):Promise<ResearchResult<CompanyRefreshData>> {
-  const input=z.object({search:z.string().trim().min(2).max(300).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)).optional(),
-    rowId:z.number().int().positive().safe().optional(),confirmReplace:z.boolean().optional(),companyPhone:z.string().max(100).nullable().optional(),companyCity:z.string().max(300).nullable().optional(),companyRegion:z.string().max(300).nullable().optional(),companyCountry:z.string().max(100).nullable().optional()}).strict().safeParse(options);
+export async function refreshCompanyResearch(clientId:string,expectedRevision:number,options:{search?:string;tableId?:number;rowId?:number;confirmReplace?:boolean;companyPhone?:string|null;companyCity?:string|null;companyRegion?:string|null;companyCountry?:string|null}={}):Promise<ResearchResult<CompanyRefreshData>> {
+  const input=z.object({search:z.string().trim().max(300).refine(v=>v.length===0||v.length>=2).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)).optional(),
+    tableId:z.union([z.literal(847),z.literal(841)]).optional(),rowId:z.number().int().positive().safe().optional(),confirmReplace:z.boolean().optional(),companyPhone:z.string().max(100).nullable().optional(),companyCity:z.string().max(300).nullable().optional(),companyRegion:z.string().max(300).nullable().optional(),companyCountry:z.string().max(100).nullable().optional()}).strict().safeParse(options);
   if(!id.safeParse(clientId).success||!revision.safeParse(expectedRevision).success||!input.success)return {ok:false,error:"Reload the record and choose a valid company."};
   let work:ManualContext|undefined;
   try {
@@ -103,7 +110,8 @@ export async function refreshCompanyResearch(clientId:string,expectedRevision:nu
     if(!current?.canManage||current.revision!==expectedRevision)throw new Error("Access or company changed");
     const review=Boolean(current.bookingReviewRequired||current.matchStatus==="review_required"||current.rowId&&input.data.search!==undefined);
     const selecting=!current.rowId||review||input.data.rowId!==undefined;
-    if(input.data.rowId!==undefined&&current.rowId&&input.data.rowId!==current.rowId&&!input.data.confirmReplace)
+    if(input.data.tableId!==undefined&&input.data.rowId===undefined)return {ok:false,error:"Choose a source record."};
+    if(input.data.rowId!==undefined&&current.rowId&&(input.data.rowId!==current.rowId||(input.data.tableId??847)!==(current.tableId??847))&&!input.data.confirmReplace)
       return {ok:false,error:"Confirm the company replacement before refreshing."};
     const query=input.data.search??current.bookingCompanyName??current.fields.company_name??current.imported.company_name??"";
     const defaults=normalizeCompanyName(query)===normalizeCompanyName(current.bookingCompanyName??"")?current.verification??{}:{};
@@ -113,9 +121,19 @@ export async function refreshCompanyResearch(clientId:string,expectedRevision:nu
     const issues={...defaults.issues};for(const k of Object.keys(provided))delete issues[k as keyof typeof issues];Object.assign(issues,readCompanyIdentifiers(provided).issues);if(Object.keys(issues).length)answers.issues=issues;else delete answers.issues;
     const matchInput:CompanyMatchInput={companyName:query,companyPhone:answers.companyPhone,companyCity:answers.companyCity,companyRegion:answers.companyRegion,companyCountry:answers.companyCountry};
     const verification={...answers,companyName:query,policyVersion:COMPANY_MATCH_POLICY,selectionMode:!selecting?"refresh":input.data.rowId!==undefined?"explicit":"automatic"};
-    work=await begin(clientId,selecting?"select":"refresh",expectedRevision,verification);
+    work=await begin(clientId,selecting?"select":"refresh",expectedRevision,query.trim()?verification:undefined);
     let proof:{input:CompanyMatchInput;snapshot:CompanySnapshot;method:string}|undefined;
     let selected=selecting?input.data.rowId:work.context.rowId??undefined;
+    let tableId=selecting?input.data.tableId??847:work.context.rowTableId??847;
+    let stagingProof:{input:CompanyMatchInput;snapshot:StagingSnapshot;method:string}|undefined;
+    if(work.staging&&selected===undefined){
+      const snapshot=await work.staging.snapshot(work.config.orgId),matched=query.trim()?matchStagingCompany(matchInput,snapshot):{status:"not_matched" as const,candidates:[]};
+      if(matched.status==="pending")throw new BaserowError("incomplete");
+      if(matched.status==="linked"&&!review&&!answers.issue&&!Object.keys(answers.issues??{}).some(k=>k!=="companyEmail")){selected=matched.ref.rowId;tableId=matched.ref.tableId;stagingProof={input:matchInput,snapshot,method:matched.method};}
+      else{const needle=normalizeCompanyName(query),available=snapshot.candidates.filter(c=>!c.archived),exact=available.filter(c=>normalizeCompanyName(c.name)===needle),matches=exact.length?exact:needle?available.filter(c=>normalizeCompanyName(c.name).includes(needle)):[];
+        if(!matches.length&&work.contactEmail)matches.push(...await work.staging.contactCandidates(work.config.orgId,work.contactEmail,snapshot));
+        await finish(clientId,work,null);return {ok:true,data:{state:matches.length?"review_required":"not_matched",view:current,total:matches.length,candidates:matches.slice(0,20).map(c=>({tableId:c.tableId,sourceName:STAGING_TABLE_NAMES[c.tableId],rowId:c.id,name:c.name,phone:c.phones[0]??null,country:c.country,city:c.city,region:c.region})),message:matches.length?"Review the source and company details, select the correct record, then click Refresh. Lead-table phones and contact-email associations do not verify company identity.":"No matching company found in the supported staging tables."}};}
+    }
     if(selected===undefined) {
       const needle=normalizeCompanyName(query);
       if(!needle)throw new Error("Company name required");
@@ -135,17 +153,17 @@ export async function refreshCompanyResearch(clientId:string,expectedRevision:nu
           message:matches.length?"Company verification needs review. Check the business phone and location, or select the correct company, then click Refresh.":"No matching company found. Check the company name and click Refresh."}};
       }
     }
-    if(!selecting&&selected!==work.context.rowId)throw new Error("Linked company changed");
-    await importSelectedCompany(clientId,work,selected,Boolean(input.data.confirmReplace),proof);
+    if(!selecting&&(selected!==work.context.rowId||tableId!==(work.context.rowTableId??847)))throw new Error("Linked company changed");
+    await importSelectedCompany(clientId,work,selected,Boolean(input.data.confirmReplace),proof,tableId,stagingProof);
     const saved=await getCompanyResearch(clientId);
-    if(!saved?.canManage||saved.rowId!==selected)throw new Error("Access or company changed");
+    if(!saved?.canManage||saved.rowId!==selected||(saved.tableId??847)!==tableId)throw new Error("Access or company changed");
     revalidatePath(`/meetings/clients/${clientId}`);
     if(!saved.profileRefreshEnabled)return {ok:true,data:{state:"partial",view:saved,message:"Company details updated. Company profile refresh is disabled."}};
     // Read the revision after source import; never reuse the pre-import revision.
     const queued=await refreshCompanyProfile(clientId,saved.revision);
     if(!queued.ok)return {ok:true,data:{state:"partial",view:saved,message:"Company details updated, but the profile refresh could not start. Wait briefly and click Refresh to retry."}};
     const refreshed=await getCompanyResearch(clientId);
-    if(!refreshed?.canManage||refreshed.rowId!==selected||refreshed.revision!==saved.revision)throw new Error("Access or company changed");
+    if(!refreshed?.canManage||refreshed.rowId!==selected||(refreshed.tableId??847)!==tableId||refreshed.revision!==saved.revision)throw new Error("Access or company changed");
     const state=refreshed.profileStatus==="pending"?"pending":refreshed.profileStatus==="current"?"complete":"partial";
     return {ok:true,data:{state,view:refreshed,message:state==="pending"?"Company details updated. Updating company profile…":state==="complete"?
       "Company details and profile refreshed. Your corrections were kept.":"Company details updated. The profile could not be refreshed; saved information was retained."}};
@@ -177,7 +195,7 @@ export async function getCompanyResearch(clientId:string):Promise<CompanyResearc
     .select("revision,company_id,match_status,field_overrides,booking_review_required").eq("client_id",clientId).eq("org_id",orgId).maybeSingle()]);
   if(link.error||permission.error)return null;
   const profile=link.data?.company_id?await db.from("crm_company_profiles")
-    .select("source_row_id,imported_company_name,imported_company_phone,imported_research_email,imported_owner_first_name,imported_owner_last_name,imported_city,imported_region,imported_country,imported_website_url,imported_about_text,imported_prepared_summary,profile_summary,profile_status,profile_source_url,profile_source_urls,profile_source_kind,profile_excerpt_kind,profile_retrieved_at,profile_attempted_at,profile_error_code,sync_status,last_synced_at,imported_contacts,imported_outreach,imported_activities")
+    .select("source_table_id,imported_extra,source_row_id,imported_company_name,imported_company_phone,imported_research_email,imported_owner_first_name,imported_owner_last_name,imported_city,imported_region,imported_country,imported_website_url,imported_about_text,imported_prepared_summary,profile_summary,profile_status,profile_source_url,profile_source_urls,profile_source_kind,profile_excerpt_kind,profile_retrieved_at,profile_attempted_at,profile_error_code,sync_status,last_synced_at,imported_contacts,imported_outreach,imported_activities")
     .eq("id",link.data.company_id).eq("org_id",orgId).maybeSingle():null;
   if(profile?.error)return null;
   let verification:CompanyIdentifiers|undefined;
@@ -193,14 +211,18 @@ export async function getCompanyResearch(clientId:string):Promise<CompanyResearc
   const collection=(value:unknown)=>Array.isArray(value)?value.filter((r):r is {id:number;fields:Record<string,unknown>}=>Boolean(r&&typeof r==="object"&&Number.isSafeInteger(r.id)&&r.fields&&typeof r.fields==="object")):[];
   const text=(fields:Record<string,unknown>,key:number)=>typeof fields[`field_${key}`]==="string"?(fields[`field_${key}`] as string).slice(0,20000):null;
   const contacts=collection(p?.imported_contacts),outreach=collection(p?.imported_outreach),activities=collection(p?.imported_activities);
-  return {revision:Number(link.data?.revision??0),rowId:p?.source_row_id??null,bookingCompanyName:client.data.company_name??null,verification,matchStatus:link.data?.match_status??"not_started",syncStatus:p?.sync_status??null,
+  const evidence=sourceEvidenceSchema.safeParse(p?.imported_extra?.evidence??[]);
+  const tableId=p?.source_table_id??847;
+  const contact=z.object({firstName:z.string().max(300).nullable(),lastName:z.string().max(300).nullable(),title:z.string().max(300).nullable(),email:z.string().max(320).nullable(),phone:z.string().max(100).nullable()}).safeParse(p?.imported_extra?.sourceContact);
+  const leadContacts=tableId!==847&&contact.success?[{id:p!.source_row_id,name:[contact.data.firstName,contact.data.lastName].filter(Boolean).join(" "),title:contact.data.title,email:contact.data.email,phone:contact.data.phone,suppressed:false}]:[];
+  return {sourcePhone:tableId!==847&&contact.success?contact.data.phone:null,evidence:evidence.success?evidence.data:[],evidenceTruncated:p?.imported_extra?.evidenceTruncated===true,tableId,sourceName:STAGING_TABLE_NAMES[tableId as SourceRef["tableId"]]??"Baserow",sourceLocationHint:typeof p?.imported_extra?.sourceLocationHint==="string"?p.imported_extra.sourceLocationHint:null,revision:Number(link.data?.revision??0),rowId:p?.source_row_id??null,bookingCompanyName:client.data.company_name??null,verification,matchStatus:link.data?.match_status??"not_started",syncStatus:p?.sync_status??null,
     profileStatus:p?.profile_status??null,bookingReviewRequired:link.data?.booking_review_required===true,lastSyncedAt:p?.last_synced_at??null,canManage:permission.data===true&&!client.data.is_archived,
     profileRefreshEnabled:process.env.BASEROW_PROFILES_ENABLED==="true",profileSourceKind:p?.profile_source_kind??null,profileExcerptKind:p?.profile_excerpt_kind??null,
     profileSourceUrls:Array.isArray(p?.profile_source_urls)?p.profile_source_urls.filter((v:unknown):v is string=>typeof v==="string").slice(0,3):[],
     profileRetrievedAt:p?.profile_retrieved_at??null,profileAttemptedAt:p?.profile_attempted_at??null,profileError:p?.profile_error_code??null,
     fields:effectiveCompanyFields(imported,overrides),imported,overrides,researchEmail:p?.imported_research_email??null,preparedSummary:p?.imported_prepared_summary??null,
-    contacts:contacts.slice(0,50).map(r=>({id:r.id,name:text(r.fields,8246)??[text(r.fields,8249),text(r.fields,8250)].filter(Boolean).join(" "),title:text(r.fields,8251),email:text(r.fields,8252),phone:text(r.fields,8254),suppressed:r.fields.field_8324===true})),
+    contacts:[...leadContacts,...contacts.slice(0,50).map(r=>({id:r.id,name:text(r.fields,8246)??[text(r.fields,8249),text(r.fields,8250)].filter(Boolean).join(" "),title:text(r.fields,8251),email:text(r.fields,8252),phone:text(r.fields,8254),suppressed:r.fields.field_8324===true}))],
     outreach:outreach.slice(0,50).map(r=>({id:r.id,offer:text(r.fields,8212),sequence:text(r.fields,8213),status:text(r.fields,8241),route:text(r.fields,8329),sentAt:text(r.fields,8490),sendStatus:text(r.fields,8492)})),
     activities:activities.slice(0,50).map(r=>({id:r.id,date:text(r.fields,8202),type:text(r.fields,8240),description:text(r.fields,8205)})),
-    counts:{contacts:contacts.length,outreach:outreach.length,activities:activities.length},truncated:[contacts,outreach,activities].some(r=>r.length>50)};
+    counts:{contacts:contacts.length+leadContacts.length,outreach:outreach.length,activities:activities.length},truncated:[contacts,outreach,activities].some(r=>r.length>50)};
 }
