@@ -2,7 +2,7 @@
 
 Prepared November 6, 2026, Asia/Manila.
 
-**Status: Phases 1–5 are prepared locally; Phase 6 local checks pass. Phase 7 hosted schema installation is verified; isolated Preview/release/acceptance and Phase 8 final completion report remain pending. Rommel authorized all eight phases and asked to leave SQL Editor changes until later. Application changes have not yet been pushed or deployed; expanded coverage remains inactive.**
+**Status: Phases 1–8 are complete in the recorded scope. Preview and actual Production booking/scheduler/browser/lifecycle acceptance and cleanup passed. The claim-isolation regression is corrected and its earlier failures retained. Coverage version 2 is active; final email and evidence handoff are saved. Horace approval is pending.**
 
 ## November 6 decisions and current handoff
 

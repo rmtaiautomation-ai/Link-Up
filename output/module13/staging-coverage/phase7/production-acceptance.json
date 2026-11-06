@@ -1,0 +1,352 @@
+{
+  "observedAt": "2026-11-06T01:59:38.693Z",
+  "sha": "7342f207828df11142fa222e46aafa2836acca8f",
+  "run": "ad0b8a7b3d",
+  "base": "https://robots-helper-two.vercel.app",
+  "scope": "Controlled actual Cal.com booking and signed automatic webhook; actual minute-scheduled staging lookup/profile processing; normal Production QA browser actions, reschedule/cancel and scoped cleanup. No manual Production Baserow or Daily worker HTTP dispatch.",
+  "source": {
+    "databaseId": 263,
+    "anchorTableId": 847,
+    "coverageVersion": 2,
+    "coverageHash": "a8f3494d3dccb604644aedc39c6b513844e9ceee4418702a63d510c591ad9a01",
+    "matchingPolicy": "company-name-phone-city-v1",
+    "startsAt": "2026-10-30T16:26:57.633+00:00",
+    "revision": 4
+  },
+  "checks": [
+    {
+      "name": "Production preactivation fixture uses only fresh labeled QA resources",
+      "passed": true,
+      "at": "2026-11-06T01:33:09.781Z"
+    },
+    {
+      "name": "Compatible Production deployment accepts normal QA sign-in",
+      "passed": true,
+      "at": "2026-11-06T01:49:06.316Z"
+    },
+    {
+      "name": "Compatible Production preserves one authorized Refresh with expansion inactive",
+      "passed": true,
+      "at": "2026-11-06T01:49:11.552Z"
+    },
+    {
+      "name": "Version-1 Companies selection and actual scheduled profile refresh still work",
+      "passed": true,
+      "at": "2026-11-06T01:50:10.192Z",
+      "scope": "Existing coverage version 1, actual minute scheduler. No manual production worker dispatch.",
+      "summaryCharacters": 1036
+    },
+    {
+      "name": "Production website remains visible after scheduled completion",
+      "passed": true,
+      "at": "2026-11-06T01:50:15.699Z"
+    },
+    {
+      "name": "Checked Production document has no backend credential values or uncaught errors",
+      "passed": true,
+      "at": "2026-11-06T01:50:15.711Z"
+    },
+    {
+      "name": "Fresh hidden acceptance event uses the authorized Cal.com account",
+      "passed": true,
+      "at": "2026-11-06T01:50:59.405Z",
+      "eventId": 7799842
+    },
+    {
+      "name": "Prepared event-only delivery and Solar-only source without booking a prospect",
+      "passed": true,
+      "at": "2026-11-06T01:51:00.124Z"
+    },
+    {
+      "name": "Real Cal.com booking accepted only for the operator-controlled attendee",
+      "passed": true,
+      "at": "2026-11-06T01:52:57.292Z",
+      "eventId": 7799842,
+      "bookingUidHash": "82b008786b122a468ab09ed6395614a33062bfe238cac9c18aed89ef4afd37f8"
+    },
+    {
+      "name": "Automatic signed booking delivery creates one appointment with the fresh mapped team",
+      "passed": true,
+      "at": "2026-11-06T01:53:39.702Z",
+      "meetingId": "2dba30f0-724c-489c-8fce-1adfccfec432",
+      "clientId": "14b765ac-c84e-471f-83d8-7481146b122c"
+    },
+    {
+      "name": "Attendee email remains separate and an unknown business phone is left unknown",
+      "passed": true,
+      "at": "2026-11-06T01:53:40.081Z"
+    },
+    {
+      "name": "Actual minute scheduler searches beyond Companies and sends Solar-only prospect to review",
+      "passed": true,
+      "at": "2026-11-06T01:54:12.145Z",
+      "scope": "Actual Cal.com signed delivery and automatic database schedule; no manual worker HTTP dispatch."
+    },
+    {
+      "name": "Expanded Production acceptance uses normal QA password sign-in",
+      "passed": true,
+      "at": "2026-11-06T01:54:38.243Z"
+    },
+    {
+      "name": "Expanded panel keeps one primary Refresh and shows review for uncertain phone",
+      "passed": true,
+      "at": "2026-11-06T01:54:43.790Z"
+    },
+    {
+      "name": "Manual review identifies the Solar source rather than guessing Companies",
+      "passed": true,
+      "at": "2026-11-06T01:54:55.238Z"
+    },
+    {
+      "name": "Single Refresh selection imports exact Solar table and row through Production",
+      "passed": true,
+      "at": "2026-11-06T01:56:12.588Z"
+    },
+    {
+      "name": "Production retains scraped contact names email and phone without overwriting booking identity",
+      "passed": true,
+      "at": "2026-11-06T01:56:12.588Z"
+    },
+    {
+      "name": "Source phone and table provenance are visible",
+      "passed": true,
+      "at": "2026-11-06T01:56:12.595Z"
+    },
+    {
+      "name": "Actual scheduled Solar profile includes sourced text and retrieval date",
+      "passed": true,
+      "at": "2026-11-06T01:56:12.595Z",
+      "summaryCharacters": 672,
+      "sourceCount": 2
+    },
+    {
+      "name": "Production correction persists: city",
+      "passed": true,
+      "at": "2026-11-06T01:56:16.943Z"
+    },
+    {
+      "name": "Production correction persists: company_phone",
+      "passed": true,
+      "at": "2026-11-06T01:56:24.393Z"
+    },
+    {
+      "name": "Exact linked Solar Refresh and scheduled profile retain corrections and an intentional blank",
+      "passed": true,
+      "at": "2026-11-06T01:57:10.175Z"
+    },
+    {
+      "name": "Production read-only user sees saved research without Refresh",
+      "passed": true,
+      "at": "2026-11-06T01:57:18.563Z"
+    },
+    {
+      "name": "Server denies a direct manual refresh from the read-only user",
+      "passed": true,
+      "at": "2026-11-06T01:57:19.051Z"
+    },
+    {
+      "name": "Expanded Production research fits a 375px viewport",
+      "passed": true,
+      "at": "2026-11-06T01:57:19.067Z"
+    },
+    {
+      "name": "Checked Production document has no backend credentials or uncaught application errors",
+      "passed": true,
+      "at": "2026-11-06T01:57:19.104Z"
+    },
+    {
+      "name": "Real reschedule preserves appointment identity contact and QA team",
+      "passed": true,
+      "at": "2026-11-06T01:57:52.276Z"
+    },
+    {
+      "name": "Reschedule retains exact Solar link corrections and optional company answer",
+      "passed": true,
+      "at": "2026-11-06T01:57:52.843Z"
+    },
+    {
+      "name": "Real cancellation reaches the original CRM appointment",
+      "passed": true,
+      "at": "2026-11-06T01:58:33.810Z"
+    },
+    {
+      "name": "Cancellation retains Solar company research and corrections",
+      "passed": true,
+      "at": "2026-11-06T01:58:34.240Z"
+    },
+    {
+      "name": "Cancelled QA Daily generation is retired and absent from provider",
+      "passed": true,
+      "at": "2026-11-06T01:58:35.719Z",
+      "generation": 1,
+      "http": 404
+    }
+  ],
+  "checkCount": 31,
+  "profileOutcome": {
+    "status": "current",
+    "errorCode": null,
+    "summaryCharacters": 672,
+    "sourceCount": 2
+  },
+  "preview": "Isolated Preview checks recorded separately; synthetic SQL booking there is not counted as a real Cal.com booking.",
+  "sourceRefsTested": [
+    {
+      "tableId": 847,
+      "rowId": 54
+    },
+    {
+      "tableId": 841,
+      "rowId": 15
+    }
+  ],
+  "cleanup": {
+    "freshClientsArchived": 2,
+    "temporaryMembershipsSuspended": 2,
+    "bookingCancelled": true,
+    "temporaryEventAndHookRemoved": true,
+    "temporaryMappingRemoved": true,
+    "dailyGenerationAbsent": true,
+    "pendingQaJobs": 0,
+    "labeledHistoryRetained": true
+  },
+  "schedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-06T01:59:00.236858+00:00",
+    "lastRunStartedAt": "2026-11-06T01:59:00.18016+00:00"
+  },
+  "dailySchedule": {
+    "active": true,
+    "schedule": "* * * * *",
+    "configured": true,
+    "lastRunStatus": "succeeded",
+    "lastRunEndedAt": "2026-11-06T01:59:00.208411+00:00",
+    "lastRunStartedAt": "2026-11-06T01:59:00.182492+00:00"
+  },
+  "dailyHealth": [
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64282,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:59:00.18269+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64277,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:58:00.232027+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64274,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:57:00.283881+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64269,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:56:00.251523+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64267,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:55:00.1616+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64261,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:54:00.40808+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64258,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:53:00.070075+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64255,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:52:00.125159+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64250,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:51:00.070103+00:00"
+    },
+    {
+      "state": "completed",
+      "counts": {
+        "checked": 0,
+        "pending": 0,
+        "retired": 0
+      },
+      "requestId": 64245,
+      "httpStatus": 200,
+      "dispatchedAt": "2026-11-06T01:50:00.211189+00:00"
+    }
+  ],
+  "protectedHistoryUnchanged": true,
+  "protectedTablesCompared": 14,
+  "initialFailedProductionCheckRetained": "Version-1 Companies selection and actual scheduled profile refresh still work",
+  "browserAttempts": [],
+  "limits": [
+    "Shared-name/cross-table same-number conflicts have local SQL/component evidence; no suitable live source pair was established.",
+    "No deliberate live vendor outage, bulk backfill, new full media/inbox audit or database switch.",
+    "Unknown scraped phone types remain source evidence and require manual selection; email is optional.",
+    "Empty or placeholder prospect tables remain inactive until useful data and field meanings are reviewed."
+  ],
+  "passed": true
+}

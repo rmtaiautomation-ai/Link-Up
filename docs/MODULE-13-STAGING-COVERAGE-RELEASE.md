@@ -1,10 +1,9 @@
 # Staging table coverage — release handoff
 
-November 6, 2026, Asia/Manila. **Prepared locally; not released.**
+November 6, 2026, Asia/Manila. **Deployed, activated and verified in controlled acceptance; QA cleanup complete. Horace approval pending.**
 
 Rommel authorized Phases 1–8 and asked to leave SQL Editor/operator changes until
-later. The operator has now installed the migration and its read-only verification passed. No expanded source activation, app push or deployment has occurred.
-The current application remains on its existing company-table lookup.
+later. The operator installed the coverage migration and the follow-up claim-isolation repair. Isolated Preview acceptance/cleanup, fresh compatible Production scheduled checks and guarded activation passed. Verified code is `7342f20`; the source is on coverage version 2, revision 4. Real Cal.com delivery, minute scheduling, Solar-only review/import/profile/refresh, reschedule/cancel and cleanup passed. Results and limits are recorded in `output/module13/staging-coverage/phase8/RESULTS.md`.
 
 ## What is ready
 
@@ -36,6 +35,9 @@ roles and fields. Evidence/status: `output/module13/staging-coverage/STATUS.md`.
 3. Run `supabase/ops/VERIFY_STAGING_TABLE_COVERAGE.sql`. Verify the six columns,
    original source binding/cutoff/policy, inactive expansion, private RPC privileges
    and preserved existing profile references. Do not activate yet.
+   Apply `20261106000200_baserow_profile_claim_isolation.sql` after the coverage
+   migration and verify `VERIFY_BASEROW_PROFILE_CLAIM_ISOLATION.sql`. The booking
+   claim must retain its match/refresh kind filter so profile jobs stay separate.
 4. Deploy the tested compatible code to a controlled Preview that cannot claim
    shared production jobs or publish real clients. Use an isolated QA organization
    and source; the real organization remains version 1. Do not enable production

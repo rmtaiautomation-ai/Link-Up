@@ -1,0 +1,172 @@
+{
+  "observedAt": "2026-11-06T01:31:31.149Z",
+  "sha": "12aba9cbf2acbb9f13b3f91d0b177d6e83ab759c",
+  "branch": "module13-staging-qa",
+  "base": "https://robots-helper-git-module13-staging-qa-ells-projects-d87f5258.vercel.app",
+  "run": "cd713485ab",
+  "scope": "Normal deployed Preview UI, real Baserow GET reads, hosted SQL booking and actual Preview worker HTTP dispatch. No Cal.com vendor booking, scheduled database dispatch or media/email test in this Preview scope.",
+  "checks": [
+    {
+      "name": "Hosted manual reservation returns table-qualified coverage metadata",
+      "passed": true,
+      "at": "2026-11-06T01:24:22.918Z"
+    },
+    {
+      "name": "Preview enrichment worker authenticates and remains inside isolated QA scope",
+      "passed": true,
+      "at": "2026-11-06T01:24:26.523Z"
+    },
+    {
+      "name": "Preview normal password sign-in reaches Dashboard",
+      "passed": true,
+      "at": "2026-11-06T01:29:09.168Z"
+    },
+    {
+      "name": "Preview authorized panel shows one Refresh",
+      "passed": true,
+      "at": "2026-11-06T01:29:12.622Z"
+    },
+    {
+      "name": "Solar-only company is found and requires explicit review",
+      "passed": true,
+      "at": "2026-11-06T01:25:11.209Z"
+    },
+    {
+      "name": "Explicit Solar selection imports exact table and row",
+      "passed": true,
+      "at": "2026-11-06T01:29:13.189Z"
+    },
+    {
+      "name": "Lead contact names email phone and website are retained separately",
+      "passed": true,
+      "at": "2026-11-06T01:29:13.189Z"
+    },
+    {
+      "name": "Scraped phone is visible with its unverified type",
+      "passed": true,
+      "at": "2026-11-06T01:29:13.194Z"
+    },
+    {
+      "name": "Solar profile completes or clearly reports unavailable with saved research kept",
+      "passed": true,
+      "at": "2026-11-06T01:29:19.053Z",
+      "profileStatus": "current",
+      "errorCode": null,
+      "summaryCharacters": 672
+    },
+    {
+      "name": "Preview correction persists: city",
+      "passed": true,
+      "at": "2026-11-06T01:29:19.802Z"
+    },
+    {
+      "name": "Preview correction persists: company_phone",
+      "passed": true,
+      "at": "2026-11-06T01:29:27.964Z"
+    },
+    {
+      "name": "Linked Solar Refresh keeps exact source and corrections including an intentional blank",
+      "passed": true,
+      "at": "2026-11-06T01:29:50.561Z"
+    },
+    {
+      "name": "Cross-table replacement requires explicit confirmation",
+      "passed": true,
+      "at": "2026-11-06T01:30:04.976Z"
+    },
+    {
+      "name": "Confirmed replacement selects exact Companies row and preserves manual corrections",
+      "passed": true,
+      "at": "2026-11-06T01:30:48.202Z"
+    },
+    {
+      "name": "Existing Companies website and sourced profile remain usable",
+      "passed": true,
+      "at": "2026-11-06T01:30:48.202Z",
+      "profileStatus": "current",
+      "summaryCharacters": 1036
+    },
+    {
+      "name": "Linked authenticated reservation returns exact saved table and row",
+      "passed": true,
+      "at": "2026-11-06T01:30:48.712Z"
+    },
+    {
+      "name": "Preview research panel fits mobile viewport",
+      "passed": true,
+      "at": "2026-11-06T01:30:48.916Z"
+    },
+    {
+      "name": "Read-only Preview user can view research without Refresh",
+      "passed": true,
+      "at": "2026-11-06T01:30:59.654Z"
+    },
+    {
+      "name": "Preview browser has no uncaught application errors",
+      "passed": true,
+      "at": "2026-11-06T01:30:59.658Z",
+      "pageErrors": 0
+    }
+  ],
+  "checkCount": 19,
+  "workerRuns": [
+    {
+      "at": "2026-11-06T01:09:42.071Z",
+      "name": "baserow-enrichment",
+      "http": 200,
+      "status": "disabled",
+      "claimed": 0
+    },
+    {
+      "at": "2026-11-06T01:24:26.523Z",
+      "name": "baserow-enrichment",
+      "http": 200,
+      "status": "idle",
+      "claimed": 0
+    },
+    {
+      "at": "2026-11-06T01:27:08.734Z",
+      "name": "baserow-profiles",
+      "http": 200,
+      "status": "completed",
+      "claimed": 1
+    },
+    {
+      "at": "2026-11-06T01:30:40.453Z",
+      "name": "baserow-profiles",
+      "http": 200,
+      "status": "completed",
+      "claimed": 1
+    }
+  ],
+  "cleanupComplete": true,
+  "qaSourceDisabled": true,
+  "qaMembershipsSuspended": true,
+  "syntheticMeetingCancelled": true,
+  "labeledHistoryRetained": true,
+  "pendingQaJobs": 0,
+  "initialAttempts": [
+    {
+      "at": "2026-11-06T01:25:31.930Z",
+      "failure": "Lead contact names email phone and website are retained separately"
+    },
+    {
+      "at": "2026-11-06T01:26:48.029Z",
+      "failure": "locator.waitFor: Timeout 35000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('section').filter({ has: getByRole('heading', { name: 'Company research', exact: true }) }).getByRole('button', { name: 'Refresh', exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "at": "2026-11-06T01:27:54.159Z",
+      "failure": "Preview correction persists: city"
+    }
+  ],
+  "testHelperCorrections": [
+    "Phone assertion corrected from nonexistent imported_phone to imported_company_phone.",
+    "Pending profile changes the Refresh label; harness readiness now accepts that state.",
+    "Correction persistence now waits for actual server completion rather than 1.4 seconds."
+  ],
+  "limitations": [
+    "Same numeric row IDs across tables and duplicate cross-table names are covered in synthetic local SQL/component tests; no suitable live source pair was established.",
+    "Earlier wrong-branch worker disabled check retained; excluded from final passing checks."
+  ],
+  "passed": true
+}

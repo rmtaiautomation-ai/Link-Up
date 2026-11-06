@@ -1,0 +1,11 @@
+{
+  "observedAt": "2026-11-06T02:00:37.392Z",
+  "readyForReview": true,
+  "emailFile": "output/module13/phase9/HORACE_STATUS_EMAIL.md",
+  "copy": "output/module13/staging-coverage/phase8/HORACE_FINAL_STATUS_EMAIL.md",
+  "sourceAcceptance": "output/module13/staging-coverage/phase7/production-acceptance.json",
+  "sourceVersion": 2,
+  "verifiedCode": "7342f207828df11142fa222e46aafa2836acca8f",
+  "horaceApprovalPending": true,
+  "emailSent": false
+}

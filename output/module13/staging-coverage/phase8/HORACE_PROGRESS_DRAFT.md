@@ -1,5 +1,5 @@
-> **PROGRESS DRAFT — not the final completion report.** The expanded coverage is
-> prepared locally. SQL installation, deployment and hosted acceptance are pending.
+> **HISTORICAL PROGRESS DRAFT — superseded.** This text described the pre-release
+> state. The completed November 6 release is in HORACE_FINAL_STATUS_EMAIL.md.
 
 **Subject: Module 13 — Staging Lookup Update**
 

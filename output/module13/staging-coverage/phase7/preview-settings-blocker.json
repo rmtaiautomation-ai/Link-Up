@@ -1,0 +1,20 @@
+{
+  "observedAt": "2026-11-06T01:16:02.207Z",
+  "codeSha": "6ffd31b8100ef0f838e454aacea49db24f9877af",
+  "originalPreviewDeploymentSucceeded": true,
+  "ordinaryQaSignInPassed": true,
+  "originalWorkerStatus": "disabled",
+  "expectedQaSourceWasEnabled": true,
+  "accountVerificationRequiredForExistingVariableEdit": true,
+  "originalRootCause": "Deployment configuration discrepancy; exact protected variable value not inspectable. Branch-specific overrides are a possible cause, not confirmed.",
+  "alternative": {
+    "branch": "module13-staging-qa",
+    "settingCount": 14,
+    "approach": "Ordinary Add Environment Variable with new branch-only scope, only if permitted by the account. No authentication bypass or protected entry changes.",
+    "requiresOperatorImport": true,
+    "workingStatus": "not yet verified"
+  },
+  "qaSourcePaused": true,
+  "productionCoverageVersion": 1,
+  "productionChanged": false
+}

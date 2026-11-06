@@ -1,0 +1,49 @@
+{
+  "observedAt": "2026-11-06T01:51:06.324Z",
+  "sha": "7342f207828df11142fa222e46aafa2836acca8f",
+  "scope": "Compatible Production acceptance while coverage version 1 remains active. Normal QA UI sign-in, exact Companies source refresh, real scheduled authorized profile request and website display; no manual Production worker dispatch.",
+  "sourceCoverageVersion": 1,
+  "repairOperatorReportedAt": "2026-11-06T01:47:55.191Z",
+  "repairBehaviorVerified": true,
+  "scheduledProfileRequestCompleted": true,
+  "checks": [
+    {
+      "name": "Production preactivation fixture uses only fresh labeled QA resources",
+      "passed": true,
+      "at": "2026-11-06T01:33:09.781Z"
+    },
+    {
+      "name": "Compatible Production deployment accepts normal QA sign-in",
+      "passed": true,
+      "at": "2026-11-06T01:49:06.316Z"
+    },
+    {
+      "name": "Compatible Production preserves one authorized Refresh with expansion inactive",
+      "passed": true,
+      "at": "2026-11-06T01:49:11.552Z"
+    },
+    {
+      "name": "Version-1 Companies selection and actual scheduled profile refresh still work",
+      "passed": true,
+      "at": "2026-11-06T01:50:10.192Z",
+      "scope": "Existing coverage version 1, actual minute scheduler. No manual production worker dispatch.",
+      "summaryCharacters": 1036
+    },
+    {
+      "name": "Production website remains visible after scheduled completion",
+      "passed": true,
+      "at": "2026-11-06T01:50:15.699Z"
+    },
+    {
+      "name": "Checked Production document has no backend credential values or uncaught errors",
+      "passed": true,
+      "at": "2026-11-06T01:50:15.711Z"
+    }
+  ],
+  "previousFailedAcceptanceRetained": true,
+  "protectedHistoryUnchanged": true,
+  "pendingCompanyJobs": 0,
+  "activationFile": "output/module13/staging-coverage/phase7/ACTIVATE_VERIFIED_STAGING_COVERAGE.sql",
+  "activationExecuted": false,
+  "passed": true
+}

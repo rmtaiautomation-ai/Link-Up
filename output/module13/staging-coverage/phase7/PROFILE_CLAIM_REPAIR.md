@@ -1,6 +1,6 @@
 # Booking/profile claim isolation correction
 
-November 6, 2026, Asia/Manila. **Corrective SQL prepared; operator execution pending.**
+November 6, 2026, Asia/Manila. **Corrective SQL installed. Fresh scheduled Production refresh passed before activation; expanded acceptance and cleanup later passed.**
 
 The compatible Production check found a regression introduced by the staging
 coverage migration. Replacing `claim_crm_baserow_job` with a reconstructed body

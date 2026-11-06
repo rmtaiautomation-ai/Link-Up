@@ -1,6 +1,6 @@
 # Module 13 staging coverage — implementation contract
 
-Date: November 6, 2026, Asia/Manila. Status: prepared locally; not deployed or activated.
+Date: November 6, 2026, Asia/Manila. Status: deployed and activated; controlled final acceptance/cleanup passed. Code `7342f20` includes the tested booking/profile claim-isolation repair. Horace approval is pending.
 
 ## User direction
 

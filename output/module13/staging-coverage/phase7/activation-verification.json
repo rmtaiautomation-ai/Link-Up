@@ -1,0 +1,14 @@
+{
+  "observedAt": "2026-11-06T01:52:52.515Z",
+  "databaseId": 263,
+  "anchorTable": 847,
+  "coverageVersion": 2,
+  "coverageHash": "a8f3494d3dccb604644aedc39c6b513844e9ceee4418702a63d510c591ad9a01",
+  "sourceRevision": 4,
+  "sourceEnabled": true,
+  "profilesEnabled": true,
+  "cutoff": "2026-10-30T16:26:57.633+00:00",
+  "matchingPolicy": "company-name-phone-city-v1",
+  "protectedCount": 4,
+  "passed": true
+}
