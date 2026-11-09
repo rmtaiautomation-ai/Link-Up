@@ -5,6 +5,7 @@ import type { ClientNote } from "@/lib/clients/types";
 import { addClientNote } from "@/lib/clients/actions";
 import { EditIcon } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { LocalizedTime } from "@/components/ui/LocalizedTime";
 
 export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: ClientNote[] }) {
   const [text, setText] = useState("");
@@ -73,12 +74,12 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
                       iconSize={18}
                     />
                   </div>
-                  <span className="text-xs text-muted font-medium">{new Date(note.createdAt).toLocaleString(undefined, {
+                  <span className="text-xs text-muted font-medium"><LocalizedTime value={note.createdAt} options={{
                     month: "short",
                     day: "numeric",
                     hour: "numeric",
                     minute: "2-digit"
-                  })}</span>
+                  }} /></span>
                 </div>
                 <p className="text-sm text-text font-medium whitespace-pre-wrap leading-relaxed">{note.text}</p>
               </div>

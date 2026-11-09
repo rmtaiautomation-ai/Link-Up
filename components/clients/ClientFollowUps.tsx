@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LocalizedTime } from "@/components/ui/LocalizedTime";
 import type { ClientFollowUp } from "@/lib/clients/types";
 import { addFollowUp, updateFollowUpStatus, updateFollowUpAssignee } from "@/lib/clients/actions";
 import { CheckCircleIcon } from "@/components/icons";
@@ -130,7 +131,7 @@ export function ClientFollowUps({
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-text text-base">{task.title}</div>
                   <div className="text-xs text-muted mt-1.5 flex flex-wrap items-center gap-1.5 font-medium">
-                    <span>Due: {new Date(task.dueDate).toLocaleDateString()} • Assigned to:</span>
+                    <span>Due: <LocalizedTime value={task.dueDate} dateOnly /> • Assigned to:</span>
                     <select
                       disabled={isPending}
                       value={task.assignedToId || ""}

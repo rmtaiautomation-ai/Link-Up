@@ -340,6 +340,7 @@ export function MeetingPageClient({
         onDisconnected={() => { activity.onDisconnected(); void refreshMeeting.current(); }}
         controls={{
           isHost,
+          removeParticipantEndpoint: dailyEndpoint ? `/api/meetings/${meetingId}/participants/remove` : undefined,
           onEndMeeting: async () => {
             const confirmed = await confirmEnd();
             return confirmed;

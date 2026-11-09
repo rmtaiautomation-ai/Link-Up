@@ -195,3 +195,20 @@ test("blocked video autoplay offers manual recovery",async()=>{
   const play=await screen.findByRole("button",{name:"View shared screen"});fireEvent.click(play);
   await waitFor(()=>expect(screen.queryByRole("button",{name:"View shared screen"})).toBeNull());
 });
+
+test("host confirms removing only a remote participant without leaving the audio call",async()=>{
+ state.participants={local:participant("Host",true),remote:participant("Guest",false)};
+ const p=props();render(<DailyAudioRoom {...p} controls={{isHost:true,onEndMeeting:vi.fn(),removeParticipantEndpoint:"/api/meetings/qa/participants/remove"}}/>);await connect();
+ expect(screen.queryByRole("button",{name:"Remove Host"})).toBeNull();
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
+ vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>({ok:true})} as Response);
+ fireEvent.click(screen.getByRole("button",{name:"Remove Guest"}));
+ await waitFor(()=>expect(fetch).toHaveBeenLastCalledWith("/api/meetings/qa/participants/remove",expect.objectContaining({body:JSON.stringify({sessionId:state.participants.remote.session_id}),credentials:"same-origin"})));
+ expect(confirm).toHaveBeenCalledOnce();expect(state.leave).not.toHaveBeenCalled();expect(screen.getByText("Connected")).toBeTruthy();
+});
+test("nonhost never receives participant removal controls",async()=>{
+ state.participants={remote:participant("Guest",false)};render(<DailyAudioRoom {...props()} controls={{isHost:false,onEndMeeting:vi.fn(),removeParticipantEndpoint:"/remove"}}/>);await connect();expect(screen.queryByRole("button",{name:"Remove Guest"})).toBeNull();
+});
+test("canceling removal sends no moderation request",async()=>{
+ state.participants={remote:participant("Guest",false)};render(<DailyAudioRoom {...props()} controls={{isHost:true,onEndMeeting:vi.fn(),removeParticipantEndpoint:"/remove"}}/>);await connect();vi.spyOn(window,"confirm").mockReturnValue(false);const calls=vi.mocked(fetch).mock.calls.length;fireEvent.click(screen.getByRole("button",{name:"Remove Guest"}));expect(fetch).toHaveBeenCalledTimes(calls);expect(state.leave).not.toHaveBeenCalled();
+});

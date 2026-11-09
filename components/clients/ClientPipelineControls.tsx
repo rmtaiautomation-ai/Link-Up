@@ -68,14 +68,14 @@ function PipelineEditor({ client }: { client: Client }) {
   return (
     <section aria-label="Status and Pipeline" className="group flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card-quotes/15 text-card-quotes"
           >
             <QuoteIcon />
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-bold uppercase tracking-wide text-text">
               Status & Pipeline
             </h2>

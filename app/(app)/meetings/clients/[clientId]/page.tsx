@@ -31,11 +31,11 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
   }
 
   return (
-    <div className="max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
+    <div className="min-w-0 max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
       {/* Main Lead Overview Card (The 3 Core Cal.com Lead Info Fields) */}
       <div className="mb-6 rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border group relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-5 border-b-2 border-border">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <Link
               href="/meetings/clients"
               prefetch={true}
@@ -45,12 +45,12 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
             >
               <ArrowLeftIcon className="w-5 h-5 transition-transform group-hover/back:-translate-x-0.5" />
             </Link>
-            <div>
+            <div className="min-w-0">
               <div className="text-xs font-bold uppercase tracking-widest text-muted mb-0.5">
                 Client Profile
               </div>
-              <div className="group flex items-center gap-3">
-                <h1 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
+              <div className="group flex flex-wrap items-center gap-3">
+                <h1 className="min-w-0 max-w-full [overflow-wrap:anywhere] text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-text">
                   {client.name}
                 </h1>
                 <ReadAloudButton 

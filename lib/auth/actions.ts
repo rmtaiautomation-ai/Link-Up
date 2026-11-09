@@ -69,8 +69,9 @@ export async function signInWithGoogle(formData: FormData): Promise<void> {
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  // Signed out means signed out for data too: the cookies are cleared, and RLS rejects
-  // the caller at the data layer even if a stale token were replayed.
+  // Clear browser credentials and revoke refresh sessions. Already-issued access
+  // JWTs remain valid until expiry; immediate REST revocation needs an additional
+  // session check in the data authorization layer.
   redirect("/login");
 }
 

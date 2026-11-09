@@ -61,7 +61,9 @@ export function TeamMeetingNotice({
 
     const supabase = createClient();
     const channel = supabase
-      .channel(`meetings_notice_${teamId || otherUserId || "global"}`)
+      // Supabase reuses channels by name. Separate mounted notices must not add
+      // callbacks to an already-subscribed channel or remove each other's feed.
+      .channel(`meetings_notice_${teamId || otherUserId || "global"}:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {

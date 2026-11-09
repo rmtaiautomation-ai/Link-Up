@@ -15,7 +15,7 @@ export type DailyAudioRoomProps = {
   onJoined?: () => void;
   onDisconnected?: () => void;
   onLeave: () => void | boolean | Promise<void | boolean>;
-  controls?: { isHost: boolean; onEndMeeting: () => Promise<void | boolean> };
+  controls?: { isHost: boolean; removeParticipantEndpoint?: string; onEndMeeting: () => Promise<void | boolean> };
 };
 type AudioCall = ReturnType<typeof createDailyAudioCall>;
 function RemoteAudio({ track }: { track: MediaStreamTrack }) {
@@ -47,6 +47,7 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [canShare, setCanShare] = useState(false);
   const [localScreenActive, setLocalScreenActive] = useState(false);
   const [sharePending, setSharePending] = useState(false);
@@ -159,6 +160,20 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
     return track ? [{ participant, track }] : [];
   });
   const sharing = localScreenActive || shares.some(share => share.participant.local);
+  const removeParticipant = async (participant: DailyParticipant) => {
+    const controls = callbacks.current.controls;
+    if (!joined || busy || participant.local || !controls?.isHost || !controls.removeParticipantEndpoint) return;
+    if (!window.confirm(`Remove ${participant.user_name || "this participant"} from the meeting? They can rejoin while the meeting remains open.`)) return;
+    setBusy(true); setRemoving(participant.session_id); setError(null);
+    try {
+      const response = await fetch(controls.removeParticipantEndpoint, { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: participant.session_id }),
+        cache: "no-store", redirect: "error" });
+      const result = await response.json();
+      if (!response.ok || result.ok !== true) throw new Error();
+    } catch { setError("Could not remove the participant. Check whether they are still in the meeting and try again."); }
+    finally { setRemoving(null); setBusy(false); }
+  };
   const toggleScreenShare = () => {
     if (!joined || busy || shareRequestPending.current || !callRef.current) return;
     setShareError(null); shareRequestPending.current = true; setSharePending(true);
@@ -183,6 +198,12 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
         <ul aria-label="Participants" className={`mx-auto grid w-full gap-4 sm:gap-5 ${shares.length ? "grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]" : `grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] ${participants.length === 1 ? "max-w-xl" : participants.length === 2 ? "max-w-5xl" : "max-w-7xl"}`}`}>
         {participants.map(p => <MeetingParticipant key={p.session_id} name={p.user_name || "Participant"} local={p.local} compact={shares.length > 0}>
           {!p.local && p.tracks.audio.persistentTrack && <RemoteAudio track={p.tracks.audio.persistentTrack} />}
+          {!p.local && props.controls?.isHost && props.controls.removeParticipantEndpoint && <button type="button"
+            aria-label={`Remove ${p.user_name || "participant"}`} disabled={busy}
+            onClick={() => void removeParticipant(p)}
+            className={`${meetingButton} border border-red-400/70 text-red-200 hover:bg-red-500/10 disabled:opacity-50`}>
+            {removing === p.session_id ? "Removing…" : "Remove participant"}
+          </button>}
         </MeetingParticipant>)}
         </ul>
       </div> : <div className="m-auto flex max-w-md flex-col items-center px-4 py-10 text-center">

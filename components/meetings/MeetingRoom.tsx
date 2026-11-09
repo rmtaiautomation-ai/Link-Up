@@ -18,6 +18,7 @@ type MeetingRoomProps = {
   onDisconnected?: () => void;
   controls?: {
     isHost: boolean;
+    removeParticipantEndpoint?: string;
     onEndMeeting: () => Promise<void | boolean>;
   };
 };
