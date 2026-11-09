@@ -19,7 +19,7 @@ function subscribeStandalone(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export function InstallControl() {
+export function InstallControl({ allowPrompt = true }: { allowPrompt?: boolean }) {
   const standalone = useSyncExternalStore(subscribeStandalone, isStandalone, () => false);
   const [deferredPrompt, setDeferredPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -29,7 +29,7 @@ export function InstallControl() {
 
   useEffect(() => {
     function capturePrompt(event: Event) {
-      if (isStandalone()) return;
+      if (!allowPrompt || isStandalone()) return;
       event.preventDefault();
       setDeferredPrompt(event as InstallPromptEvent);
       setNotice(null);
@@ -45,7 +45,7 @@ export function InstallControl() {
       window.removeEventListener("beforeinstallprompt", capturePrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [allowPrompt]);
 
   async function install() {
     if (!deferredPrompt || inFlight.current) return;
@@ -69,19 +69,21 @@ export function InstallControl() {
 
   if (standalone || installed) {
     return <p role="status" className="text-base text-muted">{standalone
-      ? "You're using Robots Helper as an installed app."
-      : "Robots Helper is installed. Open it from your home screen or app launcher."}</p>;
+      ? "You're using LinkUp as an installed app."
+      : "LinkUp is installed. Open it from your home screen or app launcher."}</p>;
   }
 
   return (
     <div className="flex flex-col items-start gap-3">
-      {(deferredPrompt || prompting) && (
+      {allowPrompt && (deferredPrompt || prompting) && (
         <Button type="button" onClick={install} disabled={prompting}>
-          {prompting ? "Opening installation…" : "Install Robots Helper"}
+          {prompting ? "Opening installation…" : "INSTALL LINKUP"}
         </Button>
       )}
       <p role="status" className="text-base text-muted">
-        {notice ?? "If your browser offers installation, an Install Robots Helper button will appear here. You can also use the steps below."}
+        {notice ?? (allowPrompt
+          ? "When your browser offers installation, an INSTALL LINKUP button appears here. You can also use the steps below."
+          : "Use Safari's Share menu to add LinkUp to your Home Screen. Follow the steps below.")}
       </p>
     </div>
   );

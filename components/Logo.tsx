@@ -43,7 +43,7 @@ export function LogoLockup({ size = 32 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <Logo size={size} />
-      <span className="text-lg font-semibold tracking-tight">Robots Helper</span>
+      <span className="text-lg font-semibold tracking-tight">LinkUp</span>
     </span>
   );
 }

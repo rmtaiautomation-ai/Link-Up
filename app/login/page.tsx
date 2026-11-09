@@ -27,7 +27,7 @@ export default async function LoginPage({
         <header className="flex flex-col items-center gap-4 text-center sm:items-start sm:text-left">
           <Logo size={44} />
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">Robots Helper</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">LinkUp</h1>
             <p className="text-lg text-muted">Sign in to continue.</p>
           </div>
         </header>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible } from "next/font/google";
 import "./globals.css";
+import { PwaWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 
 const atkinson = Atkinson_Hyperlegible({
   weight: ["400", "700"],
@@ -10,12 +11,12 @@ const atkinson = Atkinson_Hyperlegible({
 
 export const metadata: Metadata = {
   title: {
-    default: "Robots Helper",
-    template: "%s · Robots Helper",
+    default: "LinkUp",
+    template: "%s · LinkUp",
   },
-  description: "Robots Helper — internal team application.",
-  applicationName: "Robots Helper",
-  appleWebApp: { capable: true, title: "Robots Helper", statusBarStyle: "default" },
+  description: "LinkUp — your team workspace.",
+  applicationName: "LinkUp",
+  appleWebApp: { capable: true, title: "LinkUp", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <SkipLink />
+        <PwaWorkerRegistration />
         {children}
       </body>
     </html>

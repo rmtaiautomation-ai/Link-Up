@@ -43,7 +43,7 @@ test.each(["accepted", "dismissed"] as const)("%s native prompt is click-driven 
   const { event, prompt } = offer(outcome);
   expect(event.defaultPrevented).toBe(true);
   expect(prompt).not.toHaveBeenCalled();
-  const button = screen.getByRole("button", { name: "Install Robots Helper" });
+  const button = screen.getByRole("button", { name: "INSTALL LINKUP" });
   fireEvent.click(button);
   fireEvent.click(button);
   await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
@@ -72,7 +72,7 @@ test("appinstalled confirms installation and removes the native action", () => {
 test("standalone display changes update the presentation without prompting", () => {
   render(<InstallControl />);
   act(() => { standalone = true; changed?.(); });
-  expect(screen.getByRole("status").textContent).toContain("using Robots Helper as an installed app");
+  expect(screen.getByRole("status").textContent).toContain("using LinkUp as an installed app");
   const { prompt, event } = offer();
   expect(event.defaultPrevented).toBe(false);
   expect(prompt).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ test("standalone display changes update the presentation without prompting", () 
 test("the iOS standalone indicator also recognizes the installed window", () => {
   Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
   render(<InstallControl />);
-  expect(screen.getByRole("status").textContent).toContain("using Robots Helper as an installed app");
+  expect(screen.getByRole("status").textContent).toContain("using LinkUp as an installed app");
 });
 
 test("native installation event listeners are removed on unmount", () => {
@@ -91,4 +91,13 @@ test("native installation event listeners are removed on unmount", () => {
   unmount();
   expect(remove).toHaveBeenCalledWith("beforeinstallprompt", expect.any(Function));
   expect(remove).toHaveBeenCalledWith("appinstalled", expect.any(Function));
+});
+
+test("iOS guidance never exposes an Android-style prompt", () => {
+  render(<InstallControl allowPrompt={false} />);
+  const { event, prompt } = offer();
+  expect(event.defaultPrevented).toBe(false);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Safari");
+  expect(prompt).not.toHaveBeenCalled();
 });

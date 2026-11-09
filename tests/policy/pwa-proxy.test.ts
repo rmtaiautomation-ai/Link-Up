@@ -14,14 +14,14 @@ import { proxy } from "@/proxy";
 
 beforeEach(() => { state.signedIn = false; });
 
-test.each(["/install", "/manifest.webmanifest"])("anonymous %s is public without losing the session response", async path => {
+test.each(["/install", "/manifest.webmanifest", "/sw.js"])("anonymous %s is public without losing the session response", async path => {
   const response = await proxy(new NextRequest(`https://example.test${path}`));
   expect(response.status).toBe(200);
   expect(response.headers.get("location")).toBeNull();
   expect(response.cookies.get("qa-refresh")?.value).toBe("refreshed");
 });
 
-test.each(["/install/admin", "/install-private", "/manifest.webmanifest/admin", "/", "/chats", "/clients", "/api/attachments/private-id"])("anonymous %s remains protected", async path => {
+test.each(["/install/admin", "/sw.js/private", "/install-private", "/manifest.webmanifest/admin", "/", "/chats", "/clients", "/api/attachments/private-id"])("anonymous %s remains protected", async path => {
   const response = await proxy(new NextRequest(`https://example.test${path}`));
   expect(response.status).toBe(307);
   const redirect = new URL(response.headers.get("location")!);

@@ -8,7 +8,7 @@ export function AppFooter() {
 
   return (
     <footer className="mt-12 border-t border-border px-6 py-6">
-      <p className="mx-auto w-full max-w-4xl text-base text-muted">Robots Helper</p>
+      <p className="mx-auto w-full max-w-4xl text-base text-muted">LinkUp</p>
     </footer>
   );
 }
