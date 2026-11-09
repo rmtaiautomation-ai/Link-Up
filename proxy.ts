@@ -30,7 +30,9 @@ export async function proxy(request: NextRequest) {
   const dailyWorker = request.method === "POST" && path === "/api/cron/daily-lifecycle";
   // These exact service POSTs authenticate their own bearer in the handler.
   const baserowWorker = request.method === "POST" && ["/api/cron/baserow-enrichment", "/api/cron/baserow-profiles"].includes(path);
-  const isPublic = dailyWorker || baserowWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  // Exact PWA resources only: do not make /install/* or other metadata/API paths public.
+  const publicInstallation = path === "/manifest.webmanifest" || path === "/install";
+  const isPublic = publicInstallation || dailyWorker || baserowWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

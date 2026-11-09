@@ -14,6 +14,8 @@ export const metadata: Metadata = {
     template: "%s · Robots Helper",
   },
   description: "Robots Helper — internal team application.",
+  applicationName: "Robots Helper",
+  appleWebApp: { capable: true, title: "Robots Helper", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 
