@@ -26,6 +26,7 @@ import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
 import { scheduleDailyRoomCleanup, scheduleDailyRoomPreparation } from "@/lib/daily/prewarm";
 import { scheduleCallStartedHistory } from "./call-history";
+import { scheduleCallPush } from "@/lib/push/delivery";
 
 /** Renew only from a joined conference, using authenticated, server-timed SQL. */
 export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {
@@ -157,6 +158,7 @@ export async function createCall(
   // Neither room preparation nor best-effort Chat history should delay placement.
   scheduleDailyRoomPreparation(membership.orgId, meetingId, callerId);
   scheduleCallStartedHistory(callerId, calleeId, startedAt);
+  scheduleCallPush(meetingId, callerId);
 
   return {
     ok: true,
@@ -269,6 +271,8 @@ export async function createTeamMeeting(
           supabase.from("call_signals").insert(signal)
         )
       );
+      // Only successfully inserted, still-ringing signals qualify in the SQL claim.
+      scheduleCallPush(meetingId, viewer.userId);
     }
   }
 

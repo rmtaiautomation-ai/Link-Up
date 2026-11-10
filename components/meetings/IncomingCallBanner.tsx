@@ -31,6 +31,20 @@ export function IncomingCallBanner({
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hasCalls = calls.length > 0;
+  const previousCallIds = useRef<string[]>([]);
+  useEffect(() => {
+    const active = calls.map(call => call.id);
+    const completed = previousCallIds.current.filter(id => !active.includes(id));
+    previousCallIds.current = active;
+    if (completed.length && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.getRegistration("/").then(async registration => {
+        for (const id of completed) {
+          const alerts = await registration?.getNotifications({ tag: `linkup-call-${id}` });
+          alerts?.forEach(alert => alert.close());
+        }
+      }).catch(() => {});
+    }
+  }, [calls]);
   useEffect(() => {
     if (hasCalls) preloadDailyAudio();
   }, [hasCalls]);

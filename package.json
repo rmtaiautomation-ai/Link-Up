@@ -11,11 +11,12 @@
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.112.4",
     "next": "^16.3.2",
+    "parse5": "8.0.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "svix": "^2.8.0",
-    "zod": "^4.4.3",
-    "parse5": "8.0.1"
+    "web-push": "4.0.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.10",
@@ -26,6 +27,7 @@
     "@types/node": "^26.2.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
+    "@types/web-push": "3.6.4",
     "dotenv": "^17.4.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.2",

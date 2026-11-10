@@ -5,6 +5,7 @@ import { signOut } from "@/lib/auth/actions";
 import { RoleBadge } from "@/components/RoleBadge";
 import { SignOutIcon } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
+import { CallNotifications } from "@/components/pwa/CallNotifications";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -99,6 +100,8 @@ export default async function SettingsPage() {
           it.
         </p>
       </section>
+
+      <CallNotifications />
 
       <section
         aria-labelledby="settings-session"

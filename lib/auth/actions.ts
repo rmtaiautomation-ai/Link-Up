@@ -68,6 +68,10 @@ export async function signInWithGoogle(formData: FormData): Promise<void> {
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
+  // Match the existing global sign-out scope. A missing migration must not block logout.
+  // Session deletion also cascades subscriptions, so old access JWTs cannot re-enrol.
+  try { await supabase.rpc("disable_call_push", { p_endpoint: null }); }
+  catch { console.warn("Call notification cleanup unavailable; revoking authentication sessions."); }
   await supabase.auth.signOut();
   // Clear browser credentials and revoke refresh sessions. Already-issued access
   // JWTs remain valid until expiry; immediate REST revocation needs an additional
