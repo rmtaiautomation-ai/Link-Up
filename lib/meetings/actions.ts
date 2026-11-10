@@ -25,6 +25,7 @@ import { guestBookingStatus } from "@/lib/meetings/guest-state";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
 import { scheduleDailyRoomCleanup, scheduleDailyRoomPreparation } from "@/lib/daily/prewarm";
+import { scheduleCallStartedHistory } from "./call-history";
 
 /** Renew only from a joined conference, using authenticated, server-timed SQL. */
 export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {
@@ -98,6 +99,7 @@ export async function createCall(
 
   const supabase = await createClient();
   const roomId = generateRoomId();
+  const startedAt = new Date().toISOString();
 
   // Insert the meeting row
   const { data: meeting, error: meetingError } = await supabase
@@ -109,7 +111,7 @@ export async function createCall(
       meeting_type: "call",
       host_id: callerId,
       status: "ringing",
-      starts_at: new Date().toISOString(),
+      starts_at: startedAt,
       ends_at: new Date(Date.now() + 3_600_000).toISOString(), // 1 hour max
     })
     .select("id")
@@ -152,23 +154,9 @@ export async function createCall(
     };
   }
 
-  // Add call_log to chat
+  // Neither room preparation nor best-effort Chat history should delay placement.
   scheduleDailyRoomPreparation(membership.orgId, meetingId, callerId);
-  const { data: convId } = await supabase.rpc("open_direct_conversation", {
-    p_other_user_id: calleeId,
-  });
-
-  if (convId) {
-    const { error: insertError } = await supabase.from("messages").insert({
-      conversation_id: convId as string,
-      sender_id: callerId,
-      body: JSON.stringify({ event: "started" }),
-      kind: "call_log",
-    });
-    if (insertError) {
-      console.error("Failed to insert call started log:", insertError);
-    }
-  }
+  scheduleCallStartedHistory(callerId, calleeId, startedAt);
 
   return {
     ok: true,

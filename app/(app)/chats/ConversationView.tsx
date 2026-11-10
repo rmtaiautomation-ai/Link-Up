@@ -14,6 +14,7 @@ import {
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { openOutgoingCall } from "@/lib/meetings/outgoing-call";
+import { insertReceivedMessage } from "@/lib/chat/message-order";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import {
   SendIcon,
@@ -203,7 +204,7 @@ export function ConversationView({
             voice: null,
           };
 
-          setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
+          setMessages((prev) => insertReceivedMessage(prev, incoming));
 
           if (row.sender_id !== viewerId) {
             void markDelivered([row.id]);

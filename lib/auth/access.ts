@@ -50,7 +50,7 @@ export type AccessState =
  * Resolves the caller's access, once per request.
  *
  * `cache` dedupes this across a layout and every page beneath it, so a single render
- * makes one round trip rather than one per component that asks.
+ * shares one access-resolution sequence rather than repeating it per component.
  */
 export const getAccessState = cache(async (): Promise<AccessState> => {
   const supabase = await createClient();
@@ -63,11 +63,20 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
 
   if (!user) return { kind: "signed-out" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, avatar_url, email")
-    .eq("id", user.id)
-    .maybeSingle();
+  // Both reads depend on the verified user, but not on each other. Keep them fresh
+  // and RLS-bound while avoiding an extra serial round trip on call/page entry.
+  const [{ data: profile }, { data: membershipRow, error: membershipError }] = await Promise.all([
+    supabase.from("profiles")
+      .select("full_name, avatar_url, email")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase.from("org_members")
+      .select("id, org_id, role, organizations(name)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .is("removed_at", null)
+      .maybeSingle(),
+  ]);
 
   const viewer: Viewer = {
     userId: user.id,
@@ -78,14 +87,6 @@ export const getAccessState = cache(async (): Promise<AccessState> => {
 
   // RLS returns rows here only for an ACTIVE membership. An invited or suspended member
   // sees nothing, which is the point — the lockout is enforced by the database.
-  const { data: membershipRow, error: membershipError } = await supabase
-    .from("org_members")
-    .select("id, org_id, role, organizations(name)")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .is("removed_at", null)
-    .maybeSingle();
-
   if (membershipError) throw new Error("Could not verify organization access. Please try again.");
 
   if (!membershipRow) {

@@ -15,7 +15,7 @@ test("caller sees their contact immediately while call creation is still pending
   const pending=openOutgoingCall("Rommel Tima",create,"/chats?c=qa");
   expect(pendingTab.document.querySelector("h1")?.textContent).toBe("Calling Rommel Tima…");
   expect(pendingTab.document.querySelector("[role=status] p")?.textContent).toBe("Placing your call…");
-  expect(pendingTab.document.title).toBe("Calling · Robots Helper");
+  expect(pendingTab.document.title).toBe("Calling · LinkUp");
   expect(pendingTab.document.body.textContent).not.toContain("Connecting to your meeting");
   expect(pendingTab.location.href).toBe("about:blank");
   complete({ok:true,data:room});expect(await pending).toEqual({ok:true});
