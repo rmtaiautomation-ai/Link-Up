@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { ClientNote } from "@/lib/clients/types";
 import { addClientNote } from "@/lib/clients/actions";
-import { EditIcon } from "@/components/icons";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import { LocalizedTime } from "@/components/ui/LocalizedTime";
 
@@ -20,25 +19,15 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
   };
 
   return (
-    <section aria-label="Internal Notes" className="group flex flex-col">
-      <div className="flex items-center gap-3 mb-3">
-        <span
-          aria-hidden="true"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card-chats/15 text-card-chats"
-        >
-          <EditIcon />
-        </span>
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-xl font-bold uppercase tracking-wide text-text">
-            Internal Notes
-          </h2>
-          <ReadAloudButton
-            textToRead={`Internal notes. ${notes.length === 0 ? "No notes yet." : `${notes.length} notes: ` + notes.map(n => `From ${n.authorName || 'Team member'}: ${n.text}`).join('. ')}`}
-          />
-        </div>
+    <section aria-label="Internal Notes" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-4">
+        <h2 className="text-xl font-bold text-text">Notes</h2>
+        <ReadAloudButton
+          textToRead={`Internal notes. ${notes.length === 0 ? "No notes yet." : `${notes.length} notes: ` + notes.map(n => `From ${n.authorName || 'Team member'}: ${n.text}`).join('. ')}`}
+        />
       </div>
 
-      <div className="rounded-[var(--radius-panel)] bg-surface-raised p-6 shadow-[var(--shadow-card)] border-[6px] border-border">
+      <div className="flex flex-1 flex-col">
         {/* Note Input */}
         <div className="mb-6">
           <textarea 
