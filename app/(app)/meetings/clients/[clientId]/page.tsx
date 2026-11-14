@@ -31,34 +31,34 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
 
   return (
     <div className="min-w-0 max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
-      <header className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <div className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link
-              href="/meetings/clients"
-              prefetch={true}
-              aria-label="Back to Client CRM"
-              title="Back to Client CRM"
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-border bg-surface text-text transition-all hover:border-focus hover:bg-surface-raised group/back"
-            >
-              <ArrowLeftIcon className="h-5 w-5 transition-transform group-hover/back:-translate-x-0.5" />
-            </Link>
-            <div className="min-w-0">
-              <div className="mb-0.5 text-xs font-bold uppercase tracking-widest text-muted">Client Profile</div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="min-w-0 max-w-full [overflow-wrap:anywhere] text-3xl font-extrabold uppercase tracking-wide text-text sm:text-4xl">
-                  {client.name}
-                </h1>
-                <ReadAloudButton
-                  textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || "none"}. Email: ${client.email}.`}
-                  iconSize={22}
-                />
-              </div>
+      <header className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="mb-1 text-xs font-bold uppercase tracking-widest text-muted">Client Profile</div>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/meetings/clients"
+                prefetch={true}
+                aria-label="Back to Client CRM"
+                title="Back to Client CRM"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-border bg-surface text-text transition-all hover:border-focus hover:bg-surface-raised group/back"
+              >
+                <ArrowLeftIcon className="h-5 w-5 transition-transform group-hover/back:-translate-x-0.5" />
+              </Link>
+              <h1 className="min-w-0 max-w-full truncate text-2xl font-extrabold uppercase tracking-wide text-text sm:text-3xl">
+                {client.name}
+              </h1>
+              <ReadAloudButton
+                textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || "none"}. Email: ${client.email}.`}
+                iconSize={22}
+              />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
-            <span className="rounded-[var(--radius-control)] border border-border bg-surface px-3 py-1.5">Lead Source: Cal.com Booking</span>
-            <span className="rounded-[var(--radius-control)] border border-border bg-surface px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted sm:flex-nowrap shrink-0">
+            <span className="whitespace-nowrap rounded-[var(--radius-control)] border border-border bg-surface px-3 py-1.5">
+              Lead Source: Cal.com Booking
+            </span>
+            <span className="whitespace-nowrap rounded-[var(--radius-control)] border border-border bg-surface px-3 py-1.5">
               Created: {new Date(client.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
             </span>
             <ClientHeaderActions clientId={client.id} isArchived={client.isArchived} />

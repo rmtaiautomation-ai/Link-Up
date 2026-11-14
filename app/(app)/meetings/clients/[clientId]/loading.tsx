@@ -2,16 +2,16 @@
 export default function ClientRecordLoading() {
   return (
     <div className="min-w-0 max-w-6xl mx-auto animate-pulse px-4 pb-12 pt-4">
-      <div className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-          <div className="flex items-center gap-4">
-            <div className="skeleton h-12 w-12 rounded-[var(--radius-control)] border-2 border-border" />
-            <div className="space-y-2">
-              <div className="skeleton h-3 w-28" />
+      <div className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="mb-1 skeleton h-3 w-28" />
+            <div className="flex items-center gap-3">
+              <div className="skeleton h-11 w-11 rounded-[var(--radius-control)] border-2 border-border shrink-0" />
               <div className="skeleton h-8 w-64 sm:w-80" />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
             <div className="skeleton h-7 w-36 rounded-[var(--radius-control)] border border-border" />
             <div className="skeleton h-7 w-32 rounded-[var(--radius-control)] border border-border" />
             <div className="skeleton h-7 w-28 rounded-[var(--radius-control)] border border-border" />
