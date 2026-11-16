@@ -89,7 +89,7 @@ function PipelineEditor({
 
     return (
       <>
-        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-4 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
           <div className="min-w-0 flex-1">
             <label htmlFor="client-pipeline-stage" className="block text-xs font-bold uppercase tracking-wider text-muted">
               Pipeline Stage
@@ -114,7 +114,7 @@ function PipelineEditor({
           <ReadAloudButton textToRead={`Pipeline Stage: ${stageLabel}`} iconSize={18} />
         </div>
 
-        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-4 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
           <div className="min-w-0 flex-1">
             <label htmlFor="client-pipeline-outcome" className="block text-xs font-bold uppercase tracking-wider text-muted">
               Client Outcome

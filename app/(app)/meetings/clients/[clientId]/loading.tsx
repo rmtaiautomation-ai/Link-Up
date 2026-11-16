@@ -26,9 +26,9 @@ export default function ClientRecordLoading() {
               <div className="skeleton h-6 w-48" />
               <div className="skeleton h-4 w-64 max-w-full" />
             </div>
-            <div className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-7">
               {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className="space-y-2 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3">
+                <div key={index} className="space-y-2 rounded-[var(--radius-control)] border-4 border-border bg-surface px-4 py-3">
                   <div className="skeleton h-3 w-32" />
                   <div className="skeleton h-4 w-3/4" />
                 </div>

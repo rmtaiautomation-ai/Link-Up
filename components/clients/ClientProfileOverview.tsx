@@ -26,7 +26,7 @@ function Field({
   const textToSpeak = spokenValue ?? (typeof children === "string" ? children : "Not provided");
 
   return (
-    <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+    <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-4 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
       <div className="min-w-0 flex-1">
         <dt className="text-xs font-bold uppercase tracking-wider text-muted">{label}</dt>
         <dd className="mt-1 break-words text-sm font-semibold text-text">{children}</dd>
@@ -51,14 +51,14 @@ export function ClientProfileOverview({
   return (
     <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
       <section aria-labelledby="client-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
-          <div>
+        <header className="mb-5 border-b border-border pb-4">
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
             <h2 id="client-details-heading" className="text-xl font-bold text-text">Client &amp; Pipeline</h2>
-            <p className="mt-1 text-sm text-muted">Booking contact and pipeline controls.</p>
           </div>
+          <p className="mt-1 text-sm text-muted">Booking contact and pipeline controls.</p>
         </header>
 
-        <dl className="flex flex-col gap-3.5">
+        <dl className="flex flex-col gap-7">
           <Field label="Company name">{valueOrFallback(companyName)}</Field>
           <Field label="Booking contact">{client.name}</Field>
           <Field label="Research contact title(s)">{contactTitles}</Field>
@@ -74,19 +74,19 @@ export function ClientProfileOverview({
       </section>
 
       <section aria-labelledby="company-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
-          <div>
+        <header className="mb-5 border-b border-border pb-4">
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
             <h2 id="company-details-heading" className="text-xl font-bold text-text">Company Details</h2>
-            <p className="mt-1 text-sm text-muted">Location and company research details.</p>
+            {research?.matchStatus && (
+              <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">
+                Company match: {research.matchStatus.replaceAll("_", " ")}
+              </span>
+            )}
           </div>
-          {research?.matchStatus && (
-            <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">
-              Company match: {research.matchStatus.replaceAll("_", " ")}
-            </span>
-          )}
+          <p className="mt-1 text-sm text-muted">Location and company research details.</p>
         </header>
 
-        <dl className="flex flex-col gap-3.5">
+        <dl className="flex flex-col gap-7">
           <Field label="Industry">{valueOrFallback(null)}</Field>
           <Field label="City">{valueOrFallback(research?.fields.city)}</Field>
           <Field label="State / region">{valueOrFallback(research?.fields.region)}</Field>
