@@ -51,6 +51,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
               <ReadAloudButton
                 textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || "none"}. Email: ${client.email}.`}
                 iconSize={22}
+                hoverOnly={false}
               />
             </div>
           </div>

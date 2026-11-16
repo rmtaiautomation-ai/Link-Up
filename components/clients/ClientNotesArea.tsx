@@ -18,26 +18,36 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
     setIsPending(false);
   };
 
+  const notesSpeech =
+    text.trim().length > 0
+      ? `Internal note draft: ${text.trim()}`
+      : `Internal notes. ${
+          notes.length === 0
+            ? "No notes yet."
+            : `${notes.length} notes: ` +
+              notes.map((n) => `From ${n.authorName || "Team member"}: ${n.text}`).join(". ")
+        }`;
+
   return (
     <section aria-label="Internal Notes" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-4">
+      <div className="mb-4 flex min-h-7 items-center justify-between gap-2 border-b border-border pb-4">
         <h2 className="text-xl font-bold text-text">Notes</h2>
-        <ReadAloudButton
-          textToRead={`Internal notes. ${notes.length === 0 ? "No notes yet." : `${notes.length} notes: ` + notes.map(n => `From ${n.authorName || 'Team member'}: ${n.text}`).join('. ')}`}
-        />
       </div>
 
       <div className="flex flex-1 flex-col">
         {/* Note Input */}
         <div className="mb-6">
-          <textarea 
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            disabled={isPending}
-            placeholder="Add an internal note about this client..." 
-            className="w-full bg-surface border-2 border-border rounded-lg p-3.5 text-base text-text font-medium placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50" 
-            rows={3} 
-          />
+          <div className="flex items-center justify-between gap-3 rounded-lg border-2 border-border bg-surface p-3.5 transition-colors focus-within:ring-2 focus-within:ring-focus">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              disabled={isPending}
+              placeholder="Add an internal note about this client..."
+              className="min-w-0 flex-1 resize-y bg-transparent text-base font-medium text-text placeholder:text-muted focus:outline-none disabled:opacity-50"
+              rows={3}
+            />
+            <ReadAloudButton textToRead={notesSpeech} iconSize={20} hoverOnly={false} />
+          </div>
           <div className="flex justify-end mt-2.5">
             <button 
               onClick={handlePost}
