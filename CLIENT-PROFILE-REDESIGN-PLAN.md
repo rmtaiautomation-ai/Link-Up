@@ -174,8 +174,8 @@ Remaining product clarification is only needed if the user wants Industry or the
 | 1 — Baseline and field/content map | Complete | Audited the current client and Baserow view; applied conservative mappings where the sketches were ambiguous. |
 | 2 — Main profile layout and responsive structure | Complete | Added a two-column company/contact detail grid, followed by side-by-side Profile and Notes panels; retained the CRM history/actions beneath them. |
 | 3 — Existing content and interactions | Complete | Reused existing client, company-research, notes, pipeline, follow-up, meeting, and activity components/actions. Research tools and linked records remain in a disclosure. |
-| 4 — Loading and small-screen polish | Complete | Updated the route skeleton to match the new order and use a single-column layout below the desktop breakpoint. |
-| 5 — Verification and handoff | Complete | TypeScript, focused ESLint, production build, and 26 existing Baserow CRM/pipeline UI regression tests passed. Corrected duplicate/read-only pipeline controls to be directly interactive inside the overview grid, added Industry, balanced the 16-field grid, placed Archive Client in the primary header, and synchronized the loading skeleton. |
+| 4 — Loading and small-screen polish | Complete | Updated the route skeleton to match the two side-by-side overview cards and 8 boxed fields per card. |
+| 5 — Verification and handoff | Complete | Split the top overview into two side-by-side parent cards (`Client & Pipeline` and `Company Details`) with 8 individual bordered field boxes per card (16 total) and scoped hover `ReadAloudButton` controls inside all 16 boxes. Synchronized the loading skeleton and verified with ESLint and existing CRM/ReadAloud tests. |
 
 ### Files changed for implementation
 

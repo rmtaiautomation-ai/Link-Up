@@ -84,54 +84,63 @@ function PipelineEditor({
   };
 
   if (variant === "inline") {
+    const stageLabel = STAGES.find((s) => s.value === stage)?.label || stage;
+    const outcomeLabel = OUTCOMES.find((o) => o.value === (outcome || ""))?.label || "None";
+
     return (
       <>
-        <div className="min-w-0 border-b border-border/70 pb-3 last:border-b-0">
-          <label htmlFor="client-pipeline-stage" className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Pipeline Stage
-          </label>
-          <div className="mt-1">
-            <select
-              id="client-pipeline-stage"
-              aria-label="Pipeline Stage"
-              disabled={isPending}
-              value={stage}
-              onChange={handleStageChange}
-              className="w-full rounded-[var(--radius-control)] border-2 border-border bg-surface px-3 py-1.5 text-sm font-bold text-text transition-colors focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer"
-            >
-              {STAGES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="client-pipeline-stage" className="block text-xs font-bold uppercase tracking-wider text-muted">
+              Pipeline Stage
+            </label>
+            <div className="mt-1">
+              <select
+                id="client-pipeline-stage"
+                aria-label="Pipeline Stage"
+                disabled={isPending}
+                value={stage}
+                onChange={handleStageChange}
+                className="w-full rounded-[var(--radius-control)] border-2 border-border bg-surface-raised px-3 py-1.5 text-sm font-bold text-text transition-colors focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer"
+              >
+                {STAGES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+          <ReadAloudButton textToRead={`Pipeline Stage: ${stageLabel}`} iconSize={18} />
         </div>
 
-        <div className="min-w-0 border-b border-border/70 pb-3 last:border-b-0">
-          <label htmlFor="client-pipeline-outcome" className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Client Outcome
-          </label>
-          <div className="mt-1">
-            <select
-              id="client-pipeline-outcome"
-              aria-label="Client Outcome"
-              disabled={isPending}
-              value={outcome || ""}
-              onChange={handleOutcomeChange}
-              className="w-full rounded-[var(--radius-control)] border-2 border-border bg-surface px-3 py-1.5 text-sm font-bold text-text transition-colors focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer"
-            >
-              {OUTCOMES.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+        <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="client-pipeline-outcome" className="block text-xs font-bold uppercase tracking-wider text-muted">
+              Client Outcome
+            </label>
+            <div className="mt-1">
+              <select
+                id="client-pipeline-outcome"
+                aria-label="Client Outcome"
+                disabled={isPending}
+                value={outcome || ""}
+                onChange={handleOutcomeChange}
+                className="w-full rounded-[var(--radius-control)] border-2 border-border bg-surface-raised px-3 py-1.5 text-sm font-bold text-text transition-colors focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 cursor-pointer"
+              >
+                {OUTCOMES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+          <ReadAloudButton textToRead={`Client Outcome: ${outcomeLabel}`} iconSize={18} />
         </div>
 
         {(isPending || error) && (
-          <div className="col-span-1 pt-1 text-xs font-semibold sm:col-span-2">
+          <div className="pt-1 text-xs font-semibold">
             {isPending && <p role="status" className="text-muted">Saving client status...</p>}
             {error && <p role="alert" className="text-danger">{error}</p>}
           </div>

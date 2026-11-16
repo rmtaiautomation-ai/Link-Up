@@ -19,20 +19,24 @@ export default function ClientRecordLoading() {
         </div>
       </div>
 
-      <section className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">
-        <div className="mb-5 space-y-2 border-b border-border pb-4">
-          <div className="skeleton h-6 w-56" />
-          <div className="skeleton h-4 w-80 max-w-full" />
-        </div>
-        <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-          {Array.from({ length: 16 }, (_, index) => (
-            <div key={index} className="space-y-2 border-b border-border pb-3">
-              <div className="skeleton h-3 w-32" />
-              <div className="skeleton h-4 w-3/4" />
+      <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        {["Client & Pipeline", "Company Details"].map((card) => (
+          <section key={card} className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">
+            <div className="mb-5 space-y-2 border-b border-border pb-4">
+              <div className="skeleton h-6 w-48" />
+              <div className="skeleton h-4 w-64 max-w-full" />
             </div>
-          ))}
-        </div>
-      </section>
+            <div className="flex flex-col gap-3.5">
+              {Array.from({ length: 8 }, (_, index) => (
+                <div key={index} className="space-y-2 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3">
+                  <div className="skeleton h-3 w-32" />
+                  <div className="skeleton h-4 w-3/4" />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
 
       <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <section className="rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">

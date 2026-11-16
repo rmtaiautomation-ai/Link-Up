@@ -14,11 +14,24 @@ function displayList(values: (string | null | undefined)[]) {
   return unique.length ? unique.join(" · ") : "Not provided";
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  label,
+  spokenValue,
+  children,
+}: {
+  label: string;
+  spokenValue?: string;
+  children: ReactNode;
+}) {
+  const textToSpeak = spokenValue ?? (typeof children === "string" ? children : "Not provided");
+
   return (
-    <div className="min-w-0 border-b border-border/70 pb-3 last:border-b-0">
-      <dt className="text-xs font-bold uppercase tracking-wider text-muted">{label}</dt>
-      <dd className="mt-1 break-words text-sm font-semibold text-text">{children}</dd>
+    <div className="group flex min-w-0 items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-border bg-surface px-4 py-3 transition-colors hover:border-focus/60">
+      <div className="min-w-0 flex-1">
+        <dt className="text-xs font-bold uppercase tracking-wider text-muted">{label}</dt>
+        <dd className="mt-1 break-words text-sm font-semibold text-text">{children}</dd>
+      </div>
+      <ReadAloudButton textToRead={`${label}: ${textToSpeak}`} iconSize={18} />
     </div>
   );
 }
@@ -36,66 +49,65 @@ export function ClientProfileOverview({
   const website = safeCompanyWebsite(research?.fields.website_url ?? null);
 
   return (
-    <section aria-labelledby="client-details-heading" className="rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
-        <div>
-          <h2 id="client-details-heading" className="text-xl font-bold text-text">Client and company details</h2>
-          <p className="mt-1 text-sm text-muted">Booking contact and company research values are labeled separately.</p>
-        </div>
-        {research?.matchStatus && (
-          <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">
-            Company match: {research.matchStatus.replaceAll("_", " ")}
-          </span>
-        )}
-      </header>
+    <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <section aria-labelledby="client-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
+          <div>
+            <h2 id="client-details-heading" className="text-xl font-bold text-text">Client &amp; Pipeline</h2>
+            <p className="mt-1 text-sm text-muted">Booking contact and pipeline controls.</p>
+          </div>
+        </header>
 
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-        {/* Row 1: Company & Industry */}
-        <Field label="Company name">{valueOrFallback(companyName)}</Field>
-        <Field label="Industry">{valueOrFallback(null)}</Field>
-
-        {/* Row 2: Contact & Title */}
-        <Field label="Booking contact">{client.name}</Field>
-        <Field label="Research contact title(s)">{contactTitles}</Field>
-
-        {/* Row 3: City & State */}
-        <Field label="City">{valueOrFallback(research?.fields.city)}</Field>
-        <Field label="State / region">{valueOrFallback(research?.fields.region)}</Field>
-
-        {/* Row 4: Country & Website */}
-        <Field label="Country">{valueOrFallback(research?.fields.country)}</Field>
-        <Field label="Website">
-          {website ? (
-            <a href={website} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">
-              {research?.fields.website_url}
+        <dl className="flex flex-col gap-3.5">
+          <Field label="Company name">{valueOrFallback(companyName)}</Field>
+          <Field label="Booking contact">{client.name}</Field>
+          <Field label="Research contact title(s)">{contactTitles}</Field>
+          <Field label="Offer(s)">{offers}</Field>
+          <Field label="Booking contact phone">{valueOrFallback(client.phone)}</Field>
+          <Field label="Booking contact email" spokenValue={client.email}>
+            <a href={`mailto:${client.email}`} className="text-accent underline-offset-2 hover:underline">
+              {client.email}
             </a>
-          ) : (
-            valueOrFallback(research?.fields.website_url)
+          </Field>
+          <ClientPipelineControls client={client} variant="inline" />
+        </dl>
+      </section>
+
+      <section aria-labelledby="company-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
+          <div>
+            <h2 id="company-details-heading" className="text-xl font-bold text-text">Company Details</h2>
+            <p className="mt-1 text-sm text-muted">Location and company research details.</p>
+          </div>
+          {research?.matchStatus && (
+            <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">
+              Company match: {research.matchStatus.replaceAll("_", " ")}
+            </span>
           )}
-        </Field>
+        </header>
 
-        {/* Row 5: Phone Numbers */}
-        <Field label="Booking contact phone">{valueOrFallback(client.phone)}</Field>
-        <Field label="Company phone">{valueOrFallback(research?.fields.company_phone)}</Field>
-
-        {/* Row 6: Emails */}
-        <Field label="Booking contact email">
-          <a href={`mailto:${client.email}`} className="text-accent underline-offset-2 hover:underline">
-            {client.email}
-          </a>
-        </Field>
-        <Field label="Company email">{valueOrFallback(research?.fields.company_email)}</Field>
-
-        {/* Row 7: Outreach & Sourcing */}
-        <Field label="Offer(s)">{offers}</Field>
-        <Field label="Company match status">
-          {research?.matchStatus ? research.matchStatus.replaceAll("_", " ") : "Not started"}
-        </Field>
-
-        {/* Row 8: Editable Pipeline Stage & Outcome Controls */}
-        <ClientPipelineControls client={client} variant="inline" />
-      </dl>
-    </section>
+        <dl className="flex flex-col gap-3.5">
+          <Field label="Industry">{valueOrFallback(null)}</Field>
+          <Field label="City">{valueOrFallback(research?.fields.city)}</Field>
+          <Field label="State / region">{valueOrFallback(research?.fields.region)}</Field>
+          <Field label="Country">{valueOrFallback(research?.fields.country)}</Field>
+          <Field label="Company phone">{valueOrFallback(research?.fields.company_phone)}</Field>
+          <Field label="Company email">{valueOrFallback(research?.fields.company_email)}</Field>
+          <Field label="Website" spokenValue={valueOrFallback(research?.fields.website_url)}>
+            {website ? (
+              <a href={website} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">
+                {research?.fields.website_url}
+              </a>
+            ) : (
+              valueOrFallback(research?.fields.website_url)
+            )}
+          </Field>
+          <Field label="Company match status">
+            {research?.matchStatus ? research.matchStatus.replaceAll("_", " ") : "Not started"}
+          </Field>
+        </dl>
+      </section>
+    </div>
   );
 }
 
