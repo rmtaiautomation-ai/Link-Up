@@ -37,7 +37,7 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
       <div className="flex flex-1 flex-col">
         {/* Note Input */}
         <div className="mb-6">
-          <div className="flex items-center justify-between gap-3 rounded-lg border-2 border-border bg-surface p-3.5 transition-colors focus-within:ring-2 focus-within:ring-focus">
+          <div className="group flex items-center justify-between gap-3 rounded-lg border-2 border-border bg-surface p-3.5 transition-colors focus-within:ring-2 focus-within:ring-focus">
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -46,7 +46,7 @@ export function ClientNotesArea({ clientId, notes }: { clientId: string; notes: 
               className="min-w-0 flex-1 resize-y bg-transparent text-base font-medium text-text placeholder:text-muted focus:outline-none disabled:opacity-50"
               rows={3}
             />
-            <ReadAloudButton textToRead={notesSpeech} iconSize={20} hoverOnly={false} />
+            <ReadAloudButton textToRead={notesSpeech} iconSize={20} />
           </div>
           <div className="flex justify-end mt-2.5">
             <button 

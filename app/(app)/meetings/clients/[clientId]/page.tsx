@@ -31,7 +31,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
 
   return (
     <div className="min-w-0 max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
-      <header className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] sm:p-5">
+      <header className="group mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="mb-1 text-xs font-bold uppercase tracking-widest text-muted">Client Profile</div>
@@ -49,9 +49,8 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
                 {client.name}
               </h1>
               <ReadAloudButton
-                textToRead={`Client Profile: ${client.name}. Company: ${client.companyName || "none"}. Email: ${client.email}.`}
+                textToRead={`Client Profile: ${client.name}`}
                 iconSize={22}
-                hoverOnly={false}
               />
             </div>
           </div>

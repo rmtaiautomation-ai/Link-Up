@@ -47,42 +47,15 @@ export function ClientProfileOverview({
   const contactTitles = displayList(research?.contacts.map((contact) => contact.title) ?? []);
   const offers = displayList(research?.outreach.map((item) => item.offer) ?? []);
   const website = safeCompanyWebsite(research?.fields.website_url ?? null);
-  const matchStatusText = research?.matchStatus ? research.matchStatus.replaceAll("_", " ") : "Not started";
-  const stageText = client.pipelineStage.replaceAll("_", " ");
-  const outcomeText = client.outcome ? client.outcome.replaceAll("_", " ") : "None";
-
-  const clientSectionSpeech = [
-    "Client and Pipeline.",
-    `Company name: ${valueOrFallback(companyName)}.`,
-    `Booking contact: ${client.name}.`,
-    `Research contact titles: ${contactTitles}.`,
-    `Offers: ${offers}.`,
-    `Booking contact phone: ${valueOrFallback(client.phone)}.`,
-    `Booking contact email: ${client.email}.`,
-    `Pipeline stage: ${stageText}.`,
-    `Client outcome: ${outcomeText}.`,
-  ].join(" ");
-
-  const companySectionSpeech = [
-    "Company Details.",
-    `Industry: ${valueOrFallback(null)}.`,
-    `City: ${valueOrFallback(research?.fields.city)}.`,
-    `State or region: ${valueOrFallback(research?.fields.region)}.`,
-    `Country: ${valueOrFallback(research?.fields.country)}.`,
-    `Company phone: ${valueOrFallback(research?.fields.company_phone)}.`,
-    `Company email: ${valueOrFallback(research?.fields.company_email)}.`,
-    `Website: ${valueOrFallback(research?.fields.website_url)}.`,
-    `Company match status: ${matchStatusText}.`,
-  ].join(" ");
 
   return (
     <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
       <section aria-labelledby="client-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <header className="mb-5 border-b border-border pb-4">
+        <header className="group mb-5 border-b border-border pb-4">
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <h2 id="client-details-heading" className="text-xl font-bold text-text">Client &amp; Pipeline</h2>
-              <ReadAloudButton textToRead={clientSectionSpeech} iconSize={20} hoverOnly={false} />
+              <ReadAloudButton textToRead="Client and Pipeline" iconSize={20} />
             </div>
           </div>
           <p className="mt-1 text-sm text-muted">Booking contact and pipeline controls.</p>
@@ -104,11 +77,11 @@ export function ClientProfileOverview({
       </section>
 
       <section aria-labelledby="company-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <header className="mb-5 border-b border-border pb-4">
+        <header className="group mb-5 border-b border-border pb-4">
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <h2 id="company-details-heading" className="text-xl font-bold text-text">Company Details</h2>
-              <ReadAloudButton textToRead={companySectionSpeech} iconSize={20} hoverOnly={false} />
+              <ReadAloudButton textToRead="Company Details" iconSize={20} />
             </div>
             {research?.matchStatus && (
               <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">
@@ -150,14 +123,13 @@ export function ClientCompanyProfile({ research }: { research: CompanyResearchVi
   const profileError = research?.profileError;
 
   return (
-    <section aria-labelledby="company-profile-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <section aria-labelledby="company-profile-heading" className="group flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
         <div className="flex items-center gap-2.5">
           <h2 id="company-profile-heading" className="text-xl font-bold text-text">Profile</h2>
           <ReadAloudButton
             textToRead={`Company profile. ${text || "No company profile summary is available."}`}
             iconSize={20}
-            hoverOnly={false}
           />
         </div>
         {research?.profileStatus && <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold capitalize text-muted">{research.profileStatus.replaceAll("_", " ")}</span>}
