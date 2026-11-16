@@ -2,7 +2,7 @@
 export default function ClientRecordLoading() {
   return (
     <div className="min-w-0 max-w-6xl mx-auto animate-pulse px-4 pb-12 pt-4">
-      <div className="mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 sm:p-5">
+      <div className="mb-12 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="mb-1 skeleton h-3 w-28" />
@@ -19,7 +19,7 @@ export default function ClientRecordLoading() {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="mb-12 grid grid-cols-1 items-stretch gap-12 lg:grid-cols-2">
         {["Client & Pipeline", "Company Details"].map((card) => (
           <section key={card} className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">
             <div className="mb-5 space-y-2 border-b border-border pb-4">
@@ -38,7 +38,7 @@ export default function ClientRecordLoading() {
         ))}
       </div>
 
-      <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="mb-12 grid grid-cols-1 items-stretch gap-12 lg:grid-cols-2">
         <section className="rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 sm:p-6">
           <div className="mb-4 border-b border-border pb-4">
             <div className="skeleton h-6 w-32" />
@@ -60,12 +60,12 @@ export default function ClientRecordLoading() {
         </section>
       </div>
 
-      <div className="mb-6 rounded-[var(--radius-panel)] border-2 border-border bg-surface-raised p-5">
+      <div className="mb-12 rounded-[var(--radius-panel)] border-2 border-border bg-surface-raised p-5">
         <div className="skeleton h-5 w-72 max-w-full" />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
+        <div className="space-y-12 lg:col-span-2">
           <section>
             <div className="mb-3 flex items-center justify-between">
               <div className="skeleton h-6 w-40" />
@@ -76,7 +76,7 @@ export default function ClientRecordLoading() {
             </div>
           </section>
         </div>
-        <div className="space-y-6">
+        <div className="space-y-12">
           {["Meetings", "Activity history"].map((section) => (
             <section key={section}>
               <div className="mb-3 flex items-center gap-3">

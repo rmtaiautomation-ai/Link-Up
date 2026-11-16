@@ -31,7 +31,7 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
 
   return (
     <div className="min-w-0 max-w-6xl mx-auto pt-2 sm:pt-4 pb-12 px-4">
-      <header className="group mb-6 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] sm:p-5">
+      <header className="group mb-12 rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="mb-1 text-xs font-bold uppercase tracking-widest text-muted">Client Profile</div>
@@ -66,10 +66,10 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
         </div>
       </header>
 
-      <div className="space-y-6">
+      <div className="space-y-12">
         <ClientProfileOverview client={client} research={companyResearch} />
 
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-2">
           <ClientCompanyProfile research={companyResearch} />
           <ClientNotesArea clientId={client.id} notes={notes} />
         </div>
@@ -84,12 +84,12 @@ export default async function ClientRecordPage(props: { params: Promise<{ client
         )}
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-3">
+        <div className="space-y-12 lg:col-span-2">
           <ClientFollowUps clientId={client.id} followUps={followUps} orgMembers={orgMembers} />
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-12">
           <section aria-label="Meetings" className="group flex flex-col">
             <div className="mb-3 flex items-center gap-3">
               <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card-meetings/15 text-card-meetings">

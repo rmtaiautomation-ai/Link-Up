@@ -49,7 +49,7 @@ export function ClientProfileOverview({
   const website = safeCompanyWebsite(research?.fields.website_url ?? null);
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-stretch gap-12 lg:grid-cols-2">
       <section aria-labelledby="client-details-heading" className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border-[6px] border-border bg-surface-raised p-5 shadow-[var(--shadow-card)] sm:p-6">
         <header className="group mb-5 border-b border-border pb-4">
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
