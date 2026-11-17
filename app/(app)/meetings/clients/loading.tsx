@@ -6,43 +6,53 @@
  */
 export default function ClientsLoading() {
   return (
-    <div className="w-full max-w-[1600px] mx-auto py-8 px-4 animate-pulse">
+    <div className="w-full max-w-[1400px] mx-auto py-8 px-4 sm:px-6 animate-pulse">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-8">
-        <div className="flex items-center gap-3">
-          <div className="skeleton w-8 h-8 rounded-lg" />
-          <div className="skeleton h-8 w-44 rounded-md" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-3.5">
+          <div className="skeleton w-10 h-10 rounded-full" />
+          <div className="skeleton h-8 w-40 rounded-md" />
         </div>
         <div className="skeleton h-11 w-64 rounded-[var(--radius-control)] border border-border" />
       </div>
 
-      {/* Filters Bar Skeleton */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center bg-slate-900/50 p-4 rounded-xl border border-slate-800 mb-6">
-        <div className="flex gap-4 w-full sm:w-auto">
-          <div className="skeleton h-10 w-44 rounded-lg" />
-          <div className="skeleton h-10 w-64 rounded-lg" />
+      {/* Tabs + Controls Row Skeleton */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800 mb-5 pb-3">
+        <div className="flex items-center gap-6">
+          <div className="skeleton h-5 w-24 rounded" />
+          <div className="skeleton h-5 w-20 rounded" />
+          <div className="skeleton h-5 w-20 rounded" />
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
-          <div className="skeleton h-10 w-36 rounded-lg" />
-          <div className="skeleton h-10 w-40 rounded-lg" />
+        <div className="flex items-center gap-3">
+          <div className="skeleton h-9 w-64 rounded-lg" />
+          <div className="skeleton h-9 w-48 rounded-lg" />
         </div>
       </div>
 
-      {/* Pipeline Stage Columns Skeleton */}
-      <div className="flex gap-4 overflow-hidden py-2">
-        {[1, 2, 3, 4, 5].map((col) => (
-          <div key={col} className="min-w-[320px] flex-shrink-0 flex flex-col gap-4">
-            <div className="skeleton h-12 w-full rounded-xl" />
-            <div className="flex-1 bg-slate-900/40 rounded-xl border border-slate-800 p-3.5 min-h-[500px] flex flex-col gap-6">
-              {[1, 2, 3].map((card) => (
-                <div key={card} className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] flex flex-col gap-2.5">
-                  <div className="skeleton h-5 w-3/4" />
-                  <div className="skeleton h-4 w-1/2" />
+      {/* Contacts List Container Skeleton */}
+      <div className="rounded-xl border border-slate-800 bg-slate-900/60 shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900/90 border-b border-slate-800">
+          <div className="skeleton h-4 w-24 rounded" />
+          <div className="skeleton h-4 w-16 rounded" />
+        </div>
+        <div className="divide-y divide-slate-800/80">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4">
+              <div className="flex items-center gap-4 sm:w-[48%]">
+                <div className="skeleton w-4 h-4 rounded" />
+                <div className="skeleton w-10 h-10 rounded-full shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <div className="skeleton h-4 w-44 rounded" />
+                  <div className="skeleton h-3 w-32 rounded" />
                 </div>
-              ))}
+              </div>
+              <div className="flex items-center justify-between gap-4 sm:w-[52%]">
+                <div className="skeleton h-4 w-48 rounded" />
+                <div className="skeleton h-6 w-28 rounded-full" />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );

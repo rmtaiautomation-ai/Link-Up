@@ -70,6 +70,7 @@ test("fresh server values replace the profile selection", () => {
 });
 test("a refreshed CRM board moves the card and updates counts without retaining initial state", () => {
   const view = render(<ClientsListClient initialClients={[client]} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Pipeline" }));
   const oldHeading = screen.getByText("New Booking / 1");
   expect(oldHeading).toBeDefined();
   view.rerender(<ClientsListClient initialClients={[{ ...client, pipelineStage: "meeting_scheduled" }]} />);
@@ -81,11 +82,11 @@ test("a refreshed CRM board moves the card and updates counts without retaining 
 test("archived filtering still loads archived results and preserves refreshed active results", async () => {
   state.fetch.mockResolvedValue([{ ...client, id: "qa-archived", companyName: "Archived QA", isArchived: true }]);
   const view = render(<ClientsListClient initialClients={[client]} />);
-  fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
   await screen.findByText("Archived QA");
   view.rerender(<ClientsListClient initialClients={[{ ...client, pipelineStage: "proposal" }]} />);
   expect(screen.getByText("Archived QA")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Active" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Pipeline" }));
   expect(screen.getByText("Proposal / 1")).toBeDefined();
   expect(screen.queryByText("Archived QA")).toBeNull();
 });
