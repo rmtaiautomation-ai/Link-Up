@@ -76,14 +76,14 @@ export function PipelineView({ clients }: { clients: Client[] }) {
         disabled={!canScrollLeft}
         aria-label="Scroll pipeline left"
         title="Scroll left"
-        className={`absolute -left-2 sm:-left-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-slate-950/95 border-[3px] border-white text-white shadow-2xl backdrop-blur-md transition-all ${
+        className={`absolute -left-2 sm:-left-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-white/95 dark:bg-slate-950/95 border-2 border-slate-300 dark:border-white text-slate-800 dark:text-white shadow-lg backdrop-blur-md transition-all ${
           canScrollLeft
-            ? "opacity-100 hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
+            ? "opacity-100 hover:bg-slate-100 dark:hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
             : "opacity-45 hover:opacity-60 cursor-not-allowed"
         }`}
       >
         <svg
-          className="w-5 h-5 sm:w-6 sm:h-6 text-white"
+          className="w-5 h-5 sm:w-6 sm:h-6 text-slate-800 dark:text-white"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -102,14 +102,14 @@ export function PipelineView({ clients }: { clients: Client[] }) {
         disabled={!canScrollRight}
         aria-label="Scroll pipeline right"
         title="Scroll right"
-        className={`absolute -right-2 sm:-right-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-slate-950/95 border-[3px] border-white text-white shadow-2xl backdrop-blur-md transition-all ${
+        className={`absolute -right-2 sm:-right-4 top-0 h-12 w-10 sm:w-11 z-30 flex items-center justify-center rounded-xl bg-white/95 dark:bg-slate-950/95 border-2 border-slate-300 dark:border-white text-slate-800 dark:text-white shadow-lg backdrop-blur-md transition-all ${
           canScrollRight
-            ? "opacity-100 hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
+            ? "opacity-100 hover:bg-slate-100 dark:hover:bg-slate-800 hover:scale-105 active:scale-95 cursor-pointer"
             : "opacity-45 hover:opacity-60 cursor-not-allowed"
         }`}
       >
         <svg
-          className="w-5 h-5 sm:w-6 sm:h-6 text-white"
+          className="w-5 h-5 sm:w-6 sm:h-6 text-slate-800 dark:text-white"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -124,7 +124,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
       {/* Scrollable Columns Container */}
       <div 
         ref={containerRef}
-        className="flex overflow-x-auto pb-8 gap-5 snap-x scrollbar scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-900/50 scroll-smooth"
+        className="flex overflow-x-auto pb-8 gap-5 snap-x scrollbar scrollbar-thumb-slate-300 dark:scrollbar-thumb-[var(--color-border)] scrollbar-track-slate-100 dark:scrollbar-track-slate-900/50 scroll-smooth"
       >
       {STAGES.map((stage, index) => {
         const columnClients = clientsByStage[stage];
@@ -159,7 +159,7 @@ export function PipelineView({ clients }: { clients: Client[] }) {
             </div>
 
             {/* Column Body / Cards Container */}
-            <div className="flex-1 bg-slate-900/40 rounded-xl border border-slate-800 p-3.5 min-h-[600px] flex flex-col gap-6">
+            <div className="flex-1 bg-slate-100/70 dark:bg-slate-900/40 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 min-h-[600px] flex flex-col gap-4">
               {columnClients.map(client => {
                 const hasCompany = Boolean(client.companyName && client.companyName.trim());
                 const primaryTitle = hasCompany ? client.companyName : client.name;
@@ -170,11 +170,11 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                     key={client.id}
                     href={`/meetings/clients/${client.id}` as Route}
                     prefetch={true}
-                    className="bg-surface-raised border-[3px] border-border rounded-[var(--radius-panel)] p-4 shadow-[var(--shadow-card)] cursor-pointer hover:border-focus transition-all flex flex-col gap-2 block group"
+                    className="bg-white dark:bg-surface-raised border border-slate-200 dark:border-border rounded-[var(--radius-panel)] p-4 shadow-sm dark:shadow-[var(--shadow-card)] cursor-pointer hover:border-blue-500 dark:hover:border-focus transition-all flex flex-col gap-2 block group"
                   >
                     {/* Primary Line: Company Name & Read Aloud Button directly beside */}
                     <div className="flex items-center gap-2.5">
-                      <div className="font-extrabold text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-focus transition-colors min-w-0">
+                      <div className="font-extrabold text-slate-900 dark:text-text text-base tracking-tight truncate flex items-center gap-2 group-hover:text-blue-600 dark:group-hover:text-focus transition-colors min-w-0">
                         <span aria-hidden="true" className="text-base shrink-0">
                           {hasCompany ? "🏢" : "👤"}
                         </span>
@@ -188,8 +188,8 @@ export function PipelineView({ clients }: { clients: Client[] }) {
                     </div>
                     
                     {/* Secondary Line: Contact Full Name (or No Company Info) */}
-                    <div className="flex items-center gap-2 text-sm font-semibold text-muted truncate pl-0.5">
-                      <span aria-hidden="true" className="text-xs shrink-0 text-muted">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-muted truncate pl-0.5">
+                      <span aria-hidden="true" className="text-xs shrink-0 text-slate-400 dark:text-muted">
                         {hasCompany ? "👤" : "🏢"}
                       </span>
                       <span className="truncate">{secondaryTitle}</span>

@@ -15,32 +15,32 @@ type SortOption = "recent" | "name_asc" | "company_asc";
 
 const STAGE_BADGE_STYLES: Record<PipelineStage, { pill: string; dot: string }> = {
   new_booking: {
-    pill: "bg-blue-500/15 text-blue-300 border-blue-500/30",
-    dot: "bg-blue-400",
+    pill: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
+    dot: "bg-blue-600 dark:bg-blue-400",
   },
   meeting_scheduled: {
-    pill: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-    dot: "bg-indigo-400",
+    pill: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30",
+    dot: "bg-indigo-600 dark:bg-indigo-400",
   },
   meeting_completed: {
-    pill: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-    dot: "bg-purple-400",
+    pill: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30",
+    dot: "bg-purple-600 dark:bg-purple-400",
   },
   follow_up: {
-    pill: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
-    dot: "bg-fuchsia-400",
+    pill: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30",
+    dot: "bg-fuchsia-600 dark:bg-fuchsia-400",
   },
   proposal: {
-    pill: "bg-pink-500/15 text-pink-300 border-pink-500/30",
-    dot: "bg-pink-400",
+    pill: "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-500/15 dark:text-pink-300 dark:border-pink-500/30",
+    dot: "bg-pink-600 dark:bg-pink-400",
   },
   won: {
-    pill: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    dot: "bg-emerald-400",
+    pill: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
+    dot: "bg-emerald-600 dark:bg-emerald-400",
   },
   lost: {
-    pill: "bg-slate-700/40 text-slate-300 border-slate-600/50",
-    dot: "bg-slate-400",
+    pill: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600/50",
+    dot: "bg-slate-500 dark:bg-slate-400",
   },
 };
 
@@ -139,7 +139,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
   return (
     <div className="space-y-5">
       {/* Top Bar: Underline View Tabs on Left, Search + Filter/Sort on Right */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800">
         {/* Underline View Tabs */}
         <div
           role="tablist"
@@ -151,10 +151,10 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
             role="tab"
             aria-selected={activeTab === "all"}
             onClick={() => handleTabChange("all")}
-            className={`pb-3.5 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`pb-3 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === "all"
-                ? "border-blue-500 text-blue-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                ? "border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700"
             }`}
           >
             All Clients
@@ -165,10 +165,10 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
             role="tab"
             aria-selected={activeTab === "pipeline"}
             onClick={() => handleTabChange("pipeline")}
-            className={`pb-3.5 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`pb-3 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === "pipeline"
-                ? "border-blue-500 text-blue-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                ? "border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700"
             }`}
           >
             Pipeline
@@ -179,10 +179,10 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
             role="tab"
             aria-selected={activeTab === "archived"}
             onClick={() => handleTabChange("archived")}
-            className={`pb-3.5 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`pb-3 px-1 text-sm sm:text-base font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === "archived"
-                ? "border-blue-500 text-blue-400 font-semibold"
-                : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                ? "border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700"
             }`}
           >
             Archived
@@ -192,18 +192,18 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
         {/* Right Controls: Search Input + Filter | Sort Button Group */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pb-3">
           {/* Find a client search input with right icon block */}
-          <div className="flex items-center rounded-lg border border-slate-700/90 bg-slate-900/90 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 overflow-hidden sm:w-64">
+          <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700/90 bg-white dark:bg-slate-900/90 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 shadow-sm overflow-hidden sm:w-64">
             <input
               type="text"
               placeholder="Find a client..."
               aria-label="Find a client"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none"
+              className="w-full bg-transparent px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
             />
             <div
               aria-hidden="true"
-              className="px-3 py-2 border-l border-slate-800 bg-slate-800/50 text-slate-400 flex items-center justify-center"
+              className="px-3 py-2 border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-400 flex items-center justify-center"
             >
               <svg
                 className="w-4 h-4"
@@ -221,11 +221,11 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
           </div>
 
           {/* Segmented Filter | Sort Controls */}
-          <div className="inline-flex rounded-lg border border-slate-700/90 bg-slate-900/90 divide-x divide-slate-700/90 overflow-hidden self-start sm:self-auto">
+          <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700/90 bg-white dark:bg-slate-900/90 divide-x divide-slate-200 dark:divide-slate-700/90 shadow-sm overflow-hidden self-start sm:self-auto">
             {/* Stage Filter */}
-            <label className="relative flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-slate-800/70 transition-colors cursor-pointer">
+            <label className="relative flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer">
               <svg
-                className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -240,39 +240,39 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                 aria-label="Filter by stage"
                 value={stageFilter}
                 onChange={(e) => setStageFilter(e.target.value as PipelineStage | "all")}
-                className="bg-transparent text-slate-200 text-xs sm:text-sm font-medium focus:outline-none cursor-pointer pr-1"
+                className="bg-transparent text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium focus:outline-none cursor-pointer pr-1"
               >
-                <option value="all" className="bg-slate-900 text-slate-200">
+                <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Filter: All Stages
                 </option>
-                <option value="new_booking" className="bg-slate-900 text-slate-200">
+                <option value="new_booking" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   New Booking
                 </option>
-                <option value="meeting_scheduled" className="bg-slate-900 text-slate-200">
+                <option value="meeting_scheduled" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Meeting Scheduled
                 </option>
-                <option value="meeting_completed" className="bg-slate-900 text-slate-200">
+                <option value="meeting_completed" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Meeting Completed
                 </option>
-                <option value="follow_up" className="bg-slate-900 text-slate-200">
+                <option value="follow_up" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Follow-Up
                 </option>
-                <option value="proposal" className="bg-slate-900 text-slate-200">
+                <option value="proposal" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Proposal
                 </option>
-                <option value="won" className="bg-slate-900 text-slate-200">
+                <option value="won" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Won
                 </option>
-                <option value="lost" className="bg-slate-900 text-slate-200">
+                <option value="lost" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Lost
                 </option>
               </select>
             </label>
 
             {/* Sort Control */}
-            <label className="relative flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-slate-800/70 transition-colors cursor-pointer">
+            <label className="relative flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer">
               <svg
-                className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -290,15 +290,15 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                 aria-label="Sort clients"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="bg-transparent text-slate-200 text-xs sm:text-sm font-medium focus:outline-none cursor-pointer pr-1"
+                className="bg-transparent text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium focus:outline-none cursor-pointer pr-1"
               >
-                <option value="recent" className="bg-slate-900 text-slate-200">
+                <option value="recent" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Sort: Recent
                 </option>
-                <option value="name_asc" className="bg-slate-900 text-slate-200">
+                <option value="name_asc" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Sort: Name
                 </option>
-                <option value="company_asc" className="bg-slate-900 text-slate-200">
+                <option value="company_asc" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
                   Sort: Company
                 </option>
               </select>
@@ -311,9 +311,9 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
       {activeTab === "pipeline" ? (
         <PipelineView clients={filteredClients} />
       ) : (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 shadow-xl overflow-hidden">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm dark:shadow-xl overflow-hidden">
           {/* Card Top Bar: Select all & Count */}
-          <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 text-sm text-slate-300">
+          <div className="flex items-center justify-between px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 text-sm">
             <label className="inline-flex items-center gap-3 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -321,19 +321,19 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                 onChange={toggleSelectAll}
                 disabled={filteredClients.length === 0}
                 aria-label="Select all clients"
-                className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-slate-900 cursor-pointer disabled:opacity-50"
+                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 focus:ring-blue-500 focus:ring-offset-white dark:focus:ring-offset-slate-900 cursor-pointer disabled:opacity-50"
               />
-              <span className="font-medium text-slate-300">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
                 Select all
                 {selectedIds.size > 0 && (
-                  <span className="ml-2 text-xs text-blue-400 font-semibold">
+                  <span className="ml-2 text-xs text-blue-600 dark:text-blue-400 font-semibold">
                     ({selectedIds.size} selected)
                   </span>
                 )}
               </span>
             </label>
 
-            <div className="text-xs sm:text-sm font-semibold text-slate-400 tabular-nums">
+            <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 tabular-nums">
               {rangeLabel}
             </div>
           </div>
@@ -344,11 +344,11 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
               Loading clients...
             </div>
           ) : filteredClients.length === 0 ? (
-            <div className="flex flex-col items-center justify-center min-h-[16rem] px-6 py-12 text-slate-400 text-base font-medium">
+            <div className="flex flex-col items-center justify-center min-h-[16rem] px-6 py-12 text-slate-500 dark:text-slate-400 text-base font-medium">
               No {statusFilter} clients found.
             </div>
           ) : (
-            <div className="divide-y divide-slate-800/80">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {filteredClients.map((client) => {
                 const isSelected = selectedIds.has(client.id);
                 const companyDisplay = client.companyName?.trim() || "No Company Info";
@@ -358,7 +358,9 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                   <div
                     key={client.id}
                     className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 transition-colors ${
-                      isSelected ? "bg-blue-950/25" : "hover:bg-slate-800/45"
+                      isSelected
+                        ? "bg-blue-50/70 dark:bg-blue-950/25"
+                        : "bg-white dark:bg-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/45"
                     }`}
                   >
                     {/* Left Column: Checkbox + Avatar + Full Name & Company Name */}
@@ -368,7 +370,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                         checked={isSelected}
                         onChange={() => toggleSelectOne(client.id)}
                         aria-label={`Select ${client.name}`}
-                        className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-slate-900 shrink-0 cursor-pointer"
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 focus:ring-blue-500 focus:ring-offset-white dark:focus:ring-offset-slate-900 shrink-0 cursor-pointer"
                       />
 
                       <Link
@@ -377,7 +379,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                         className="flex items-center gap-3.5 min-w-0 flex-1 focus:outline-none"
                       >
                         {/* Circular User Icon Avatar */}
-                        <div className="w-10 h-10 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-blue-500/25 transition-colors">
+                        <div className="w-10 h-10 rounded-full bg-sky-100 dark:bg-blue-500/15 border border-sky-200 dark:border-blue-500/30 text-sky-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-sky-200/70 dark:group-hover:bg-blue-500/25 transition-colors">
                           <svg
                             className="w-5 h-5"
                             viewBox="0 0 24 24"
@@ -394,10 +396,10 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold text-[15px] text-slate-100 group-hover:text-blue-400 transition-colors truncate">
+                          <div className="font-semibold text-[15px] text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
                             {client.name}
                           </div>
-                          <div className="text-xs sm:text-[13px] text-slate-400 truncate mt-0.5">
+                          <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                             {companyDisplay}
                           </div>
                         </div>
@@ -419,7 +421,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pl-8 sm:pl-0 sm:w-[52%] min-w-0"
                     >
                       <div className="flex flex-col gap-1 min-w-0">
-                        <div className="flex items-center gap-2 text-sm text-blue-400 group-hover:text-blue-300 truncate">
+                        <div className="flex items-center gap-2 text-sm text-sky-600 dark:text-blue-400 group-hover:text-sky-700 dark:group-hover:text-blue-300 truncate">
                           <svg
                             className="w-4 h-4 text-slate-400 shrink-0"
                             viewBox="0 0 24 24"
@@ -437,7 +439,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
                         </div>
 
                         {client.phone && (
-                          <div className="flex items-center gap-2 text-xs text-slate-300 truncate">
+                          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 truncate">
                             <svg
                               className="w-3.5 h-3.5 text-slate-400 shrink-0"
                               viewBox="0 0 24 24"

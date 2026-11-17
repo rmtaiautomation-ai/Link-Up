@@ -17,7 +17,7 @@ export default function ClientsLoading() {
       </div>
 
       {/* Tabs + Controls Row Skeleton */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800 mb-5 pb-3">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 mb-5 pb-3">
         <div className="flex items-center gap-6">
           <div className="skeleton h-5 w-24 rounded" />
           <div className="skeleton h-5 w-20 rounded" />
@@ -30,12 +30,12 @@ export default function ClientsLoading() {
       </div>
 
       {/* Contacts List Container Skeleton */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900/90 border-b border-slate-800">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm dark:shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
           <div className="skeleton h-4 w-24 rounded" />
           <div className="skeleton h-4 w-16 rounded" />
         </div>
-        <div className="divide-y divide-slate-800/80">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
           {[1, 2, 3, 4].map((row) => (
             <div key={row} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4">
               <div className="flex items-center gap-4 sm:w-[48%]">
