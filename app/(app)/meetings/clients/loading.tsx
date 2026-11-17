@@ -35,7 +35,7 @@ export default function ClientsLoading() {
           <div className="skeleton h-4 w-24 rounded" />
           <div className="skeleton h-4 w-16 rounded" />
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+        <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
           {[1, 2, 3, 4].map((row) => (
             <div key={row} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4">
               <div className="flex items-center gap-4 sm:w-[48%]">

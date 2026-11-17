@@ -340,7 +340,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
 
           {/* Rows Container */}
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center min-h-[16rem] px-6 py-12 text-slate-400 text-base font-medium">
+            <div className="flex flex-col items-center justify-center min-h-[16rem] px-6 py-12 text-slate-500 dark:text-slate-400 text-base font-medium">
               Loading clients...
             </div>
           ) : filteredClients.length === 0 ? (
@@ -348,7 +348,7 @@ export function ClientsListClient({ initialClients }: { initialClients: Client[]
               No {statusFilter} clients found.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
               {filteredClients.map((client) => {
                 const isSelected = selectedIds.has(client.id);
                 const companyDisplay = client.companyName?.trim() || "No Company Info";

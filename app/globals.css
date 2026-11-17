@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* ---------------------------------------------------------------------------
    Design tokens — Module 1 plan §5 ("tokens not opinions", Section 14 rules):
    large readable text (16px floor), high contrast (WCAG AA), generous spacing,
