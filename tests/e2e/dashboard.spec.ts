@@ -98,7 +98,7 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
 });
 
 // ---------------------------------------------------------------------------
-test("the four cards with a real page are one whole clickable link, the other two are not", async ({
+test("the cards with a real page are one whole clickable link, others are not", async ({
   page,
 }) => {
   await signIn(page);
@@ -106,6 +106,7 @@ test("the four cards with a real page are one whole clickable link, the other tw
     Meetings: "/meetings",
     Notification: "/notifications",
     Teams: "/teams",
+    Quotes: "/quotes",
     Chats: "/chats",
   };
 
@@ -133,20 +134,9 @@ test("clicking the Teams card opens the Teams page", async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------
-test("Quotes has four sample rows and live cards show at most four records", async ({ page }) => {
+test("live cards show at most four records", async ({ page }) => {
   await signIn(page);
-  // Only Notification and Quotes are still hand-written sample rows. Chats moved to the
-  // live group in Module 4 (spec §2) — it now reads getRecentChats(), so its row count
-  // is however many real conversations the signed-in account actually has (capped at 4),
-  // the same as Teams, Meetings and Follow-ups always were.
-  for (const name of ["Quotes"]) {
-    const card = page.locator("section", {
-      has: page.getByRole("heading", { name, exact: true }),
-    });
-    await expect(card.locator("li")).toHaveCount(4);
-  }
-
-  for (const name of ["Notification", "Teams", "Meetings", "Follow-ups", "Chats"]) {
+  for (const name of ["Notification", "Teams", "Meetings", "Follow-ups", "Chats", "Quotes"]) {
     const card = page.locator("section", {
       has: page.getByRole("heading", { name, exact: true }),
     });

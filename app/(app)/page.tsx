@@ -1,7 +1,9 @@
+import type { Route } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeetings } from "@/lib/dashboard/queries";
 import { getUpcomingClientMeetings } from "@/lib/meetings/queries";
+import { getRecentQuotesForDashboard } from "@/lib/quotes/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
 import { getMyNotifications } from "@/lib/notifications/queries";
 import { formatRelativeTime, formatNotificationBody } from "@/lib/notifications/types";
@@ -37,12 +39,8 @@ import {
  * one size on desktop and tablet.
  */
 
-const SAMPLE_QUOTES: { primary: string; secondary: string }[] = [
-  { primary: "Sunrise Solar — $12,400", secondary: "Sent · awaiting approval" },
-  { primary: "ABC Construction — $8,900", secondary: "Draft" },
-  { primary: "Reyes Roofing — $21,750", secondary: "Approved" },
-  { primary: "Webb Contracting — $5,200", secondary: "Sent" },
-];
+// Quotes and Notification: Notification is still hand-written sample rows pending its own
+// build, while Quotes is now wired to live motivational quotes in Module 5/Quotes.
 
 /** One row shape for every card, so all six fill to the same height. */
 function CardList({ rows }: { rows: { primary: string; secondary: string }[] }) {
@@ -79,6 +77,7 @@ export default async function HomePage() {
     notifications,
     activeTeamMeetings,
     clientMeetings,
+    recentQuotes,
   ] = await Promise.all([
     supabase
       .from("teams")
@@ -96,6 +95,7 @@ export default async function HomePage() {
     getMyNotifications(4),
     getActiveTeamMeetings(viewer.userId),
     getUpcomingClientMeetings(),
+    getRecentQuotesForDashboard(membership.orgId, 4),
   ]);
 
   // Derive team member counts in JS (pure compute, no extra round trips).
@@ -150,6 +150,11 @@ export default async function HomePage() {
   const notificationRows = notifications.slice(0, 4).map((n) => ({
     primary: n.title,
     secondary: [formatNotificationBody(n.body), formatRelativeTime(n.createdAt)].filter(Boolean).join(" · "),
+  }));
+
+  const quoteRows = recentQuotes.map((q) => ({
+    primary: q.attribution ? `“${q.content}” — ${q.attribution}` : `“${q.content}”`,
+    secondary: `Posted by ${q.authorName} · ${formatRelativeTime(q.createdAt)}`,
   }));
 
   return (
@@ -216,9 +221,14 @@ export default async function HomePage() {
           title="Quotes" 
           icon={<QuoteIcon />} 
           accent="quotes"
-          readAloudText={`Quotes. ${SAMPLE_QUOTES.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+          href={"/quotes" as Route}
+          readAloudText={quoteRows.length === 0 ? "No motivational quotes yet." : `Quotes. ${quoteRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
         >
-          <CardList rows={SAMPLE_QUOTES} />
+          {quoteRows.length === 0 ? (
+            <p className="text-base text-muted">No motivational quotes yet. Tap to post one.</p>
+          ) : (
+            <CardList rows={quoteRows} />
+          )}
         </DashboardCard>
 
         <DashboardCard 

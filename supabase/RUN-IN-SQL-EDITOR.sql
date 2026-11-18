@@ -5293,3 +5293,4074 @@ drop function if exists public.session_mfa_satisfied();
 delete from public.member_permissions where permission_key = 'security.mfa_required';
 delete from public.role_permissions where permission_key = 'security.mfa_required';
 delete from public.permissions where key = 'security.mfa_required';
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261014000100_module12_manual_client_pipeline.sql
+-- =============================================================================
+
+-- Manual client updates only. No existing client or activity rows are rewritten.
+-- The live audit showed clients_select_org was the only clients policy.
+
+create or replace function public.can_manage_client_pipeline(p_client_id uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_catalog
+as $$
+  select exists (
+    select 1 from public.clients c
+    where c.id = p_client_id and public.is_org_member(c.org_id)
+      and (
+        public.current_org_role(c.org_id) = 'primary_admin'
+        or (
+          public.has_permission(c.org_id, 'teams.manage_clients')
+          and (
+            public.current_org_role(c.org_id) = 'administrator'
+            or exists (
+              select 1 from public.team_members tm
+              join public.teams t on t.id = tm.team_id
+              where tm.team_id = c.responsible_team_id and tm.user_id = auth.uid()
+                and tm.removed_at is null and t.org_id = c.org_id and t.archived_at is null
+            )
+          )
+        )
+      )
+  );
+$$;
+revoke all on function public.can_manage_client_pipeline(uuid) from public, anon;
+grant execute on function public.can_manage_client_pipeline(uuid) to authenticated;
+
+drop policy if exists clients_update_authorized on public.clients;
+create policy clients_update_authorized on public.clients for update to authenticated
+using (public.can_manage_client_pipeline(id))
+with check (public.is_org_member(org_id));
+
+-- The policy must not let a permission holder change ownership or use the REST
+-- API to edit unrelated client fields. Admin archive/restore remains supported.
+create or replace function public.guard_client_update()
+returns trigger language plpgsql set search_path = public, pg_catalog
+as $$
+begin
+  if auth.uid() is null then return new; end if; -- trusted service/integration callers
+  if new.id is distinct from old.id or new.org_id is distinct from old.org_id then
+    raise exception 'Client identity and organization cannot be changed.' using errcode = '42501';
+  end if;
+  if not public.can_manage_client_pipeline(old.id) then
+    raise exception 'You do not have permission to update this client.' using errcode = '42501';
+  end if;
+  if new.responsible_team_id is distinct from old.responsible_team_id
+    and new.responsible_team_id is not null and not exists (
+      select 1 from public.teams t where t.id = new.responsible_team_id
+        and t.org_id = old.org_id and t.archived_at is null
+    ) then
+    raise exception 'The responsible team must belong to this organization.' using errcode = '42501';
+  end if;
+  if public.current_org_role(old.org_id) not in ('primary_admin', 'administrator')
+    and (to_jsonb(new) - array['pipeline_stage', 'outcome', 'last_activity_at'])
+      is distinct from (to_jsonb(old) - array['pipeline_stage', 'outcome', 'last_activity_at']) then
+    raise exception 'Only administrators may change other client fields.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists clients_guard_update on public.clients;
+create trigger clients_guard_update before update on public.clients
+for each row execute function public.guard_client_update();
+
+-- The row update and its history entry succeed or roll back together. A no-op,
+-- denied update, or a service webhook refresh creates no manual pipeline event.
+create or replace function public.record_manual_client_pipeline_change()
+returns trigger language plpgsql security definer set search_path = public, pg_catalog
+as $$
+begin
+  if auth.uid() is not null and (
+    new.pipeline_stage is distinct from old.pipeline_stage or new.outcome is distinct from old.outcome
+  ) then
+    insert into public.client_activities (client_id, author_id, type, details)
+    values (new.id, auth.uid(), 'pipeline_updated', jsonb_build_object(
+      'pipelineStage', new.pipeline_stage, 'outcome', new.outcome,
+      'previousPipelineStage', old.pipeline_stage, 'previousOutcome', old.outcome
+    ));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists clients_record_manual_pipeline on public.clients;
+create trigger clients_record_manual_pipeline after update of pipeline_stage, outcome on public.clients
+for each row execute function public.record_manual_client_pipeline_change();
+revoke all on function public.guard_client_update(), public.record_manual_client_pipeline_change()
+from public, anon, authenticated;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261015000100_booking_alerts_and_email_jobs.sql
+-- =============================================================================
+
+-- Forward-only rollout. No backfill or email sending is performed by this migration.
+alter table public.meetings add column if not exists booking_version bigint not null default 0;
+
+create table if not exists public.booking_email_jobs (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id),
+  meeting_id uuid not null references public.meetings(id) on delete cascade,
+  kind text not null check (kind in ('confirmation', 'updated')),
+  event_key text not null unique,
+  booking_version bigint not null,
+  due_at timestamptz not null,
+  status text not null default 'pending' check (status in
+    ('pending','processing','retry','accepted','delivered','delayed','bounced','complained','failed','skipped','review')),
+  attempts integer not null default 0,
+  first_attempt_at timestamptz,
+  lease_token uuid,
+  lease_until timestamptz,
+  -- Frozen at the first provider attempt: retries must use identical content/key.
+  payload jsonb,
+  provider_id text unique,
+  last_error text,
+  sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists booking_email_jobs_due_idx on public.booking_email_jobs(status, due_at);
+create index if not exists booking_email_jobs_meeting_idx on public.booking_email_jobs(meeting_id);
+alter table public.booking_email_jobs enable row level security;
+drop policy if exists booking_email_jobs_admin_read on public.booking_email_jobs;
+create policy booking_email_jobs_admin_read on public.booking_email_jobs for select to authenticated
+using (public.is_org_member(org_id) and public.current_org_role(org_id) in ('primary_admin','administrator'));
+revoke all on public.booking_email_jobs from public, anon, authenticated;
+grant select on public.booking_email_jobs to authenticated;
+grant all on public.booking_email_jobs to service_role;
+
+create table if not exists public.booking_email_provider_events (
+  event_id text primary key,
+  provider_id text not null,
+  event_type text not null,
+  occurred_at timestamptz not null,
+  received_at timestamptz not null default now()
+);
+create index if not exists booking_email_provider_events_provider_idx on public.booking_email_provider_events(provider_id);
+alter table public.booking_email_provider_events enable row level security;
+revoke all on public.booking_email_provider_events from public, anon, authenticated;
+grant all on public.booking_email_provider_events to service_role;
+
+create or replace function public.bump_booking_version()
+returns trigger language plpgsql set search_path = public, pg_catalog as $$
+begin
+  new.booking_version := old.booking_version;
+  if old.meeting_type = 'client' and new.meeting_type = 'client' and (
+    new.booking_uid is distinct from old.booking_uid or new.starts_at is distinct from old.starts_at or
+    new.ends_at is distinct from old.ends_at or
+    (new.status = 'cancelled' and old.status is distinct from 'cancelled')
+  ) then new.booking_version := old.booking_version + 1; end if;
+  return new;
+end;
+$$;
+drop trigger if exists meetings_booking_version on public.meetings;
+create trigger meetings_booking_version before update on public.meetings
+for each row execute function public.bump_booking_version();
+
+create or replace function public.record_booking_lifecycle()
+returns trigger language plpgsql security definer set search_path = public, pg_catalog as $$
+declare
+  v_client text;
+  v_zone text;
+  v_title text;
+  v_body text;
+  v_member record;
+  v_due timestamptz;
+  v_changed boolean := false;
+  v_cancelled boolean := false;
+begin
+  if new.meeting_type <> 'client' or new.client_id is null or new.booking_uid is null then return new; end if;
+  select c.name into v_client from public.clients c where c.id = new.client_id and c.org_id = new.org_id;
+  if not found then return new; end if;
+  v_zone := coalesce(new.timezone, 'UTC');
+  if not exists (select 1 from pg_timezone_names where name = v_zone) then v_zone := 'UTC'; end if;
+
+  if tg_op = 'UPDATE' then
+    v_changed := new.booking_uid is distinct from old.booking_uid or new.starts_at is distinct from old.starts_at
+      or new.ends_at is distinct from old.ends_at;
+    v_cancelled := new.status = 'cancelled' and old.status is distinct from 'cancelled';
+    if v_cancelled or (v_changed and new.status in ('scheduled','waiting')) then
+      v_title := case when v_cancelled then 'Client meeting cancelled' else 'Client meeting rescheduled' end;
+      v_body := case when v_cancelled then
+        v_client || ' — Cancelled: ' || coalesce(to_char(new.starts_at at time zone v_zone, 'Mon DD, YYYY HH24:MI'), 'Time not set')
+      else v_client || ' — ' || coalesce(to_char(old.starts_at at time zone v_zone, 'Mon DD, YYYY HH24:MI'), 'Time not set')
+        || ' → ' || coalesce(to_char(new.starts_at at time zone v_zone, 'Mon DD, YYYY HH24:MI'), 'Time not set') end || ' (' || v_zone || ')';
+      for v_member in select distinct user_id from public.org_members
+        where org_id = new.org_id and status = 'active' and removed_at is null and role in ('primary_admin','administrator')
+      loop
+        perform public.create_notification(new.org_id, v_member.user_id, 'client_booking', v_title, v_body,
+          null, 'meeting', new.id, 'booking-lifecycle:' || new.id || ':' || new.booking_version,
+          jsonb_build_object('event', case when v_cancelled then 'cancelled' else 'rescheduled' end,
+            'previousStartsAt', old.starts_at, 'startsAt', new.starts_at, 'timezone', v_zone));
+      end loop;
+    end if;
+  end if;
+
+  if new.status not in ('scheduled','waiting') or new.ended_at is not null or new.starts_at is null or new.starts_at <= now() then
+    update public.booking_email_jobs set status = case when payload is null then 'skipped' else 'review' end,
+      last_error = case when payload is null then 'Booking is no longer upcoming.' else 'Booking changed after an email attempt. Check provider delivery.' end, updated_at = now()
+      where meeting_id = new.id and status in ('pending','retry');
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_due := case when new.starts_at <= now() + interval '5 hours' then now() else now() + interval '5 hours' end;
+    insert into public.booking_email_jobs(org_id, meeting_id, kind, event_key, booking_version, due_at)
+      values(new.org_id, new.id, 'confirmation', 'booking-confirmation:' || new.id, new.booking_version, v_due)
+      on conflict (event_key) do nothing;
+  elsif v_changed then
+    -- An unattempted confirmation can safely render new content at its original due time.
+    update public.booking_email_jobs set booking_version = new.booking_version,
+      due_at = case when new.starts_at <= due_at then now() else due_at end, updated_at = now()
+      where meeting_id = new.id and kind = 'confirmation' and status = 'pending' and payload is null;
+    -- Once a provider attempt may have occurred, retain its immutable payload and
+    -- queue a distinct update so the latest guest link can reach the client.
+    if not exists (select 1 from public.booking_email_jobs where meeting_id = new.id and kind = 'confirmation'
+      and status = 'pending' and payload is null) then
+      insert into public.booking_email_jobs(org_id, meeting_id, kind, event_key, booking_version, due_at)
+        values(new.org_id, new.id, 'updated', 'booking-updated:' || new.id || ':' || new.booking_version, new.booking_version, now())
+        on conflict (event_key) do nothing;
+    end if;
+    update public.booking_email_jobs set status = case when payload is null then 'skipped' else 'review' end,
+      last_error = case when payload is null then 'Superseded by a newer booking update.' else 'Booking changed after an email attempt. Check provider delivery.' end, updated_at = now()
+      where meeting_id = new.id and booking_version <> new.booking_version and kind = 'updated' and status in ('pending','retry');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists meetings_booking_lifecycle on public.meetings;
+create trigger meetings_booking_lifecycle after insert or update on public.meetings
+for each row execute function public.record_booking_lifecycle();
+revoke all on function public.bump_booking_version(), public.record_booking_lifecycle() from public, anon, authenticated;
+
+-- These functions are worker-only. Client sessions cannot claim or complete jobs.
+create or replace function public.claim_booking_email_jobs(p_created_after timestamptz, p_limit integer default 5, p_org_id uuid default null)
+returns setof public.booking_email_jobs language sql security definer set search_path = public, pg_catalog as $$
+  update public.booking_email_jobs j set status = 'processing', lease_token = gen_random_uuid(),
+    lease_until = now() + interval '2 minutes', attempts = attempts + 1,
+    first_attempt_at = coalesce(j.first_attempt_at, now()), updated_at = now()
+  where j.id in (
+    select q.id from public.booking_email_jobs q where p_created_after is not null and q.created_at >= p_created_after and q.org_id = p_org_id
+      and ((q.status in ('pending','retry') and q.due_at <= now()) or (q.status = 'processing' and q.lease_until < now()))
+    order by q.due_at, q.id for update skip locked limit greatest(1, least(p_limit, 10))
+  ) returning j.*;
+$$;
+
+create or replace function public.freeze_booking_email_payload(p_id uuid, p_lease uuid, p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_catalog as $$
+declare v_payload jsonb;
+begin
+  update public.booking_email_jobs set payload = coalesce(payload, p_payload), updated_at = now()
+    where id = p_id and status = 'processing' and lease_token = p_lease and lease_until > now()
+    returning payload into v_payload;
+  return v_payload;
+end;
+$$;
+
+create or replace function public.sync_booking_email_delivery(p_provider_id text)
+returns void language sql security definer set search_path = public, pg_catalog as $$
+  update public.booking_email_jobs j set status = e.delivery_status, updated_at = now()
+  from (
+    select case event_type when 'email.complained' then 'complained' when 'email.bounced' then 'bounced'
+      when 'email.failed' then 'failed' when 'email.suppressed' then 'failed' when 'email.delivered' then 'delivered'
+      when 'email.delivery_delayed' then 'delayed' else 'accepted' end as delivery_status
+    from public.booking_email_provider_events where provider_id = p_provider_id
+    order by case event_type when 'email.complained' then 6 when 'email.bounced' then 5 when 'email.failed' then 4
+      when 'email.suppressed' then 4 when 'email.delivered' then 3 when 'email.delivery_delayed' then 2 else 1 end desc,
+      occurred_at desc limit 1
+  ) e where j.provider_id = p_provider_id;
+$$;
+
+create or replace function public.finish_booking_email_job(p_id uuid, p_lease uuid, p_status text,
+  p_provider_id text default null, p_error text default null, p_retry_at timestamptz default null)
+returns boolean language plpgsql security definer set search_path = public, pg_catalog as $$
+declare v_id uuid;
+begin
+  if p_status not in ('accepted','retry','failed','skipped','review') then raise exception 'Invalid worker result'; end if;
+  if p_status = 'accepted' and p_provider_id is null then raise exception 'Provider id required'; end if;
+  update public.booking_email_jobs set status = p_status, provider_id = coalesce(provider_id, p_provider_id),
+    last_error = left(p_error, 240), due_at = coalesce(p_retry_at, due_at), lease_token = null, lease_until = null,
+    sent_at = case when p_status = 'accepted' then coalesce(sent_at, now()) else sent_at end, updated_at = now()
+    where id = p_id and status = 'processing' and lease_token = p_lease returning id into v_id;
+  if v_id is null then return false; end if;
+  if p_status = 'accepted' then perform public.sync_booking_email_delivery(p_provider_id); end if;
+  return true;
+end;
+$$;
+
+create or replace function public.record_booking_email_provider_event(p_event_id text, p_provider_id text,
+  p_event_type text, p_occurred_at timestamptz)
+returns void language plpgsql security definer set search_path = public, pg_catalog as $$
+begin
+  if p_event_type not in ('email.sent','email.delivered','email.delivery_delayed','email.bounced','email.complained','email.failed','email.suppressed') then
+    raise exception 'Unsupported email event';
+  end if;
+  insert into public.booking_email_provider_events(event_id, provider_id, event_type, occurred_at)
+    values(p_event_id, p_provider_id, p_event_type, p_occurred_at) on conflict (event_id) do nothing;
+  perform public.sync_booking_email_delivery(p_provider_id);
+end;
+$$;
+revoke all on function public.claim_booking_email_jobs(timestamptz, integer, uuid),
+  public.freeze_booking_email_payload(uuid, uuid, jsonb), public.sync_booking_email_delivery(text),
+  public.finish_booking_email_job(uuid, uuid, text, text, text, timestamptz),
+  public.record_booking_email_provider_event(text, text, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.claim_booking_email_jobs(timestamptz, integer, uuid),
+  public.freeze_booking_email_payload(uuid, uuid, jsonb), public.sync_booking_email_delivery(text),
+  public.finish_booking_email_job(uuid, uuid, text, text, text, timestamptz),
+  public.record_booking_email_provider_event(text, text, text, timestamptz) to service_role;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261019000100_meeting_activity_lifecycle.sql
+-- =============================================================================
+
+-- Module 12 Phase 3. Apply only through an authorized release, before the app.
+-- No bulk update of historical meetings. Existing live rooms should be drained
+-- before rollout: legacy tabs do not emit the new joined-conference heartbeat.
+begin;
+
+alter table public.meetings add column if not exists last_activity_at timestamptz;
+
+create or replace function public.meeting_has_live_window(p public.meetings)
+returns boolean language sql stable set search_path = public, pg_catalog as $$
+  select p.ended_at is null and (
+    (p.status = 'ringing' and p.created_at > statement_timestamp() - interval '45 seconds') or
+    (p.status in ('active','in_progress') and (
+      coalesce(p.ends_at, p.starts_at + interval '1 hour', p.created_at + interval '1 hour') > statement_timestamp()
+      or (p.last_activity_at <= statement_timestamp() and p.last_activity_at > statement_timestamp() - interval '120 seconds')
+    ))
+  ) is true
+$$;
+revoke all on function public.meeting_has_live_window(public.meetings) from public, anon, authenticated;
+
+-- Direct clients cannot forge timestamps. Security-definer RPCs use server time.
+create or replace function public.guard_meeting_activity_timestamp()
+returns trigger language plpgsql set search_path = public, pg_catalog as $$
+begin
+  if current_user in ('authenticated','anon') and (
+    (tg_op='INSERT' and new.last_activity_at is not null) or
+    (tg_op='UPDATE' and new.last_activity_at is distinct from old.last_activity_at)) then
+    raise exception 'Conference activity must be recorded through the authorized RPC.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists meetings_guard_activity on public.meetings;
+create trigger meetings_guard_activity before insert or update of last_activity_at on public.meetings
+for each row execute function public.guard_meeting_activity_timestamp();
+revoke all on function public.guard_meeting_activity_timestamp() from public, anon, authenticated;
+
+create or replace function public.record_meeting_activity(p_meeting_id uuid)
+returns boolean language plpgsql security definer set search_path = public, pg_catalog as $$
+declare m public.meetings; u uuid := auth.uid();
+begin
+  select * into m from public.meetings where id = p_meeting_id for update;
+  if not found or u is null or not public.is_org_member(m.org_id) then return false; end if;
+  if (
+    m.host_id = u or m.meeting_type = 'instant'
+    or (m.meeting_type = 'call' and exists(select 1 from public.call_signals s
+      where s.meeting_id=m.id and u in (s.caller_id,s.callee_id)))
+    or (m.meeting_type='client' and public.current_org_role(m.org_id) in ('primary_admin','administrator'))
+    or (m.meeting_type in ('team_meeting','client') and exists(select 1 from public.team_members t
+      where t.team_id=m.team_id and t.user_id=u and t.removed_at is null))
+  ) is not true then return false; end if;
+  -- Opening a host room before admission is allowed, but is not conference activity.
+  if m.status in ('scheduled','waiting','ringing') and m.ended_at is null then return true; end if;
+  if not public.meeting_has_live_window(m) then return false; end if;
+  update public.meetings set last_activity_at=statement_timestamp() where id=m.id;
+  return true;
+end;
+$$;
+revoke all on function public.record_meeting_activity(uuid) from public, anon;
+grant execute on function public.record_meeting_activity(uuid) to authenticated;
+
+-- Called only by the server after checking the booking capability/admission.
+create or replace function public.record_guest_meeting_activity(p_booking_uid text)
+returns boolean language plpgsql security definer set search_path = public, pg_catalog as $$
+declare m public.meetings;
+begin
+  select * into m from public.meetings where booking_uid=p_booking_uid and meeting_type='client' for update;
+  if not found or m.status <> 'in_progress' or not public.meeting_has_live_window(m) then return false; end if;
+  update public.meetings set last_activity_at=statement_timestamp() where id=m.id;
+  return true;
+end;
+$$;
+revoke all on function public.record_guest_meeting_activity(text) from public, anon, authenticated;
+grant execute on function public.record_guest_meeting_activity(text) to service_role;
+
+-- Serialize starts by logical team / instant host. Reconcile only that target's
+-- expired abandoned rooms on a write, never as a side effect of listing meetings.
+create or replace function public.guard_one_active_team_meeting()
+returns trigger language plpgsql security definer set search_path = public, pg_catalog as $$
+declare key text;
+begin
+  if new.status <> 'active' or new.ended_at is not null then return new; end if;
+  if new.meeting_type='team_meeting' and new.team_id is not null then key := 'team:' || new.team_id;
+  elsif new.meeting_type='instant' and new.host_id is not null then key := 'instant:' || new.host_id;
+  else return new; end if;
+  perform pg_advisory_xact_lock(hashtextextended('rh-meeting:' || key,0));
+  update public.meetings m set status='ended', ended_at=statement_timestamp()
+    where m.org_id=new.org_id and m.meeting_type=new.meeting_type and m.id<>new.id
+      and ((new.meeting_type='team_meeting' and m.team_id=new.team_id)
+        or (new.meeting_type='instant' and m.host_id=new.host_id))
+      and m.status='active' and m.ended_at is null and not public.meeting_has_live_window(m);
+  if exists(select 1 from public.meetings m where m.org_id=new.org_id and m.id<>new.id
+    and m.meeting_type=new.meeting_type and m.status='active' and m.ended_at is null
+    and ((new.meeting_type='team_meeting' and m.team_id=new.team_id)
+      or (new.meeting_type='instant' and m.host_id=new.host_id))) then
+    raise exception 'A meeting is already active for this team or host.' using errcode='23505';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists meetings_one_active_team_guard on public.meetings;
+create trigger meetings_one_active_team_guard before insert or update of status, team_id on public.meetings
+for each row execute function public.guard_one_active_team_meeting();
+revoke all on function public.guard_one_active_team_meeting() from public, anon, authenticated;
+
+-- Answered signals no longer occupy the old callee/ringing index. Guard the
+-- unordered caller/callee pair too, including reverse-direction repeated calls.
+create or replace function public.guard_one_active_direct_call()
+returns trigger language plpgsql security definer set search_path = public, pg_catalog as $$
+declare m public.meetings; pair text;
+begin
+  if new.status not in ('ringing','answered') then return new; end if;
+  select * into m from public.meetings where id=new.meeting_id;
+  if m.meeting_type <> 'call' then return new; end if;
+  if m.status not in ('active','ringing') or m.ended_at is not null then
+    raise exception 'This call has already ended.' using errcode='42501';
+  end if;
+  pair := least(new.caller_id,new.callee_id)::text || ':' || greatest(new.caller_id,new.callee_id)::text;
+  perform pg_advisory_xact_lock(hashtextextended('rh-direct-call:' || pair,0));
+  update public.meetings prior set status='ended',ended_at=statement_timestamp()
+    where prior.id<>m.id and prior.org_id=m.org_id and prior.meeting_type='call'
+      and prior.status in ('active','ringing') and prior.ended_at is null
+      and not public.meeting_has_live_window(prior)
+      and exists(select 1 from public.call_signals s where s.meeting_id=prior.id
+        and least(s.caller_id,s.callee_id)=least(new.caller_id,new.callee_id)
+        and greatest(s.caller_id,s.callee_id)=greatest(new.caller_id,new.callee_id));
+  update public.call_signals s set status='missed',responded_at=statement_timestamp()
+    from public.meetings prior where s.meeting_id=prior.id and prior.org_id=m.org_id and prior.status='ended' and s.status='ringing'
+      and least(s.caller_id,s.callee_id)=least(new.caller_id,new.callee_id)
+      and greatest(s.caller_id,s.callee_id)=greatest(new.caller_id,new.callee_id);
+  if exists(select 1 from public.call_signals s join public.meetings prior on prior.id=s.meeting_id
+    where s.meeting_id<>new.meeting_id and prior.org_id=m.org_id and prior.meeting_type='call'
+      and public.meeting_has_live_window(prior)
+      and least(s.caller_id,s.callee_id)=least(new.caller_id,new.callee_id)
+      and greatest(s.caller_id,s.callee_id)=greatest(new.caller_id,new.callee_id)) then
+    raise exception 'A call is already active between these people.' using errcode='23505';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists call_signals_one_active_pair on public.call_signals;
+create trigger call_signals_one_active_pair before insert or update of status on public.call_signals
+for each row execute function public.guard_one_active_direct_call();
+revoke all on function public.guard_one_active_direct_call() from public, anon, authenticated;
+
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261019000200_calcom_company_sync.sql
+-- =============================================================================
+
+-- Apply only in an approved coordinated release, after the Phase 3 migration.
+begin;
+alter table public.meetings add column if not exists calcom_last_event_at timestamptz;
+alter table public.meetings add column if not exists calcom_last_event_hash text;
+alter table public.meetings add column if not exists company_sync_pending boolean not null default false;
+alter table public.clients add column if not exists company_booking_event_at timestamptz;
+create table if not exists public.calcom_booking_aliases (
+  org_id uuid not null references public.organizations(id),
+  booking_uid text not null,
+  meeting_id uuid not null references public.meetings(id) on delete cascade,
+  primary key(org_id,booking_uid)
+);
+alter table public.calcom_booking_aliases enable row level security;
+revoke all on public.calcom_booking_aliases from public,anon,authenticated;
+grant all on public.calcom_booking_aliases to service_role;
+
+create or replace function public.guard_calcom_event_metadata()
+returns trigger language plpgsql set search_path=public,pg_catalog as $$
+begin
+  if current_user in ('anon','authenticated') then
+    if tg_table_name='clients' then
+      if (tg_op='INSERT' and new.company_booking_event_at is not null) or
+        (tg_op='UPDATE' and new.company_booking_event_at is distinct from old.company_booking_event_at) then
+        raise exception 'Booking event metadata is server-managed.' using errcode='42501';
+      end if;
+    elsif (tg_op='INSERT' and (new.calcom_last_event_at is not null or new.calcom_last_event_hash is not null or new.company_sync_pending)) or
+      (tg_op='UPDATE' and (new.calcom_last_event_at is distinct from old.calcom_last_event_at or new.calcom_last_event_hash is distinct from old.calcom_last_event_hash or new.company_sync_pending is distinct from old.company_sync_pending)) then
+      raise exception 'Booking event metadata is server-managed.' using errcode='42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists clients_guard_calcom_metadata on public.clients;
+create trigger clients_guard_calcom_metadata before insert or update of company_booking_event_at on public.clients
+for each row execute function public.guard_calcom_event_metadata();
+drop trigger if exists meetings_guard_calcom_metadata on public.meetings;
+create trigger meetings_guard_calcom_metadata before insert or update of calcom_last_event_at,calcom_last_event_hash,company_sync_pending on public.meetings
+for each row execute function public.guard_calcom_event_metadata();
+revoke all on function public.guard_calcom_event_metadata() from public,anon,authenticated;
+
+-- Also used on BOOKING_CREATED retries, so a delayed older creation cannot
+-- overwrite a newer reschedule's company. Only the linked, same-org client.
+create or replace function public.sync_calcom_booking_company(
+  p_org_id uuid, p_booking_uid text, p_company text, p_event_at timestamptz
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; c public.clients;
+begin
+  if p_company is null then return false; end if;
+  if p_event_at is null or length(btrim(p_company)) not between 1 and 300 or p_company ~ '[[:cntrl:]]' then
+    raise exception 'Invalid company event.' using errcode='22023';
+  end if;
+  select * into m from public.meetings where org_id=p_org_id and booking_uid=p_booking_uid and meeting_type='client' for update;
+  if not found then raise exception 'Booking not found.' using errcode='P0002'; end if;
+  select * into c from public.clients where id=m.client_id and org_id=p_org_id for update;
+  if not found then raise exception 'Linked client not found.' using errcode='P0002'; end if;
+  if m.company_sync_pending then update public.meetings set company_sync_pending=false where id=m.id; end if;
+  if c.company_booking_event_at is not null and p_event_at < c.company_booking_event_at then return false; end if;
+  if p_event_at=c.company_booking_event_at then
+    if c.company_name=btrim(p_company) then return false; end if;
+    raise exception 'Conflicting company events at the same timestamp.' using errcode='40001';
+  end if;
+  update public.clients set company_name=btrim(p_company),company_booking_event_at=p_event_at where id=c.id and org_id=p_org_id;
+  return true;
+end;
+$$;
+revoke all on function public.sync_calcom_booking_company(uuid,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.sync_calcom_booking_company(uuid,text,text,timestamptz) to service_role;
+
+create or replace function public.apply_calcom_booking_change(
+  p_org_id uuid, p_event text, p_booking_uid text, p_previous_uid text,
+  p_starts_at timestamptz, p_ends_at timestamptz, p_company text,
+  p_event_at timestamptz, p_timezone text
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog set timezone='UTC' as $$
+declare m public.meetings; fingerprint text; same_booking boolean; company_changed boolean := false;
+begin
+  if p_event is null or p_event not in ('BOOKING_RESCHEDULED','BOOKING_CANCELLED') or coalesce(btrim(p_booking_uid),'')='' then
+    raise exception 'Invalid booking event.' using errcode='22023';
+  end if;
+  if p_event='BOOKING_RESCHEDULED' and (p_previous_uid is null or p_starts_at is null or p_ends_at is null or p_ends_at<=p_starts_at) then
+    raise exception 'Invalid reschedule.' using errcode='22023';
+  end if;
+  if p_company is not null and p_event_at is null then
+    raise exception 'Company changes require the signed event timestamp.' using errcode='22023';
+  end if;
+  if p_timezone is not null and not exists(select 1 from pg_timezone_names where name=p_timezone) then
+    raise exception 'Invalid timezone.' using errcode='22023';
+  end if;
+  select * into m from public.meetings where org_id=p_org_id and meeting_type='client'
+    and booking_uid=case when p_event='BOOKING_CANCELLED' then p_booking_uid else p_previous_uid end for update;
+  if not found and p_event='BOOKING_RESCHEDULED' and p_previous_uid<>p_booking_uid then
+    select * into m from public.meetings where org_id=p_org_id and meeting_type='client' and booking_uid=p_booking_uid for update;
+  end if;
+  if m.id is null then raise exception 'Booking not found.' using errcode='P0002'; end if;
+  fingerprint := md5(jsonb_build_array(p_event,p_booking_uid,p_previous_uid,p_starts_at,p_ends_at,p_company,p_timezone)::text);
+  if m.calcom_last_event_at is not null then
+    if p_event_at is null then raise exception 'Ordered booking event requires a timestamp.' using errcode='40001'; end if;
+    if p_event_at<m.calcom_last_event_at then return jsonb_build_object('outcome','stale','meetingId',m.id); end if;
+    if p_event_at=m.calcom_last_event_at then
+      if fingerprint=m.calcom_last_event_hash then return jsonb_build_object('outcome','duplicate','meetingId',m.id); end if;
+      raise exception 'Conflicting booking events at the same timestamp.' using errcode='40001';
+    end if;
+  end if;
+  if p_event='BOOKING_CANCELLED' then
+    if m.status='cancelled' then return jsonb_build_object('outcome','duplicate','meetingId',m.id); end if;
+    if m.status in ('ended','declined','missed') or m.ended_at is not null then
+      raise exception 'Meeting has concluded.' using errcode='40001';
+    end if;
+    update public.meetings set status='cancelled',cancelled_at=statement_timestamp(),
+      calcom_last_event_at=p_event_at,calcom_last_event_hash=fingerprint where id=m.id;
+  else
+    same_booking := m.booking_uid=p_booking_uid and m.starts_at=p_starts_at and m.ends_at=p_ends_at;
+    -- Replaying the cancelled booking never revives it or renames its client.
+    if same_booking and m.status='cancelled' then return jsonb_build_object('outcome','duplicate','meetingId',m.id); end if;
+    if m.status in ('ended','declined','missed') or m.ended_at is not null then
+      raise exception 'Meeting has concluded.' using errcode='40001';
+    end if;
+    -- A cancelled booking can legitimately reschedule to a new UID/window.
+    -- This trusted service-only transaction bypasses the authenticated terminal guard.
+    if not same_booking then
+      update public.meetings set booking_uid=p_booking_uid,starts_at=p_starts_at,ends_at=p_ends_at,status='scheduled',
+        ended_at=null,cancelled_at=null,started_at=null,duration_seconds=null,last_activity_at=null,
+        timezone=coalesce(p_timezone,timezone),calcom_last_event_at=p_event_at,calcom_last_event_hash=fingerprint where id=m.id;
+      insert into public.calcom_booking_aliases(org_id,booking_uid,meeting_id)
+        values(p_org_id,m.booking_uid,m.id),(p_org_id,p_booking_uid,m.id) on conflict do nothing;
+      if exists(select 1 from public.calcom_booking_aliases where org_id=p_org_id and booking_uid in (m.booking_uid,p_booking_uid) and meeting_id<>m.id) then
+        raise exception 'Booking identity conflict.' using errcode='23505';
+      end if;
+    elsif p_event_at is not null or p_timezone is not null then
+      update public.meetings set timezone=coalesce(p_timezone,timezone),calcom_last_event_at=p_event_at,
+        calcom_last_event_hash=fingerprint where id=m.id;
+    end if;
+    company_changed := public.sync_calcom_booking_company(p_org_id,p_booking_uid,p_company,p_event_at);
+    if same_booking and not company_changed then return jsonb_build_object('outcome','duplicate','meetingId',m.id); end if;
+  end if;
+  return jsonb_build_object('outcome','applied','meetingId',m.id,'clientId',m.client_id,'companyChanged',company_changed);
+end;
+$$;
+revoke all on function public.apply_calcom_booking_change(uuid,text,text,text,timestamptz,timestamptz,text,timestamptz,text) from public,anon,authenticated;
+grant execute on function public.apply_calcom_booking_change(uuid,text,text,text,timestamptz,timestamptz,text,timestamptz,text) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261020000100_calcom_atomic_booking_create.sql
+-- =============================================================================
+
+-- Module 12: actual Cal.com delivery exposed concurrent client creation.
+-- Additive function only. Apply before the matching webhook application release.
+-- No existing client/booking is merged, removed, or bulk updated by this migration.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create or replace function public.create_calcom_booking(
+  p_org_id uuid, p_booking_uid text, p_attendee_email text, p_attendee_name text,
+  p_company text, p_event_at timestamptz, p_title text, p_starts_at timestamptz,
+  p_ends_at timestamptz, p_timezone text, p_notes text, p_team_id uuid, p_room_id text
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog set timezone='UTC' as $$
+declare m public.meetings; c public.clients; normalized_email text; matches integer;
+begin
+  if p_org_id is null or coalesce(btrim(p_booking_uid),'')='' then
+    raise exception 'Invalid booking identity.' using errcode='22023';
+  end if;
+  -- Serializes retries even when their attendee payload differs. This is a
+  -- transaction-scoped database lock, shared across all application instances.
+  perform pg_advisory_xact_lock(hashtextextended('rh-booking-create:'||p_org_id||':'||p_booking_uid,0));
+  select * into m from public.meetings where org_id=p_org_id and booking_uid=p_booking_uid and meeting_type='client' for update;
+  if found then
+    if m.company_sync_pending then
+      if p_company is null then raise exception 'Retry the original company-bearing event.' using errcode='40001'; end if;
+      perform public.sync_calcom_booking_company(p_org_id,p_booking_uid,p_company,p_event_at);
+    end if;
+    return jsonb_build_object('outcome','duplicate','meetingId',m.id,'clientId',m.client_id);
+  end if;
+  if exists(select 1 from public.calcom_booking_aliases where org_id=p_org_id and booking_uid=p_booking_uid) then
+    return jsonb_build_object('outcome','superseded');
+  end if;
+  normalized_email := lower(btrim(p_attendee_email));
+  if coalesce(normalized_email,'')='' or length(normalized_email)>320 or p_starts_at is null or p_ends_at is null or p_ends_at<=p_starts_at
+    or coalesce(btrim(p_room_id),'')='' then
+    raise exception 'Invalid new booking.' using errcode='22023';
+  end if;
+  if p_timezone is not null and not exists(select 1 from pg_timezone_names where name=p_timezone) then
+    raise exception 'Invalid timezone.' using errcode='22023';
+  end if;
+  if p_team_id is not null and not exists(select 1 from public.teams where id=p_team_id and org_id=p_org_id) then
+    raise exception 'Booking team belongs to another organization.' using errcode='42501';
+  end if;
+  -- Different bookings arriving together must also share the same CRM client.
+  perform pg_advisory_xact_lock(hashtextextended('rh-booking-client:'||p_org_id||':'||normalized_email,0));
+  select count(*) into matches from public.clients where org_id=p_org_id and lower(btrim(clients.email))=normalized_email;
+  if matches>1 then
+    raise exception 'Existing duplicate CRM records require review.' using errcode='23505';
+  end if;
+  select * into c from public.clients where org_id=p_org_id and lower(btrim(clients.email))=normalized_email for update;
+  if found then
+    update public.clients set name=coalesce(nullif(btrim(p_attendee_name),''),name),
+      email=normalized_email,last_activity_at=statement_timestamp() where id=c.id;
+  else
+    insert into public.clients(org_id,name,email,company_name)
+      values(p_org_id,coalesce(nullif(btrim(p_attendee_name),''),'Unknown'),normalized_email,null) returning * into c;
+  end if;
+  insert into public.meetings(org_id,title,client_id,booking_uid,meeting_type,status,starts_at,ends_at,
+    timezone,notes,room_id,team_id,company_sync_pending)
+    values(p_org_id,coalesce(nullif(p_title,''),'Client Meeting'),c.id,p_booking_uid,'client','scheduled',p_starts_at,p_ends_at,
+      coalesce(p_timezone,'UTC'),coalesce(p_notes,''),p_room_id,p_team_id,p_company is not null) returning * into m;
+  -- Reserve the original UID immediately, so it remains recognizable during a
+  -- concurrent UID rotation instead of looking like an unseen new booking.
+  insert into public.calcom_booking_aliases(org_id,booking_uid,meeting_id) values(p_org_id,p_booking_uid,m.id);
+  -- Failure here rolls back the new client, meeting and booking-email trigger
+  -- effects as one transaction, leaving no orphan client for a retry.
+  if p_company is not null then
+    perform public.sync_calcom_booking_company(p_org_id,p_booking_uid,p_company,p_event_at);
+  end if;
+  return jsonb_build_object('outcome','created','meetingId',m.id,'clientId',c.id);
+end;
+$$;
+revoke all on function public.create_calcom_booking(uuid,text,text,text,text,timestamptz,text,timestamptz,timestamptz,text,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.create_calcom_booking(uuid,text,text,text,text,timestamptz,text,timestamptz,timestamptz,text,text,uuid,text) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261022000100_daily_booking_poc.sql
+-- =============================================================================
+
+-- Daily Phase 2: sidecar room provisioning for one explicitly selected booking.
+-- Apply this additive migration only; existing appointments and Jitsi IDs stay intact.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create table if not exists public.daily_booking_poc_rooms (
+  meeting_id uuid primary key references public.meetings(id) on delete cascade,
+  org_id uuid not null references public.organizations(id),
+  room_name text not null unique,
+  domain text not null check (domain ~ '^[a-z0-9][a-z0-9-]*\.daily\.co$'),
+  room_url text,
+  status text not null default 'pending' check (status in ('pending','ready','failed')),
+  expires_at timestamptz not null,
+  error_code text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (room_name = 'rh-poc-' || replace(meeting_id::text,'-','')),
+  check (room_url is null or room_url = 'https://' || domain || '/' || room_name),
+  check (status <> 'ready' or room_url is not null)
+);
+alter table public.daily_booking_poc_rooms enable row level security;
+revoke all on public.daily_booking_poc_rooms from public,anon,authenticated;
+grant all on public.daily_booking_poc_rooms to service_role;
+
+create or replace function public.prepare_daily_booking_poc(
+  p_org_id uuid,p_meeting_id uuid,p_booking_uid text,p_domain text
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_booking_poc_rooms;
+begin
+  if p_domain is null or p_domain !~ '^[a-z0-9][a-z0-9-]*\.daily\.co$' then
+    raise exception 'Invalid Daily domain.' using errcode='22023';
+  end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id
+    and booking_uid=p_booking_uid and meeting_type='client' for update;
+  if not found then raise exception 'Booking not found.' using errcode='P0002'; end if;
+  if m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null
+    or m.cancelled_at is not null or m.ends_at is null or m.ends_at + interval '2 hours' <= now() then
+    return jsonb_build_object('outcome','unavailable');
+  end if;
+  -- Reservation commits BEFORE the HTTP request. Retries and concurrent workers
+  -- always recover this same provider identity, including after lost responses.
+  insert into public.daily_booking_poc_rooms(meeting_id,org_id,room_name,domain,expires_at)
+    values(m.id,m.org_id,'rh-poc-'||replace(m.id::text,'-',''),p_domain,
+      to_timestamp(floor(extract(epoch from m.ends_at + interval '2 hours'))))
+    on conflict(meeting_id) do nothing;
+  select * into r from public.daily_booking_poc_rooms where meeting_id=m.id for update;
+  if r.org_id<>p_org_id or r.domain<>p_domain then
+    raise exception 'Daily reservation identity conflict.' using errcode='40001';
+  end if;
+  if r.expires_at <= now() then return jsonb_build_object('outcome','unavailable'); end if;
+  return jsonb_build_object('outcome','reserved','status',r.status,'roomName',r.room_name,
+    'roomUrl',r.room_url,'domain',r.domain,'expiresAt',floor(extract(epoch from r.expires_at)));
+end;
+$$;
+
+create or replace function public.complete_daily_booking_poc(
+  p_org_id uuid,p_meeting_id uuid,p_booking_uid text,p_room_url text
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_booking_poc_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id
+    and booking_uid=p_booking_uid and meeting_type='client' for update;
+  if not found then raise exception 'Booking not found.' using errcode='P0002'; end if;
+  if m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null or m.cancelled_at is not null then
+    raise exception 'Booking is no longer available.' using errcode='40001';
+  end if;
+  select * into r from public.daily_booking_poc_rooms where meeting_id=m.id and org_id=p_org_id for update;
+  if not found then raise exception 'Daily reservation not found.' using errcode='P0002'; end if;
+  if p_room_url is null or p_room_url <> 'https://' || r.domain || '/' || r.room_name or r.expires_at <= now() then
+    raise exception 'Invalid Daily completion.' using errcode='22023';
+  end if;
+  update public.daily_booking_poc_rooms set status='ready',room_url=p_room_url,error_code=null,updated_at=now()
+    where meeting_id=m.id and org_id=p_org_id;
+  return true;
+end;
+$$;
+
+create or replace function public.fail_daily_booking_poc(
+  p_org_id uuid,p_meeting_id uuid,p_booking_uid text,p_error_code text
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_error_code is null or p_error_code not in ('configuration','database','provider_auth',
+    'provider_rate_limit','provider_unavailable','provider_invalid_response') then
+    raise exception 'Invalid Daily failure code.' using errcode='22023';
+  end if;
+  update public.daily_booking_poc_rooms r set status='failed',error_code=p_error_code,updated_at=now()
+    where r.meeting_id=p_meeting_id and r.org_id=p_org_id and r.status<>'ready'
+      and exists(select 1 from public.meetings m where m.id=r.meeting_id and m.org_id=p_org_id and m.booking_uid=p_booking_uid);
+  return found;
+end;
+$$;
+
+revoke all on function public.prepare_daily_booking_poc(uuid,uuid,text,text),
+  public.complete_daily_booking_poc(uuid,uuid,text,text),public.fail_daily_booking_poc(uuid,uuid,text,text)
+  from public,anon,authenticated;
+grant execute on function public.prepare_daily_booking_poc(uuid,uuid,text,text),
+  public.complete_daily_booking_poc(uuid,uuid,text,text),public.fail_daily_booking_poc(uuid,uuid,text,text)
+  to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261022000200_daily_shared_backend.sql
+-- =============================================================================
+
+-- Combined Daily plan, Phase 2. Additive backend only; no provider cutover.
+-- Apply this file (not the full-schema bundle) after the existing Module 12 SQL.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create table if not exists public.daily_meeting_rooms (
+  meeting_id uuid not null references public.meetings(id) on delete restrict,
+  org_id uuid not null references public.organizations(id),
+  generation integer not null check(generation between 1 and 10),
+  provider text not null default 'daily' check(provider='daily'),
+  room_name text not null unique,
+  domain text not null check(domain ~ '^[a-z0-9][a-z0-9-]*\.daily\.co$'),
+  provider_room_id uuid,
+  room_url text,
+  status text not null default 'pending' check(status in ('pending','provisioning','ready','failed','retiring','retired')),
+  source_hash text not null,
+  expires_at timestamptz not null,
+  lease_id uuid,
+  lease_until timestamptz,
+  retry_at timestamptz,
+  attempt_count integer not null default 0,
+  error_code text check(error_code is null or error_code in
+    ('database','provider_auth','provider_rate_limit','provider_unavailable','provider_invalid_response','configuration','conflict')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(meeting_id,generation),
+  check(room_name='rh-daily-'||replace(meeting_id::text,'-','')||'-'||generation::text),
+  check(room_url is null or room_url='https://'||domain||'/'||room_name),
+  check(status<>'ready' or (room_url is not null and provider_room_id is not null))
+);
+create unique index if not exists daily_meeting_rooms_current on public.daily_meeting_rooms(meeting_id) where status<>'retired';
+alter table public.daily_meeting_rooms enable row level security;
+revoke all on public.daily_meeting_rooms from public,anon,authenticated;
+grant all on public.daily_meeting_rooms to service_role;
+grant select(meeting_id,org_id,generation,provider,room_name,room_url,status,expires_at,created_at,updated_at)
+  on public.daily_meeting_rooms to authenticated;
+drop policy if exists daily_meeting_rooms_read on public.daily_meeting_rooms;
+create policy daily_meeting_rooms_read on public.daily_meeting_rooms for select to authenticated
+  using(public.is_org_member(org_id) and public.can_access_meeting(meeting_id));
+
+create or replace function public.daily_meeting_source_hash(m public.meetings)
+returns text language sql stable set search_path=public,pg_catalog set timezone='UTC' as $$
+  select md5(jsonb_build_array(m.starts_at,m.ends_at,m.booking_uid,m.booking_version)::text)
+$$;
+create or replace function public.daily_meeting_available(m public.meetings)
+returns boolean language sql stable set search_path=public,pg_catalog as $$
+  select m.ended_at is null and m.cancelled_at is null and m.meeting_type in ('call','instant','team_meeting','client')
+    and (public.meeting_has_live_window(m) or (m.status in ('scheduled','waiting')
+      and coalesce(m.ends_at,m.starts_at+interval '1 hour',m.created_at+interval '1 hour')>statement_timestamp())) is true
+$$;
+
+create or replace function public.claim_daily_meeting_room(
+  p_org_id uuid,p_meeting_id uuid,p_domain text,p_refresh boolean default false,p_new_generation boolean default false
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms; next_generation integer;
+begin
+  if p_domain is null or p_domain !~ '^[a-z0-9][a-z0-9-]*\.daily\.co$' then
+    raise exception 'Invalid Daily domain.' using errcode='22023';
+  end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  if not public.daily_meeting_available(m) then return jsonb_build_object('outcome','unavailable'); end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id order by generation desc limit 1 for update;
+  if found and r.org_id<>p_org_id then raise exception 'Organization conflict.' using errcode='42501'; end if;
+  if not found or (r.status='retired' and p_new_generation) then
+    if r.status='retired' and r.updated_at>now()-interval '1 minute' then
+      return jsonb_build_object('outcome','backoff');
+    end if;
+    next_generation:=coalesce(r.generation,0)+1;
+    if next_generation>10 then raise exception 'Room generation limit.' using errcode='54000'; end if;
+    insert into public.daily_meeting_rooms(meeting_id,org_id,generation,room_name,domain,source_hash,expires_at)
+      values(m.id,m.org_id,next_generation,'rh-daily-'||replace(m.id::text,'-','')||'-'||next_generation,
+        p_domain,public.daily_meeting_source_hash(m),to_timestamp(floor(extract(epoch from
+          greatest(coalesce(m.ends_at,m.starts_at+interval '1 hour',m.created_at+interval '1 hour')+interval '2 hours',now()+interval '1 hour')))))
+      returning * into r;
+  end if;
+  if r.status in ('retiring','retired') then return to_jsonb(r)||jsonb_build_object('outcome',r.status); end if;
+  if r.domain<>p_domain or r.source_hash<>public.daily_meeting_source_hash(m) then
+    return jsonb_build_object('outcome','changed');
+  end if;
+  if r.expires_at<=now() then return jsonb_build_object('outcome','unavailable'); end if;
+  if r.lease_until>now() then return jsonb_build_object('outcome','busy'); end if;
+  if r.status='ready' and not p_refresh then return to_jsonb(r)||jsonb_build_object('outcome','ready'); end if;
+  if r.retry_at>now() then return jsonb_build_object('outcome','backoff'); end if;
+  update public.daily_meeting_rooms set status='provisioning',lease_id=gen_random_uuid(),
+    lease_until=now()+interval '45 seconds',retry_at=null,error_code=null,
+    attempt_count=attempt_count+1,updated_at=now()
+    where meeting_id=r.meeting_id and generation=r.generation returning * into r;
+  return to_jsonb(r)||jsonb_build_object('outcome','claimed');
+end;
+$$;
+
+create or replace function public.daily_meeting_room_lease_valid(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_lease_id uuid
+) returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.daily_meeting_rooms r join public.meetings m on m.id=r.meeting_id and m.org_id=r.org_id
+    where r.org_id=p_org_id and r.meeting_id=p_meeting_id and r.generation=p_generation and r.lease_id=p_lease_id
+      and r.status='provisioning' and r.lease_until>statement_timestamp() and r.expires_at>statement_timestamp()
+      and r.source_hash=public.daily_meeting_source_hash(m) and public.daily_meeting_available(m))
+$$;
+
+create or replace function public.finish_daily_meeting_room(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_lease_id uuid,p_provider_room_id uuid,p_room_url text
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=p_org_id and generation=p_generation for update;
+  if not found then raise exception 'Room not found.' using errcode='P0002'; end if;
+  if r.status<>'provisioning' or r.lease_id is distinct from p_lease_id or r.lease_until<=now()
+    or not public.daily_meeting_available(m) or r.source_hash<>public.daily_meeting_source_hash(m) then return false; end if;
+  if p_provider_room_id is null or p_room_url is null or p_room_url<>'https://'||r.domain||'/'||r.room_name or r.expires_at<=now() then
+    raise exception 'Invalid Daily result.' using errcode='22023';
+  end if;
+  if r.provider_room_id is not null and r.provider_room_id<>p_provider_room_id then return false; end if;
+  update public.daily_meeting_rooms set status='ready',provider_room_id=p_provider_room_id,room_url=p_room_url,
+    lease_id=null,lease_until=null,retry_at=now()+interval '5 seconds',error_code=null,updated_at=now()
+    where meeting_id=r.meeting_id and generation=r.generation;
+  return true;
+end;
+$$;
+
+create or replace function public.fail_daily_meeting_room(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_lease_id uuid,p_error_code text
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_error_code is null or p_error_code not in ('database','provider_auth','provider_rate_limit',
+    'provider_unavailable','provider_invalid_response','configuration','conflict') then
+    raise exception 'Invalid failure code.' using errcode='22023';
+  end if;
+  update public.daily_meeting_rooms set status='failed',error_code=p_error_code,lease_id=null,
+    lease_until=null,retry_at=now()+interval '15 seconds',updated_at=now()
+    where org_id=p_org_id and meeting_id=p_meeting_id and generation=p_generation and status='provisioning'
+      and lease_id=p_lease_id;
+  return found;
+end;
+$$;
+
+create or replace function public.begin_daily_meeting_room_retirement(p_org_id uuid,p_meeting_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare r public.daily_meeting_rooms;
+begin
+  perform 1 from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=p_meeting_id and org_id=p_org_id
+    order by generation desc limit 1 for update;
+  if not found then return jsonb_build_object('outcome','absent'); end if;
+  if r.status='retired' then return to_jsonb(r)||jsonb_build_object('outcome','retired'); end if;
+  if r.status<>'retiring' then
+    -- Stop new creators immediately; allow in-flight creation's lease + HTTP
+    -- reconciliation window to drain before attempting deletion.
+    update public.daily_meeting_rooms set status='retiring',
+      retry_at=case
+        when lease_until is not null then greatest(lease_until,now())+interval '30 seconds'
+        -- A timed-out HTTP write may still settle at the provider after the
+        -- worker has recorded failure and cleared its lease.
+        when status='failed' then greatest(coalesce(retry_at,now()),updated_at+interval '30 seconds',now())
+        else now() end,
+      updated_at=now() where meeting_id=r.meeting_id and generation=r.generation returning * into r;
+  end if;
+  if r.retry_at>now() then return jsonb_build_object('outcome','busy'); end if;
+  if r.lease_until>now() then return jsonb_build_object('outcome','busy'); end if;
+  update public.daily_meeting_rooms set lease_id=gen_random_uuid(),lease_until=now()+interval '45 seconds',updated_at=now()
+    where meeting_id=r.meeting_id and generation=r.generation returning * into r;
+  return to_jsonb(r)||jsonb_build_object('outcome','delete');
+end;
+$$;
+
+create or replace function public.finish_daily_meeting_room_retirement(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_lease_id uuid,p_deleted boolean
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_deleted is null then raise exception 'Invalid retirement result.' using errcode='22023'; end if;
+  update public.daily_meeting_rooms set status=case when p_deleted then 'retired' else 'retiring' end,
+    lease_id=null,lease_until=null,retry_at=case when p_deleted then null else now()+interval '15 seconds' end,
+    error_code=case when p_deleted then null else 'provider_unavailable' end,updated_at=now()
+    where org_id=p_org_id and meeting_id=p_meeting_id and generation=p_generation and status='retiring'
+      and lease_id=p_lease_id and lease_until>now();
+  return found;
+end;
+$$;
+
+revoke all on function public.daily_meeting_source_hash(public.meetings),public.daily_meeting_available(public.meetings),
+  public.claim_daily_meeting_room(uuid,uuid,text,boolean,boolean),
+  public.finish_daily_meeting_room(uuid,uuid,integer,uuid,uuid,text),
+  public.fail_daily_meeting_room(uuid,uuid,integer,uuid,text),
+  public.daily_meeting_room_lease_valid(uuid,uuid,integer,uuid),
+  public.begin_daily_meeting_room_retirement(uuid,uuid),
+  public.finish_daily_meeting_room_retirement(uuid,uuid,integer,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.claim_daily_meeting_room(uuid,uuid,text,boolean,boolean),
+  public.finish_daily_meeting_room(uuid,uuid,integer,uuid,uuid,text),
+  public.fail_daily_meeting_room(uuid,uuid,integer,uuid,text),
+  public.daily_meeting_room_lease_valid(uuid,uuid,integer,uuid),
+  public.begin_daily_meeting_room_retirement(uuid,uuid),
+  public.finish_daily_meeting_room_retirement(uuid,uuid,integer,uuid,boolean) to service_role;
+comment on table public.daily_meeting_rooms is 'Daily provider resources. Phase 2 backend; meeting/Jitsi identity unchanged. Retired names are never reused.';
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261022000300_daily_audio_tokens.sql
+-- =============================================================================
+
+-- Phase 3: no JWTs, guest capabilities or API keys are persisted here.
+-- Apply after 20261022000200_daily_shared_backend.sql.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create table if not exists public.daily_conference_token_requests (
+  meeting_id uuid not null, generation integer not null,
+  subject_hash text not null check(subject_hash ~ '^[a-f0-9]{64}$'),
+  lease_id uuid, lease_until timestamptz, next_request_at timestamptz not null,
+  issued_at timestamptz, expires_at timestamptz,
+  primary key(meeting_id,generation,subject_hash),
+  foreign key(meeting_id,generation) references public.daily_meeting_rooms(meeting_id,generation) on delete cascade
+);
+create table if not exists public.daily_conference_rate_windows (
+  meeting_id uuid not null, generation integer not null,
+  window_started_at timestamptz not null, request_count integer not null check(request_count between 1 and 30),
+  primary key(meeting_id,generation),
+  foreign key(meeting_id,generation) references public.daily_meeting_rooms(meeting_id,generation) on delete cascade
+);
+alter table public.daily_conference_token_requests enable row level security;
+alter table public.daily_conference_rate_windows enable row level security;
+revoke all on public.daily_conference_token_requests, public.daily_conference_rate_windows from public,anon,authenticated;
+grant all on public.daily_conference_token_requests, public.daily_conference_rate_windows to service_role;
+
+create or replace function public.read_daily_conference_room(p_org_id uuid,p_meeting_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id;
+  if not found or not public.daily_meeting_available(m) then return jsonb_build_object('outcome','unavailable'); end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id order by generation desc limit 1;
+  if not found then return jsonb_build_object('outcome','absent'); end if;
+  if r.status in ('retiring','retired') or r.source_hash<>public.daily_meeting_source_hash(m) then
+    return jsonb_build_object('outcome','unavailable'); end if;
+  return to_jsonb(r)||jsonb_build_object('outcome','found');
+end;
+$$;
+
+create or replace function public.claim_daily_conference_token(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_subject_hash text
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms; t public.daily_conference_token_requests;
+  w public.daily_conference_rate_windows;
+begin
+  if p_subject_hash is null or p_subject_hash !~ '^[a-f0-9]{64}$' then
+    raise exception 'Invalid subject.' using errcode='22023'; end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id and generation=p_generation for update;
+  if not found or r.status in ('retiring','retired') or not public.daily_meeting_available(m)
+    or r.source_hash<>public.daily_meeting_source_hash(m) then return jsonb_build_object('outcome','unavailable'); end if;
+  if r.status not in ('ready','failed') or r.lease_until>now() then return jsonb_build_object('outcome','busy'); end if;
+  select * into t from public.daily_conference_token_requests
+    where meeting_id=m.id and generation=r.generation and subject_hash=p_subject_hash for update;
+  if found and (t.next_request_at>now() or t.lease_until>now()) then return jsonb_build_object('outcome','backoff'); end if;
+  select * into w from public.daily_conference_rate_windows where meeting_id=m.id and generation=r.generation for update;
+  if found and w.window_started_at>now()-interval '1 minute' and w.request_count>=30 then
+    return jsonb_build_object('outcome','backoff'); end if;
+  insert into public.daily_conference_rate_windows values(m.id,r.generation,now(),1)
+    on conflict(meeting_id,generation) do update set
+      window_started_at=case when daily_conference_rate_windows.window_started_at<=now()-interval '1 minute' then now() else daily_conference_rate_windows.window_started_at end,
+      request_count=case when daily_conference_rate_windows.window_started_at<=now()-interval '1 minute' then 1 else daily_conference_rate_windows.request_count+1 end;
+  insert into public.daily_conference_token_requests(meeting_id,generation,subject_hash,lease_id,lease_until,next_request_at)
+    values(m.id,r.generation,p_subject_hash,gen_random_uuid(),now()+interval '45 seconds',now()+interval '15 seconds')
+    on conflict(meeting_id,generation,subject_hash) do update set lease_id=excluded.lease_id,
+      lease_until=excluded.lease_until,next_request_at=excluded.next_request_at returning * into t;
+  return jsonb_build_object('outcome','claimed','lease_id',t.lease_id);
+end;
+$$;
+
+-- Refreshes the exact published provider identity, including an expired join
+-- window only while the app's authoritative lifecycle still allows this meeting.
+create or replace function public.claim_daily_audio_room(p_org_id uuid,p_meeting_id uuid,p_domain text)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  if not public.daily_meeting_available(m) then return jsonb_build_object('outcome','unavailable'); end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id order by generation desc limit 1 for update;
+  if not found then return jsonb_build_object('outcome','absent'); end if;
+  if r.status in ('retiring','retired') or r.source_hash<>public.daily_meeting_source_hash(m) then
+    return jsonb_build_object('outcome','unavailable'); end if;
+  if p_domain is null or r.domain<>p_domain then raise exception 'Domain conflict.' using errcode='22023'; end if;
+  if r.status not in ('ready','failed') or r.lease_until>now() then return jsonb_build_object('outcome','busy'); end if;
+  if r.status='failed' and r.retry_at>now() then return jsonb_build_object('outcome','backoff'); end if;
+  if r.provider_room_id is null then return jsonb_build_object('outcome','absent'); end if;
+  update public.daily_meeting_rooms set status='provisioning',lease_id=gen_random_uuid(),lease_until=now()+interval '45 seconds',
+    expires_at=case when expires_at<now()+interval '5 minutes' then to_timestamp(floor(extract(epoch from now()+interval '1 hour'))) else expires_at end,
+    retry_at=null,error_code=null,attempt_count=attempt_count+1,updated_at=now()
+    where meeting_id=r.meeting_id and generation=r.generation returning * into r;
+  return to_jsonb(r)||jsonb_build_object('outcome','claimed');
+end;
+$$;
+
+create or replace function public.finish_daily_conference_token(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_subject_hash text,p_lease_id uuid,p_expires_at timestamptz
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then return false; end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id and generation=p_generation for update;
+  if not found or r.status<>'ready' or not public.daily_meeting_available(m) or r.source_hash<>public.daily_meeting_source_hash(m)
+    or p_expires_at is null or p_expires_at<=now()+interval '10 seconds' or p_expires_at>now()+interval '121 seconds'
+    or p_expires_at>r.expires_at then return false; end if;
+  update public.daily_conference_token_requests set issued_at=now(),expires_at=p_expires_at,lease_id=null,lease_until=null
+    where meeting_id=m.id and generation=r.generation and subject_hash=p_subject_hash and lease_id=p_lease_id and lease_until>now();
+  return found;
+end;
+$$;
+create or replace function public.release_daily_conference_token(
+  p_org_id uuid,p_meeting_id uuid,p_generation integer,p_subject_hash text,p_lease_id uuid
+) returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  update public.daily_conference_token_requests t set lease_id=null,lease_until=null
+    from public.daily_meeting_rooms r where r.meeting_id=t.meeting_id and r.generation=t.generation and r.org_id=p_org_id
+      and t.meeting_id=p_meeting_id and t.generation=p_generation and t.subject_hash=p_subject_hash and t.lease_id=p_lease_id;
+  return found;
+end;
+$$;
+revoke all on function public.claim_daily_conference_token(uuid,uuid,integer,text),
+  public.read_daily_conference_room(uuid,uuid),
+  public.claim_daily_audio_room(uuid,uuid,text),
+  public.finish_daily_conference_token(uuid,uuid,integer,text,uuid,timestamptz),
+  public.release_daily_conference_token(uuid,uuid,integer,text,uuid) from public,anon,authenticated;
+grant execute on function public.claim_daily_conference_token(uuid,uuid,integer,text),
+  public.read_daily_conference_room(uuid,uuid),
+  public.claim_daily_audio_room(uuid,uuid,text),
+  public.finish_daily_conference_token(uuid,uuid,integer,text,uuid,timestamptz),
+  public.release_daily_conference_token(uuid,uuid,integer,text,uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261023000100_daily_lifecycle_worker.sql
+-- =============================================================================
+
+-- Phase 6: additive service-only cleanup discovery. No scheduler is activated.
+-- Apply after 20261022000300_daily_audio_tokens.sql.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create or replace function public.list_daily_lifecycle_work(p_org_id uuid,p_meeting_ids uuid[])
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_org_id is null or coalesce(cardinality(p_meeting_ids),0) not between 1 and 20 then
+    raise exception 'Invalid cleanup scope.' using errcode='22023';
+  end if;
+  return coalesce((select jsonb_agg(work.meeting_id) from (
+    select r.meeting_id from public.daily_meeting_rooms r
+      join public.meetings m on m.id=r.meeting_id and m.org_id=r.org_id
+      where r.org_id=p_org_id and r.meeting_id=any(p_meeting_ids) and r.status<>'retired'
+        and (r.status='retiring' or not public.daily_meeting_available(m))
+        and (r.lease_until is null or r.lease_until<=now())
+        and (r.retry_at is null or r.retry_at<=now())
+      order by r.updated_at,r.meeting_id limit 3
+  ) work),'[]'::jsonb);
+end;
+$$;
+
+-- Recheck under the same parent lock as activity renewal/provisioning: a scan
+-- that raced with a valid heartbeat must not retire an eligible live meeting.
+create or replace function public.retire_unavailable_daily_meeting_room(p_org_id uuid,p_meeting_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  if public.daily_meeting_available(m) and not exists(select 1 from public.daily_meeting_rooms
+    where meeting_id=m.id and org_id=m.org_id and status='retiring') then
+    return jsonb_build_object('outcome','available');
+  end if;
+  return public.begin_daily_meeting_room_retirement(p_org_id,p_meeting_id);
+end;
+$$;
+revoke all on function public.list_daily_lifecycle_work(uuid,uuid[]),
+  public.retire_unavailable_daily_meeting_room(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.list_daily_lifecycle_work(uuid,uuid[]),
+  public.retire_unavailable_daily_meeting_room(uuid,uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261023000200_daily_booking_lifecycle.sql
+-- =============================================================================
+
+-- Phase 7: service-only current-state reconciliation, after Phase 6 SQL.
+-- No business-data rewrite, scheduler activation or provider calls.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create or replace function public.read_daily_lifecycle_state(p_org_id uuid,p_meeting_id uuid,p_booking_selector text default null)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  if p_booking_selector is not null and (m.meeting_type<>'client' or not (
+    coalesce(m.booking_uid=p_booking_selector,false) or exists(select 1 from public.calcom_booking_aliases a
+      where a.org_id=m.org_id and a.meeting_id=m.id and a.booking_uid=p_booking_selector))) then
+    return jsonb_build_object('outcome','unselected');
+  end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id order by generation desc limit 1;
+  return jsonb_build_object('outcome','selected','available',public.daily_meeting_available(m),
+    'roomStatus',r.status,'sourceMatches',r.source_hash=public.daily_meeting_source_hash(m));
+end;
+$$;
+
+-- Includes interrupted provisioning and source changes, always one latest
+-- generation per exact meeting. Retired matching identities are never recreated.
+create or replace function public.list_daily_lifecycle_work(p_org_id uuid,p_meeting_ids uuid[])
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_org_id is null or coalesce(cardinality(p_meeting_ids),0) not between 1 and 20 then
+    raise exception 'Invalid cleanup scope.' using errcode='22023';
+  end if;
+  return coalesce((select jsonb_agg(work.meeting_id) from (
+    select m.id meeting_id from public.meetings m
+      left join lateral (select * from public.daily_meeting_rooms saved where saved.meeting_id=m.id and saved.org_id=m.org_id
+        order by generation desc limit 1) r on true
+      where m.org_id=p_org_id and m.id=any(p_meeting_ids)
+        and ((r.meeting_id is null and public.daily_meeting_available(m))
+          or (r.status<>'retired' and (r.status in ('retiring','pending','failed','provisioning') or not public.daily_meeting_available(m)))
+          or (public.daily_meeting_available(m) and r.source_hash<>public.daily_meeting_source_hash(m)
+            and (r.status<>'retired' or r.updated_at<=now()-interval '1 minute')))
+        and (r.lease_until is null or r.lease_until<=now()) and (r.retry_at is null or r.retry_at<=now())
+      order by coalesce(r.updated_at,m.created_at),m.id limit 3
+  ) work),'[]'::jsonb);
+end;
+$$;
+
+-- A source change invalidates old access even if the new schedule is eligible.
+create or replace function public.retire_unavailable_daily_meeting_room(p_org_id uuid,p_meeting_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; r public.daily_meeting_rooms;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found then raise exception 'Meeting not found.' using errcode='P0002'; end if;
+  select * into r from public.daily_meeting_rooms where meeting_id=m.id and org_id=m.org_id order by generation desc limit 1 for update;
+  if public.daily_meeting_available(m) and (r.meeting_id is null or
+    (r.source_hash=public.daily_meeting_source_hash(m) and r.status<>'retiring')) then
+    return jsonb_build_object('outcome','available');
+  end if;
+  return public.begin_daily_meeting_room_retirement(p_org_id,p_meeting_id);
+end;
+$$;
+
+-- Resolve the original bounded POC selector through trusted UID history; never
+-- accept an arbitrary browser-provided booking selector or expose these aliases.
+create or replace function public.resolve_daily_booking_selection(p_org_id uuid,p_booking_selector text)
+returns jsonb language sql stable security definer set search_path=public,pg_catalog as $$
+  select coalesce(jsonb_agg(s.id),'[]'::jsonb) from (
+    select m.id from public.meetings m where m.org_id=p_org_id and m.meeting_type='client'
+      and (m.booking_uid=p_booking_selector or exists(select 1 from public.calcom_booking_aliases a
+        where a.org_id=m.org_id and a.meeting_id=m.id and a.booking_uid=p_booking_selector)) limit 1
+  ) s
+$$;
+revoke all on function public.read_daily_lifecycle_state(uuid,uuid,text),
+  public.resolve_daily_booking_selection(uuid,text),public.list_daily_lifecycle_work(uuid,uuid[]),
+  public.retire_unavailable_daily_meeting_room(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.read_daily_lifecycle_state(uuid,uuid,text),
+  public.resolve_daily_booking_selection(uuid,text),public.list_daily_lifecycle_work(uuid,uuid[]),
+  public.retire_unavailable_daily_meeting_room(uuid,uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261023000300_daily_internal_rollout.sql
+-- =============================================================================
+
+-- Normal internal Daily rollout: durable cleanup without per-meeting allowlists.
+-- Apply after Phase 7 SQL. No data rewrite or scheduler activation.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+create or replace function public.list_daily_internal_lifecycle_work(p_org_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_org_id is null then raise exception 'Organization required.' using errcode='22023'; end if;
+  return coalesce((select jsonb_agg(work.meeting_id) from (
+    select r.meeting_id from public.daily_meeting_rooms r
+    join public.meetings m on m.id=r.meeting_id and m.org_id=r.org_id
+    where r.org_id=p_org_id and m.meeting_type in ('call','instant','team_meeting')
+      and not exists(select 1 from public.daily_meeting_rooms newer where newer.meeting_id=r.meeting_id and newer.generation>r.generation)
+      and ((r.status<>'retired' and (r.status in ('retiring','pending','failed','provisioning') or not public.daily_meeting_available(m)))
+        or (public.daily_meeting_available(m) and r.source_hash<>public.daily_meeting_source_hash(m)
+          and (r.status<>'retired' or r.updated_at<=now()-interval '1 minute')))
+      and (r.lease_until is null or r.lease_until<=now()) and (r.retry_at is null or r.retry_at<=now())
+    order by r.updated_at,r.meeting_id limit 3
+  ) work),'[]'::jsonb);
+end;
+$$;
+revoke all on function public.list_daily_internal_lifecycle_work(uuid) from public,anon,authenticated;
+grant execute on function public.list_daily_internal_lifecycle_work(uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261026000100_daily_client_rollout.sql
+-- =============================================================================
+
+-- Phase 7: recover assigned client rooms without arbitrary per-booking allowlists.
+-- Apply after 20261023000300_daily_internal_rollout.sql. No backfill or scheduler.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+-- Capture the original rollout boundary once. Reapplying SQL must not shift it.
+create table if not exists public.daily_client_rollout_boundary (
+  singleton boolean primary key default true check(singleton),
+  starts_at timestamptz not null default now()
+);
+alter table public.daily_client_rollout_boundary enable row level security;
+revoke all on public.daily_client_rollout_boundary from public,anon,authenticated;
+grant select on public.daily_client_rollout_boundary to service_role;
+insert into public.daily_client_rollout_boundary(singleton) values(true) on conflict do nothing;
+
+create or replace function public.daily_client_booking_eligible(p_org_id uuid,p_meeting_id uuid)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.meetings m
+    where m.id=p_meeting_id and m.org_id=p_org_id and m.meeting_type='client'
+      and (exists(select 1 from public.daily_meeting_rooms r where r.meeting_id=m.id and r.org_id=m.org_id)
+        or m.created_at >= (select starts_at from public.daily_client_rollout_boundary where singleton)))
+$$;
+revoke all on function public.daily_client_booking_eligible(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.daily_client_booking_eligible(uuid,uuid) to service_role;
+
+create or replace function public.list_daily_client_lifecycle_work(p_org_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if p_org_id is null then raise exception 'Organization required.' using errcode='22023'; end if;
+  return coalesce((select jsonb_agg(work.meeting_id) from (
+    select r.meeting_id from public.daily_meeting_rooms r
+      join public.meetings m on m.id=r.meeting_id and m.org_id=r.org_id
+      where r.org_id=p_org_id and m.meeting_type='client'
+        and not exists(select 1 from public.daily_meeting_rooms newer where newer.meeting_id=r.meeting_id and newer.generation>r.generation)
+        and ((r.status<>'retired' and (r.status in ('retiring','pending','failed','provisioning') or not public.daily_meeting_available(m)))
+          or (public.daily_meeting_available(m) and r.source_hash<>public.daily_meeting_source_hash(m)
+            and (r.status<>'retired' or r.updated_at<=now()-interval '1 minute')))
+        and (r.lease_until is null or r.lease_until<=now()) and (r.retry_at is null or r.retry_at<=now())
+      order by r.updated_at,r.meeting_id limit 3
+  ) work),'[]'::jsonb);
+end;
+$$;
+revoke all on function public.list_daily_client_lifecycle_work(uuid) from public,anon,authenticated;
+grant execute on function public.list_daily_client_lifecycle_work(uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261027000100_daily_lifecycle_dispatch.sql
+-- =============================================================================
+
+-- Phase 8: service-only scheduler dispatch and bounded health inspection.
+-- Apply after 20261026000100_daily_client_rollout.sql.
+-- Requires existing pg_net and Vault. Does not activate a schedule or change meetings.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create table if not exists public.daily_lifecycle_dispatches (
+  request_id bigint primary key,
+  dispatched_at timestamptz not null default now()
+);
+create index if not exists daily_lifecycle_dispatches_time on public.daily_lifecycle_dispatches(dispatched_at);
+alter table public.daily_lifecycle_dispatches enable row level security;
+revoke all on public.daily_lifecycle_dispatches from public,anon,authenticated,service_role;
+grant select on public.daily_lifecycle_dispatches to service_role;
+
+create or replace function public.dispatch_daily_lifecycle()
+returns bigint language plpgsql security definer set search_path=pg_catalog as $$
+declare worker_url text; worker_secret text; request_id bigint;
+begin
+  -- A changed Vault URL must not redirect the bearer to an arbitrary destination.
+  select decrypted_secret into strict worker_url from vault.decrypted_secrets where name='daily_lifecycle_worker_url';
+  select decrypted_secret into strict worker_secret from vault.decrypted_secrets where name='daily_lifecycle_cron_secret';
+  if worker_url is null or worker_url<>'https://robots-helper-two.vercel.app/api/cron/daily-lifecycle'
+    or worker_secret is null or length(worker_secret)<32 or worker_secret ~ '[[:space:]]' then
+    raise exception 'Daily lifecycle scheduler configuration is invalid.' using errcode='22023';
+  end if;
+  request_id:=net.http_post(url:=worker_url,
+    headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||worker_secret),
+    body:='{}'::jsonb,timeout_milliseconds:=60000);
+  insert into public.daily_lifecycle_dispatches(request_id) values(request_id);
+  -- Retain this job's request IDs only; never prune another job's history.
+  delete from public.daily_lifecycle_dispatches where dispatched_at<now()-interval '7 days';
+  return request_id;
+exception when no_data_found or too_many_rows then
+  raise exception 'Configure exactly one Daily lifecycle URL and secret in Vault.' using errcode='22023';
+end;
+$$;
+
+create or replace function public.read_daily_lifecycle_dispatch_health()
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare row record; body jsonb; state text; result jsonb:='[]'::jsonb; counts jsonb;
+begin
+  for row in
+    select d.request_id,d.dispatched_at,r.status_code,r.timed_out,r.content,
+      r.id is not null response_found,exists(select 1 from net.http_request_queue q where q.id=d.request_id) queued
+    from public.daily_lifecycle_dispatches d left join net._http_response r on r.id=d.request_id
+    order by d.dispatched_at desc,d.request_id desc limit 10
+  loop
+    body:=null; counts:=null;
+    begin body:=row.content::jsonb; exception when invalid_text_representation then body:=null; end;
+    -- Only expose validated worker counts, never HTTP headers or arbitrary bodies.
+    if jsonb_typeof(body)='object' and body->>'checked' ~ '^[0-3]$'
+      and body->>'retired' ~ '^[0-3]$' and body->>'pending' ~ '^[0-3]$' then
+      if (body->>'retired')::integer+(body->>'pending')::integer<=(body->>'checked')::integer then
+        counts:=jsonb_build_object('checked',(body->>'checked')::integer,
+          'retired',(body->>'retired')::integer,'pending',(body->>'pending')::integer);
+      end if;
+    end if;
+    state:=case when row.timed_out then 'timeout'
+      when row.response_found and row.status_code=200 and counts is not null
+        then case when (counts->>'pending')::integer>0 then 'retry_pending' else 'completed' end
+      when row.response_found then 'failed'
+      when row.queued then 'queued'
+      when row.dispatched_at>now()-interval '2 minutes' then 'awaiting_response'
+      else 'response_unavailable' end;
+    result:=result||jsonb_build_array(jsonb_build_object('requestId',row.request_id,
+      'dispatchedAt',row.dispatched_at,'state',state,'httpStatus',row.status_code,'counts',counts));
+  end loop;
+  return result;
+end;
+$$;
+
+create or replace function public.read_daily_lifecycle_schedule_state()
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
+declare job record; latest record;
+begin
+  if to_regclass('cron.job') is null then return jsonb_build_object('configured',false); end if;
+  select jobid,active,schedule into job from cron.job where jobname='robots-helper-daily-lifecycle';
+  if not found then return jsonb_build_object('configured',false); end if;
+  select status,start_time,end_time into latest from cron.job_run_details
+    where jobid=job.jobid order by start_time desc limit 1;
+  return jsonb_build_object('configured',true,'active',job.active,'schedule',job.schedule,
+    'lastRunStatus',latest.status,'lastRunStartedAt',latest.start_time,'lastRunEndedAt',latest.end_time);
+end;
+$$;
+revoke all on function public.dispatch_daily_lifecycle(),public.read_daily_lifecycle_dispatch_health(),
+  public.read_daily_lifecycle_schedule_state() from public,anon,authenticated;
+grant execute on function public.dispatch_daily_lifecycle(),public.read_daily_lifecycle_dispatch_health(),
+  public.read_daily_lifecycle_schedule_state() to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261029000100_calcom_nonretryable_conflicts.sql
+-- =============================================================================
+
+-- Stop deterministic Cal.com business conflicts from entering PostgREST 14's
+-- automatic SQLSTATE 40001 retry loop. No business rows, grants or signatures
+-- change. PT409 preserves conflict semantics without a serialization retry.
+-- Release the compatible webhook mapping first. Existing looping backends need
+-- separate, exact-PID recovery after confirmation in Postgres logs.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '30s';
+
+do $patch$
+declare
+  signature text;
+  target regprocedure;
+  definition text;
+  conflict_count integer;
+  expected_count integer;
+  pattern constant text := $pattern$\merrcode\s*=\s*'40001'$pattern$;
+begin
+  foreach signature in array array[
+    'public.sync_calcom_booking_company(uuid,text,text,timestamp with time zone)',
+    'public.apply_calcom_booking_change(uuid,text,text,text,timestamp with time zone,timestamp with time zone,text,timestamp with time zone,text)',
+    'public.create_calcom_booking(uuid,text,text,text,text,timestamp with time zone,text,timestamp with time zone,timestamp with time zone,text,text,uuid,text)'
+  ] loop
+    target := to_regprocedure(signature);
+    if target is null then
+      raise exception 'Required Cal.com function is missing: %', signature;
+    end if;
+    definition := pg_get_functiondef(target);
+    expected_count := case when signature like '%apply_calcom_booking_change(%' then 4 else 1 end;
+    select count(*) into conflict_count from regexp_matches(definition, pattern, 'gi');
+    if conflict_count = 0 then
+      if (select count(*) from regexp_matches(definition, $pattern$\merrcode\s*=\s*'PT409'$pattern$, 'gi')) <> expected_count then
+        raise exception 'Unexpected Cal.com conflict implementation: %', signature;
+      end if;
+      continue; -- Already applied; no definition rewrite on a second run.
+    end if;
+    if conflict_count <> expected_count then
+      raise exception 'Cal.com conflict definition changed; review before applying: %', signature;
+    end if;
+    -- pg_get_functiondef preserves all current parameters, owner-independent
+    -- security attributes, search_path/timezone settings and function body.
+    -- CREATE OR REPLACE retains ownership and existing ACLs.
+    execute regexp_replace(definition, pattern, $replacement$errcode='PT409'$replacement$, 'gi');
+  end loop;
+end;
+$patch$;
+
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261029000200_baserow_crm_foundation.sql
+-- =============================================================================
+
+-- Module 13 Phase 2: additive storage and narrow manual override boundary only.
+-- Apply after 20261029000100_calcom_nonretryable_conflicts.sql when released.
+-- No source configuration seed, backfill, provider call, worker or scheduler activation.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+-- Existing IDs are already unique; this index permits tenant-safe composite FKs.
+create unique index if not exists clients_crm_identity_org_idx on public.clients(id,org_id);
+
+create table if not exists public.crm_baserow_sources (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id),
+  instance_origin text not null check(instance_origin ~ '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'),
+  database_id bigint not null check(database_id>0),
+  company_table_id bigint not null check(company_table_id>0),
+  mapping_version integer not null default 1 check(mapping_version>0),
+  schema_hash text check(schema_hash ~ '^[a-f0-9]{64}$'),
+  enabled boolean not null default false,
+  starts_at timestamptz,
+  protected_client_ids uuid[] not null default '{}' check(cardinality(protected_client_ids)<=200 and array_position(protected_client_ids,null) is null),
+  revision bigint not null default 1 check(revision>0),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique(id,org_id), unique(org_id,instance_origin,company_table_id),
+  check(not enabled or starts_at is not null)
+);
+
+create table if not exists public.crm_company_profiles (
+  id uuid primary key default gen_random_uuid(), org_id uuid not null,
+  source_id uuid not null, source_row_id bigint not null check(source_row_id>0),
+  imported_company_name text not null check(length(btrim(imported_company_name)) between 1 and 300),
+  imported_company_phone text, imported_research_email text,
+  imported_owner_first_name text, imported_owner_last_name text,
+  imported_city text, imported_region text, imported_country text,
+  imported_website_url text, imported_website_domain text, imported_industry text, imported_sub_industry text,
+  imported_about_text text, imported_prepared_summary text,
+  imported_contacts jsonb not null default '[]' check(jsonb_typeof(imported_contacts)='array' and jsonb_array_length(imported_contacts)<=1000),
+  imported_outreach jsonb not null default '[]' check(jsonb_typeof(imported_outreach)='array' and jsonb_array_length(imported_outreach)<=1000),
+  imported_activities jsonb not null default '[]' check(jsonb_typeof(imported_activities)='array' and jsonb_array_length(imported_activities)<=1000),
+  imported_extra jsonb not null default '{}' check(jsonb_typeof(imported_extra)='object'),
+  source_content_hash text check(source_content_hash ~ '^[a-f0-9]{64}$'),
+  mapping_version integer not null default 1 check(mapping_version>0),
+  sync_status text not null default 'pending' check(sync_status in ('pending','current','failed','source_missing','schema_changed')),
+  sync_attempted_at timestamptz, last_synced_at timestamptz,
+  sync_error_code text check(sync_error_code ~ '^[a-z0-9_]{1,64}$'),
+  profile_summary text, profile_source_url text,
+  profile_source_kind text check(profile_source_kind in ('baserow','website')),
+  profile_content_hash text check(profile_content_hash ~ '^[a-f0-9]{64}$'),
+  profile_generator_version text,
+  profile_status text not null default 'pending' check(profile_status in ('pending','current','unavailable','failed')),
+  profile_attempted_at timestamptz, profile_retrieved_at timestamptz,
+  profile_error_code text check(profile_error_code ~ '^[a-z0-9_]{1,64}$'),
+  revision bigint not null default 1 check(revision>0),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  foreign key(source_id,org_id) references public.crm_baserow_sources(id,org_id),
+  unique(id,org_id,source_id), unique(org_id,source_id,source_row_id)
+);
+comment on column public.crm_company_profiles.imported_research_email is
+  'Baserow field 8162 is owner-confirmed mixed contact/company email. Not a verified company-email matching key.';
+comment on column public.crm_company_profiles.imported_extra is
+  'Only reviewed mapped research fields with source IDs. Not a raw provider payload or secret store.';
+
+create or replace function public.crm_company_overrides_valid(p_value jsonb)
+returns boolean language plpgsql immutable set search_path=pg_catalog as $$
+declare item record;
+begin
+  if p_value is null or jsonb_typeof(p_value)<>'object' then return false; end if;
+  for item in select * from jsonb_each(p_value) loop
+    if item.key not in ('company_name','company_phone','company_email','owner_first_name','owner_last_name',
+      'city','region','country','website_url','about_text','profile_summary')
+      or jsonb_typeof(item.value) not in ('string','null')
+      or length(item.value #>> '{}')>(case item.key
+        when 'about_text' then 20000 when 'profile_summary' then 20000
+        when 'website_url' then 2048 when 'company_email' then 320
+        when 'company_phone' then 100 when 'country' then 100 else 300 end) then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+
+create table if not exists public.crm_client_company_links (
+  client_id uuid primary key, org_id uuid not null, source_id uuid not null, company_id uuid,
+  match_status text not null default 'pending' check(match_status in ('pending','linked','not_matched','review_required','failed')),
+  match_method text check(match_method in ('unique_name','company_phone','company_email','manual')),
+  match_input_hash text check(match_input_hash ~ '^[a-f0-9]{64}$'),
+  candidate_row_ids bigint[] not null default '{}' check(cardinality(candidate_row_ids)<=100 and array_position(candidate_row_ids,null) is null and 0<all(candidate_row_ids)),
+  booking_company_name text check(length(booking_company_name)<=300),
+  booking_review_required boolean not null default false,
+  field_overrides jsonb not null default '{}' check(public.crm_company_overrides_valid(field_overrides)),
+  revision bigint not null default 1 check(revision>0),
+  linked_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  foreign key(client_id,org_id) references public.clients(id,org_id),
+  foreign key(source_id,org_id) references public.crm_baserow_sources(id,org_id),
+  foreign key(company_id,org_id,source_id) references public.crm_company_profiles(id,org_id,source_id),
+  check((match_status='linked')=(company_id is not null)),
+  check((match_status='linked')=(match_method is not null))
+);
+-- Draft Module 13 migrations have not been released. Keep reapplication additive
+-- too: an older local link without a baseline requires explicit review.
+alter table public.crm_client_company_links add column if not exists booking_company_name text check(length(booking_company_name)<=300);
+alter table public.crm_client_company_links add column if not exists booking_review_required boolean not null default false;
+create index if not exists crm_company_links_company_idx on public.crm_client_company_links(company_id,org_id);
+
+create table if not exists public.crm_baserow_jobs (
+  id uuid primary key default gen_random_uuid(), org_id uuid not null, source_id uuid not null,
+  client_id uuid not null, company_id uuid, meeting_id uuid references public.meetings(id),
+  kind text not null check(kind in ('match','refresh','profile')),
+  target_key text generated always as (case when kind='match' then coalesce('meeting:'||meeting_id::text,'client:'||client_id::text)
+    else 'company:'||company_id::text end) stored,
+  input_hash text not null check(input_hash ~ '^[a-f0-9]{64}$'),
+  expected_source_revision bigint not null check(expected_source_revision>0),
+  expected_link_revision bigint not null check(expected_link_revision>0),
+  expected_company_revision bigint check(expected_company_revision>0),
+  status text not null default 'pending' check(status in ('pending','processing','retry','completed','failed','review_required','cancelled')),
+  attempts integer not null default 0 check(attempts between 0 and 8),
+  next_attempt_at timestamptz not null default now(), lease_id uuid, lease_until timestamptz,
+  error_code text check(error_code ~ '^[a-z0-9_]{1,64}$'),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  foreign key(source_id,org_id) references public.crm_baserow_sources(id,org_id),
+  foreign key(client_id,org_id) references public.clients(id,org_id),
+  foreign key(company_id,org_id,source_id) references public.crm_company_profiles(id,org_id,source_id),
+  unique(org_id,source_id,target_key,kind,input_hash),
+  check(kind='match' or (company_id is not null and expected_company_revision is not null)),
+  check((status='processing')=(lease_id is not null and lease_until is not null)),
+  check((lease_id is null)=(lease_until is null))
+);
+create index if not exists crm_baserow_jobs_due_idx on public.crm_baserow_jobs(status,next_attempt_at)
+  where status in ('pending','retry','processing');
+
+-- Security-definer triggers enforce cross-table invariants for trusted writers too.
+create or replace function public.guard_crm_baserow_identity()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if tg_table_name='crm_baserow_sources' then
+    if (new.id,new.org_id,new.instance_origin,new.database_id,new.company_table_id,new.created_at)
+      is distinct from (old.id,old.org_id,old.instance_origin,old.database_id,old.company_table_id,old.created_at)
+      or new.mapping_version<old.mapping_version
+      or (new.schema_hash is distinct from old.schema_hash and new.mapping_version<=old.mapping_version) then
+      raise exception 'Source identity is immutable; review a new binding.' using errcode='PT409';
+    end if;
+  else
+    if (new.id,new.org_id,new.source_id,new.source_row_id,new.created_at) is distinct from (old.id,old.org_id,old.source_id,old.source_row_id,old.created_at) then
+      raise exception 'Company source identity is immutable.' using errcode='PT409';
+    end if;
+    if new.sync_status in ('failed','source_missing','schema_changed') and
+      (to_jsonb(new)-array['sync_status','sync_error_code','sync_attempted_at','revision','updated_at',
+        'profile_summary','profile_source_url','profile_source_kind','profile_content_hash','profile_generator_version',
+        'profile_status','profile_attempted_at','profile_retrieved_at','profile_error_code']) is distinct from
+      (to_jsonb(old)-array['sync_status','sync_error_code','sync_attempted_at','revision','updated_at',
+        'profile_summary','profile_source_url','profile_source_kind','profile_content_hash','profile_generator_version',
+        'profile_status','profile_attempted_at','profile_retrieved_at','profile_error_code']) then
+      raise exception 'Failed synchronization must preserve the last good import.' using errcode='PT409';
+    end if;
+    if new.profile_status in ('failed','unavailable') and
+      (new.profile_summary,new.profile_source_url,new.profile_source_kind,new.profile_content_hash,new.profile_generator_version,new.profile_retrieved_at)
+      is distinct from (old.profile_summary,old.profile_source_url,old.profile_source_kind,old.profile_content_hash,old.profile_generator_version,old.profile_retrieved_at) then
+      raise exception 'Failed profile retrieval must preserve the last good profile.' using errcode='PT409';
+    end if;
+  end if;
+  new.revision:=old.revision+1; new.updated_at:=statement_timestamp(); return new;
+end;
+$$;
+drop trigger if exists crm_baserow_sources_identity on public.crm_baserow_sources;
+create trigger crm_baserow_sources_identity before update on public.crm_baserow_sources
+  for each row execute function public.guard_crm_baserow_identity();
+drop trigger if exists crm_company_profiles_identity on public.crm_company_profiles;
+create trigger crm_company_profiles_identity before update on public.crm_company_profiles
+  for each row execute function public.guard_crm_baserow_identity();
+
+create or replace function public.guard_crm_baserow_client_link()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+declare c public.clients; s public.crm_baserow_sources;
+begin
+  select * into c from public.clients where id=new.client_id and org_id=new.org_id for update;
+  if not found then raise exception 'Client scope is unavailable.' using errcode='42501'; end if;
+  select * into s from public.crm_baserow_sources where id=new.source_id and org_id=new.org_id;
+  if not found then raise exception 'Source scope is unavailable.' using errcode='42501'; end if;
+  if c.is_archived or c.id=any(s.protected_client_ids) or
+    (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then
+    raise exception 'Client is archived, protected or ambiguous; explicit review required.' using errcode='PT409';
+  end if;
+  if tg_op='INSERT' then
+    if not s.enabled then raise exception 'Source is disabled.' using errcode='PT409'; end if;
+    -- Existing local values, including an intentional empty string, win on first link.
+    if c.company_name is not null then new.field_overrides:=new.field_overrides||jsonb_build_object('company_name',c.company_name); end if;
+    if new.company_id is not null and length(btrim(c.company_name)) between 1 and 300 and c.company_name !~ '[[:cntrl:]]' then
+      new.booking_company_name:=btrim(c.company_name); end if;
+    new.revision:=1;
+  else
+    if (new.client_id,new.org_id,new.source_id) is distinct from (old.client_id,old.org_id,old.source_id) then
+      raise exception 'Client link identity is immutable.' using errcode='PT409'; end if;
+    if old.company_id is null and new.company_id is not null and length(btrim(c.company_name)) between 1 and 300 and c.company_name !~ '[[:cntrl:]]' then
+      new.booking_company_name:=btrim(c.company_name); end if;
+    new.revision:=old.revision+1;
+  end if;
+  new.updated_at:=statement_timestamp(); return new;
+end;
+$$;
+drop trigger if exists crm_client_company_links_guard on public.crm_client_company_links;
+create trigger crm_client_company_links_guard before insert or update on public.crm_client_company_links
+  for each row execute function public.guard_crm_baserow_client_link();
+
+create or replace function public.guard_crm_baserow_job()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+declare c public.clients; s public.crm_baserow_sources;
+begin
+  if tg_op='UPDATE' then
+    if (new.id,new.org_id,new.source_id,new.client_id,new.company_id,new.meeting_id,new.kind,new.input_hash,
+      new.expected_source_revision,new.expected_link_revision,new.expected_company_revision)
+      is distinct from (old.id,old.org_id,old.source_id,old.client_id,old.company_id,old.meeting_id,old.kind,old.input_hash,
+      old.expected_source_revision,old.expected_link_revision,old.expected_company_revision) then
+      raise exception 'Job identity is immutable.' using errcode='PT409'; end if;
+    new.updated_at:=statement_timestamp(); return new;
+  end if;
+  select * into c from public.clients where id=new.client_id and org_id=new.org_id for key share;
+  select * into s from public.crm_baserow_sources where id=new.source_id and org_id=new.org_id;
+  if c.id is null or s.id is null then raise exception 'Job scope is unavailable.' using errcode='42501'; end if;
+  if not s.enabled or c.is_archived or c.id=any(s.protected_client_ids) or s.revision<>new.expected_source_revision
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then
+    raise exception 'Job target requires review or source is disabled/stale.' using errcode='PT409'; end if;
+  if new.meeting_id is not null and not exists(select 1 from public.meetings where id=new.meeting_id and org_id=new.org_id and client_id=new.client_id) then
+    raise exception 'Meeting belongs to a different client scope.' using errcode='42501'; end if;
+  if not exists(select 1 from public.crm_client_company_links where client_id=new.client_id and org_id=new.org_id
+    and source_id=new.source_id and revision=new.expected_link_revision
+    and (new.kind='match' or company_id=new.company_id)) then
+    raise exception 'Job link is stale or points to another company.' using errcode='PT409'; end if;
+  if new.company_id is not null and not exists(select 1 from public.crm_company_profiles where id=new.company_id
+    and org_id=new.org_id and source_id=new.source_id and revision=new.expected_company_revision) then
+    raise exception 'Job company version is stale.' using errcode='PT409'; end if;
+  if new.kind='match' and new.meeting_id is not null and exists(select 1 from public.meetings
+    where id=new.meeting_id and created_at<s.starts_at) then
+    raise exception 'Booking predates source rollout.' using errcode='PT409'; end if;
+  return new;
+end;
+$$;
+drop trigger if exists crm_baserow_jobs_guard on public.crm_baserow_jobs;
+create trigger crm_baserow_jobs_guard before insert or update on public.crm_baserow_jobs
+  for each row execute function public.guard_crm_baserow_job();
+
+alter table public.crm_baserow_sources enable row level security;
+alter table public.crm_company_profiles enable row level security;
+alter table public.crm_client_company_links enable row level security;
+alter table public.crm_baserow_jobs enable row level security;
+revoke all on public.crm_baserow_sources,public.crm_company_profiles,public.crm_client_company_links,public.crm_baserow_jobs from public,anon,authenticated,service_role;
+grant select,insert,update on public.crm_baserow_sources,public.crm_company_profiles,public.crm_client_company_links,public.crm_baserow_jobs to service_role;
+grant select on public.crm_company_profiles,public.crm_client_company_links to authenticated;
+drop policy if exists crm_client_company_links_read on public.crm_client_company_links;
+create policy crm_client_company_links_read on public.crm_client_company_links for select to authenticated using(public.is_org_member(org_id));
+drop policy if exists crm_company_profiles_read on public.crm_company_profiles;
+create policy crm_company_profiles_read on public.crm_company_profiles for select to authenticated using(public.is_org_member(org_id)
+  and exists(select 1 from public.crm_client_company_links l where l.company_id=crm_company_profiles.id and l.org_id=crm_company_profiles.org_id));
+
+create or replace function public.set_crm_company_override(p_client_id uuid,p_field text,p_value text,p_clear boolean,p_expected_revision bigint)
+returns bigint language plpgsql security definer set search_path=public,pg_catalog as $$
+declare c public.clients; l public.crm_client_company_links; changed jsonb; result bigint;
+begin
+  if auth.uid() is null or not public.can_manage_client_pipeline(p_client_id) then
+    raise exception 'Client management access required.' using errcode='42501'; end if;
+  if p_clear is null or p_expected_revision is null or p_expected_revision<1 or p_field is null
+    or p_field not in ('company_name','company_phone','company_email','owner_first_name','owner_last_name','city','region','country','website_url','about_text','profile_summary')
+    or not public.crm_company_overrides_valid(jsonb_build_object(p_field,p_value)) then
+    raise exception 'Invalid company override.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  select * into l from public.crm_client_company_links where client_id=c.id and org_id=c.org_id for update;
+  if not found then raise exception 'Client company link is unavailable.' using errcode='P0002'; end if;
+  if l.revision<>p_expected_revision then raise exception 'Company details changed; refresh first.' using errcode='PT409'; end if;
+  changed:=case when p_clear then l.field_overrides-p_field else l.field_overrides||jsonb_build_object(p_field,p_value) end;
+  if changed=l.field_overrides then return l.revision; end if;
+  update public.crm_client_company_links set field_overrides=changed where client_id=l.client_id returning revision into result;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(c.org_id,auth.uid(),'crm.company_override_changed','client',c.id,
+      jsonb_build_object('field',p_field,'cleared',p_clear,'linkRevision',result));
+  return result;
+end;
+$$;
+revoke all on function public.crm_company_overrides_valid(jsonb),public.guard_crm_baserow_identity(),
+  public.guard_crm_baserow_client_link(),public.guard_crm_baserow_job(),
+  public.set_crm_company_override(uuid,text,text,boolean,bigint) from public,anon,authenticated,service_role;
+grant execute on function public.set_crm_company_override(uuid,text,text,boolean,bigint) to authenticated;
+-- Trusted imports still pass type/tenant checks. No authenticated direct DML.
+grant execute on function public.crm_company_overrides_valid(jsonb) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261029000300_baserow_booking_worker.sql
+-- =============================================================================
+
+-- Module 13 Phase 4. Apply with the compatible release, after the foundation.
+-- No source seed, backfill, HTTP call or scheduler activation.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+
+create table if not exists public.crm_baserow_booking_intents (
+  meeting_id uuid primary key references public.meetings(id), org_id uuid not null,
+  client_id uuid not null, company_name text,
+  revision bigint not null default 1 check(revision>0),
+  job_id uuid references public.crm_baserow_jobs(id),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  foreign key(client_id,org_id) references public.clients(id,org_id),
+  check(company_name is null or length(company_name)<=300)
+);
+alter table public.crm_baserow_booking_intents add column if not exists issue_code text check(issue_code in ('invalid_company'));
+alter table public.crm_baserow_booking_intents enable row level security;
+revoke all on public.crm_baserow_booking_intents from public,anon,authenticated,service_role;
+grant select,insert,update on public.crm_baserow_booking_intents to service_role;
+alter table public.crm_baserow_jobs add column if not exists booking_intent_revision bigint;
+alter table public.crm_baserow_jobs add column if not exists input jsonb not null default '{}';
+create index if not exists meetings_crm_baserow_recovery_idx on public.meetings(org_id,created_at,id)
+  where meeting_type='client' and booking_uid is not null;
+
+create or replace function public.crm_baserow_booking_name(p_value text)
+returns text language sql immutable set search_path=pg_catalog as $$
+  select case when length(p_value)<=300 and length(btrim(p_value)) between 1 and 300 and p_value !~ '[[:cntrl:]]' then btrim(p_value) else null end
+$$;
+
+-- Only the actual reviewed Company answer is available today. No attendee email
+-- or attendee phone is substituted for a company disambiguator.
+create or replace function public.crm_baserow_company_name_key(p_value text)
+returns text language sql immutable set search_path=pg_catalog as $$
+  select regexp_replace(btrim(translate(translate(lower(normalize(coalesce(p_value,''),NFC)), '.,', ''), '‘’', '''''')), '[[:space:]]+', ' ', 'g')
+$$;
+
+create or replace function public.capture_crm_baserow_booking_intent(p_org_id uuid,p_meeting_id uuid,p_booking_change boolean default false)
+returns boolean language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found or m.meeting_type<>'client' or m.client_id is null or m.booking_uid is null
+    or m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null or m.company_sync_pending then return false; end if;
+  if not exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and m.created_at>=s.starts_at) then return false; end if;
+  select * into c from public.clients where id=m.client_id and org_id=m.org_id for update;
+  if not found or c.is_archived or exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and c.id=any(s.protected_client_ids))
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return false; end if;
+  insert into public.crm_baserow_booking_intents(meeting_id,org_id,client_id,company_name,issue_code)
+    values(m.id,m.org_id,c.id,public.crm_baserow_booking_name(c.company_name),
+      case when length(c.company_name)>300 or c.company_name ~ '[[:cntrl:]]' then 'invalid_company' else null end)
+    on conflict(meeting_id) do update set company_name=excluded.company_name,revision=crm_baserow_booking_intents.revision+1,
+      issue_code=excluded.issue_code,job_id=null,updated_at=statement_timestamp()
+    where crm_baserow_booking_intents.org_id=excluded.org_id and crm_baserow_booking_intents.client_id=excluded.client_id
+      -- A recovery scan must not replace an earlier meeting's Company answer
+      -- with another booking's value from the shared contact row.
+      and (p_booking_change or (select count(*) from public.crm_baserow_booking_intents saved where saved.client_id=c.id)<=1)
+      and (crm_baserow_booking_intents.company_name is distinct from excluded.company_name
+        or crm_baserow_booking_intents.issue_code is distinct from excluded.issue_code);
+  return true;
+end;
+$$;
+
+create or replace function public.capture_crm_baserow_booking_trigger()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  -- Deferred until the existing atomic company synchronization has finished.
+  -- Any optional integration failure rolls back this subtransaction alone.
+  begin
+    perform public.capture_crm_baserow_booking_intent(new.org_id,new.id,
+      tg_op='INSERT' or new.calcom_last_event_at is distinct from old.calcom_last_event_at
+        or new.company_sync_pending is distinct from old.company_sync_pending);
+  exception when others then null;
+  end;
+  return null;
+end;
+$$;
+drop trigger if exists meetings_crm_baserow_intent on public.meetings;
+create constraint trigger meetings_crm_baserow_intent after insert or update on public.meetings
+  deferrable initially deferred for each row execute function public.capture_crm_baserow_booking_trigger();
+
+create or replace function public.guard_crm_baserow_job_input()
+returns trigger language plpgsql set search_path=public,pg_catalog as $$
+begin
+  if (new.input,new.booking_intent_revision) is distinct from (old.input,old.booking_intent_revision) then
+    raise exception 'Enrichment input is immutable.' using errcode='PT409'; end if;
+  return new;
+end;
+$$;
+drop trigger if exists crm_baserow_job_input_guard on public.crm_baserow_jobs;
+create trigger crm_baserow_job_input_guard before update on public.crm_baserow_jobs
+  for each row execute function public.guard_crm_baserow_job_input();
+
+create or replace function public.prepare_crm_baserow_booking_work(p_org_id uuid,p_meeting_id uuid,p_source_id uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients; s public.crm_baserow_sources;
+  i public.crm_baserow_booking_intents; l public.crm_client_company_links; j public.crm_baserow_jobs;
+  company_revision bigint; fingerprint text; work_kind text;
+begin
+  if not public.capture_crm_baserow_booking_intent(p_org_id,p_meeting_id) then return null; end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id;
+  select * into c from public.clients where id=m.client_id and org_id=p_org_id;
+  select * into s from public.crm_baserow_sources where id=p_source_id and org_id=p_org_id for share;
+  if not found or not s.enabled or s.schema_hash is null or m.created_at<s.starts_at or c.id=any(s.protected_client_ids) then return null; end if;
+  select * into i from public.crm_baserow_booking_intents where meeting_id=m.id for update;
+  if i.issue_code is not null then return null; end if;
+  select * into j from public.crm_baserow_jobs where id=i.job_id;
+  if j.id is not null and j.source_id=s.id and j.expected_source_revision=s.revision and j.status<>'cancelled' then return j.id; end if;
+  insert into public.crm_client_company_links(client_id,org_id,source_id) values(c.id,c.org_id,s.id) on conflict(client_id) do nothing;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if l.source_id<>s.id then return null; end if;
+  if l.company_id is not null then
+    select revision into company_revision from public.crm_company_profiles where id=l.company_id and org_id=p_org_id and source_id=s.id;
+  end if;
+  work_kind:=case when l.company_id is null then 'match' else 'refresh' end;
+  fingerprint:=encode(sha256(convert_to(jsonb_build_array('booking-v1',m.id,i.revision,i.company_name,s.revision,s.mapping_version,l.revision,company_revision,
+    case when j.status='cancelled' then j.id else null end)::text,'UTF8')),'hex');
+  insert into public.crm_baserow_jobs(org_id,source_id,client_id,company_id,meeting_id,kind,input_hash,
+    expected_source_revision,expected_link_revision,expected_company_revision,booking_intent_revision,input)
+    values(c.org_id,s.id,c.id,l.company_id,m.id,work_kind,fingerprint,s.revision,l.revision,company_revision,i.revision,
+      jsonb_build_object('companyName',i.company_name)) on conflict(org_id,source_id,target_key,kind,input_hash) do nothing;
+  select * into j from public.crm_baserow_jobs where org_id=p_org_id and source_id=s.id and input_hash=fingerprint
+    and meeting_id=m.id and kind=work_kind;
+  update public.crm_baserow_booking_intents set job_id=j.id where meeting_id=m.id;
+  return j.id;
+end;
+$$;
+
+create or replace function public.reconcile_crm_baserow_jobs(p_org_id uuid,p_source_id uuid,p_limit integer default 5)
+returns integer language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record; n integer:=0;
+begin
+  if p_limit is null or p_limit not between 1 and 5 then raise exception 'Invalid reconciliation limit.' using errcode='22023'; end if;
+  for item in select m.id from public.meetings m join public.crm_baserow_sources s on s.org_id=m.org_id and s.id=p_source_id
+    join public.clients c on c.id=m.client_id and c.org_id=m.org_id
+    left join public.crm_client_company_links l on l.client_id=c.id
+    left join public.crm_baserow_booking_intents i on i.meeting_id=m.id
+    left join public.crm_baserow_jobs j on j.id=i.job_id
+    where m.org_id=p_org_id and s.enabled and m.created_at>=s.starts_at and m.meeting_type='client' and m.client_id is not null
+      and m.booking_uid is not null and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null and not m.company_sync_pending
+      and not c.is_archived and not c.id=any(s.protected_client_ids) and (l.source_id is null or l.source_id=s.id)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and (i.issue_code is null or public.crm_baserow_booking_name(c.company_name) is not null)
+      and (j.id is null or j.expected_source_revision<>s.revision or j.status='cancelled')
+    order by coalesce(i.updated_at,m.created_at),m.id limit p_limit for update of m skip locked
+  loop
+    begin
+      if public.prepare_crm_baserow_booking_work(p_org_id,item.id,p_source_id) is not null then n:=n+1; end if;
+    exception when lock_not_available then null;
+    end;
+  end loop;
+  return n;
+end;
+$$;
+
+-- All publishing paths lock meeting -> client -> source -> link -> job. The
+-- same parent client lock is used by manual corrections and booking ingestion.
+create or replace function public.lock_crm_baserow_job(p_org_id uuid,p_job_id uuid)
+returns public.crm_baserow_jobs language plpgsql security definer set search_path=public,pg_catalog as $$
+declare j public.crm_baserow_jobs;
+begin
+  select * into j from public.crm_baserow_jobs where id=p_job_id and org_id=p_org_id;
+  if j.id is null then return j; end if;
+  perform 1 from public.meetings where id=j.meeting_id and org_id=p_org_id for update;
+  perform 1 from public.clients where id=j.client_id and org_id=p_org_id for update;
+  perform 1 from public.crm_baserow_sources where id=j.source_id and org_id=p_org_id for share;
+  perform 1 from public.crm_client_company_links where client_id=j.client_id and org_id=p_org_id for update;
+  select * into j from public.crm_baserow_jobs where id=p_job_id and org_id=p_org_id for update;
+  return j;
+end;
+$$;
+create or replace function public.crm_baserow_job_current(j public.crm_baserow_jobs)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.crm_baserow_sources s
+    join public.clients c on c.id=j.client_id and c.org_id=s.org_id
+    join public.crm_client_company_links l on l.client_id=c.id and l.org_id=s.org_id and l.source_id=s.id
+    join public.meetings m on m.id=j.meeting_id and m.org_id=s.org_id and m.client_id=c.id
+    join public.crm_baserow_booking_intents i on i.meeting_id=m.id and i.org_id=s.org_id and i.client_id=c.id
+    where s.id=j.source_id and s.org_id=j.org_id and s.enabled and s.revision=j.expected_source_revision
+      and l.revision=j.expected_link_revision and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and m.meeting_type='client' and m.booking_uid is not null and m.created_at>=s.starts_at
+      and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null and not m.company_sync_pending
+      and i.revision=j.booking_intent_revision and i.job_id=j.id
+      and (public.crm_baserow_company_name_key(i.company_name)=public.crm_baserow_company_name_key(c.company_name)
+        or exists(select 1 from public.crm_baserow_booking_intents saved where saved.org_id=j.org_id and saved.client_id=j.client_id
+          and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(i.company_name)))
+      and j.input=jsonb_build_object('companyName',i.company_name)
+      and (j.company_id is null or (l.company_id=j.company_id and exists(select 1 from public.crm_company_profiles p
+        where p.id=j.company_id and p.org_id=s.org_id and p.source_id=s.id and p.revision=j.expected_company_revision))))
+$$;
+
+create or replace function public.crm_baserow_job_company_conflict(j public.crm_baserow_jobs)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.crm_client_company_links l where l.client_id=j.client_id and l.org_id=j.org_id and l.source_id=j.source_id and
+    case when j.company_id is null then exists(select 1 from public.crm_baserow_booking_intents saved
+      where saved.org_id=j.org_id and saved.client_id=j.client_id and saved.meeting_id<>j.meeting_id
+        and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(j.input->>'companyName'))
+    else l.booking_company_name is null
+      or public.crm_baserow_company_name_key(j.input->>'companyName')<>public.crm_baserow_company_name_key(l.booking_company_name)
+      or exists(select 1 from public.crm_baserow_booking_intents saved where saved.org_id=j.org_id and saved.client_id=j.client_id
+        and saved.created_at>l.linked_at and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(l.booking_company_name)) end)
+$$;
+
+create or replace function public.claim_crm_baserow_job(p_org_id uuid,p_source_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record; j public.crm_baserow_jobs;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('crm-baserow-claim:'||p_org_id||':'||p_source_id,0)) then return null; end if;
+  for item in select id from public.crm_baserow_jobs where org_id=p_org_id and source_id=p_source_id
+    and ((status in ('pending','retry') and next_attempt_at<=now()) or (status='processing' and lease_until<=now()))
+    order by next_attempt_at,created_at,id limit 10
+  loop
+    j:=public.lock_crm_baserow_job(p_org_id,item.id);
+    if not ((j.status in ('pending','retry') and j.next_attempt_at<=now()) or (j.status='processing' and j.lease_until<=now())) then continue; end if;
+    if not public.crm_baserow_job_current(j) or j.attempts>=8 then
+      update public.crm_baserow_jobs set status=case when j.attempts>=8 then 'failed' else 'cancelled' end,
+        error_code=case when j.attempts>=8 then 'attempt_limit' else 'stale_state' end,lease_id=null,lease_until=null where id=j.id;
+      continue;
+    end if;
+    update public.crm_baserow_jobs set status='processing',lease_id=gen_random_uuid(),lease_until=now()+interval '90 seconds',
+      attempts=attempts+1,error_code=null where id=j.id returning * into j;
+    return to_jsonb(j)||jsonb_build_object('stored_match_method',(select match_method from public.crm_client_company_links where client_id=j.client_id),
+      'accepted_company_name',(select booking_company_name from public.crm_client_company_links where client_id=j.client_id),
+      'contact_company_conflict',public.crm_baserow_job_company_conflict(j),
+      'source_row_id',(select source_row_id from public.crm_company_profiles where id=j.company_id));
+  end loop;
+  return null;
+end;
+$$;
+
+create or replace function public.read_crm_baserow_worker_source(p_org_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=public,pg_catalog as $$
+begin
+  if (select count(*) from public.crm_baserow_sources where org_id=p_org_id and enabled)>1 then
+    raise exception 'Review ambiguous source configuration.' using errcode='PT409'; end if;
+  return (select to_jsonb(s) from public.crm_baserow_sources s where org_id=p_org_id and enabled limit 1);
+end;
+$$;
+
+create or replace function public.read_crm_baserow_company_revision(p_org_id uuid,p_source_id uuid,p_row_id bigint)
+returns bigint language sql stable security definer set search_path=public,pg_catalog as $$
+  select coalesce((select revision from public.crm_company_profiles where org_id=p_org_id and source_id=p_source_id and source_row_id=p_row_id),0)
+$$;
+
+-- Typed import allowlist. Unknown keys, excessive values or unvalidated research
+-- collections cannot publish even through this service-only completion boundary.
+create or replace function public.crm_baserow_import_valid(p jsonb)
+returns boolean language plpgsql immutable set search_path=public,pg_catalog as $$
+declare key text; item jsonb; field record; allowed text[];
+begin
+  if p is null or jsonb_typeof(p)<>'object' then return false; end if;
+  for key in select jsonb_object_keys(p) loop
+    if key not in ('rowId','observedRevision','mappingVersion','contentHash','name','phone','researchEmail','ownerFirstName','ownerLastName',
+      'city','region','country','website','domain','industry','subIndustry','preparedSummary','contacts','outreach','activities','extra') then return false; end if;
+  end loop;
+  if jsonb_typeof(p->'rowId') is distinct from 'number' or (p->>'rowId') !~ '^[1-9][0-9]{0,14}$'
+    or jsonb_typeof(p->'observedRevision') is distinct from 'number' or (p->>'observedRevision') !~ '^[0-9]{1,15}$'
+    or jsonb_typeof(p->'mappingVersion') is distinct from 'number' or (p->>'mappingVersion') !~ '^[1-9][0-9]{0,8}$'
+    or coalesce(p->>'contentHash','') !~ '^[a-f0-9]{64}$'
+    or jsonb_typeof(p->'name') is distinct from 'string' or length(btrim(p->>'name')) not between 1 and 300
+    or (p->>'name') ~ '[[:cntrl:]]' then return false; end if;
+  foreach key in array array['phone','researchEmail','ownerFirstName','ownerLastName','city','region','country','website','domain','industry','subIndustry','preparedSummary'] loop
+    if not p?key or jsonb_typeof(p->key) not in ('null','string') or length(p->>key)>(case key when 'preparedSummary' then 20000 when 'website' then 2048 when 'researchEmail' then 320 when 'phone' then 100 when 'country' then 100 else 300 end) then return false; end if;
+  end loop;
+  foreach key in array array['contacts','outreach','activities'] loop
+    if jsonb_typeof(p->key) is distinct from 'array' or jsonb_array_length(p->key)>1000 then return false; end if;
+    allowed:=case key when 'contacts' then array['field_8246','field_8249','field_8250','field_8251','field_8252','field_8254','field_8258','field_8324','field_8325']
+      when 'outreach' then array['field_8212','field_8213','field_8220','field_8236','field_8241','field_8245','field_8327','field_8329','field_8330','field_8490','field_8492']
+      else array['field_8204','field_8202','field_8205','field_8206','field_8207','field_8240'] end;
+    for item in select value from jsonb_array_elements(p->key) loop
+      if jsonb_typeof(item)<>'object' or (item->>'id') !~ '^[1-9][0-9]{0,14}$'
+        or not item ?& array['id','companyRowIds','fields'] or item-array['id','companyRowIds','fields']<>'{}'::jsonb
+        or jsonb_typeof(item->'companyRowIds') is distinct from 'array' or not (item->'companyRowIds') @> jsonb_build_array((p->>'rowId')::bigint)
+        or jsonb_typeof(item->'fields') is distinct from 'object' then return false; end if;
+      if jsonb_array_length(item->'companyRowIds')>1000 or exists(select 1 from jsonb_array_elements_text(item->'companyRowIds') v where v !~ '^[1-9][0-9]{0,14}$')
+        or (item->'fields')-allowed<>'{}'::jsonb or not (item->'fields') ?& allowed then return false; end if;
+      for field in select * from jsonb_each(item->'fields') loop
+        if field.key in ('field_8258','field_8220','field_8236','field_8245','field_8327','field_8207') then
+          if jsonb_typeof(field.value)<>'array' or jsonb_array_length(field.value)>1000
+            or exists(select 1 from jsonb_array_elements_text(field.value) v where v !~ '^[1-9][0-9]{0,14}$') then return false; end if;
+        elsif field.key='field_8324' then
+          if jsonb_typeof(field.value)<>'boolean' then return false; end if;
+        elsif jsonb_typeof(field.value) not in ('null','string') or length(field.value#>>'{}')>20000 then return false;
+        end if;
+      end loop;
+    end loop;
+  end loop;
+  if jsonb_typeof(p->'extra') is distinct from 'object' or (p->'extra')-array['researchNotes','personalization']<>'{}'::jsonb then return false; end if;
+  for item in select value from jsonb_each(p->'extra') loop
+    if jsonb_typeof(item) not in ('null','string') or length(item#>>'{}')>20000 then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+
+create or replace function public.finish_crm_baserow_job(p_org_id uuid,p_job_id uuid,p_lease_id uuid,p_outcome text,
+  p_result jsonb default null,p_error text default null,p_retry_seconds integer default 60)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare j public.crm_baserow_jobs; l public.crm_client_company_links; profile public.crm_company_profiles;
+  s public.crm_baserow_sources; candidate_ids bigint[]; method text; final_status text;
+begin
+  if p_outcome is null or p_outcome not in ('linked','not_matched','review_required','retry','failed')
+    or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') or p_retry_seconds is null or p_retry_seconds not between 1 and 3600 then
+    raise exception 'Invalid enrichment outcome.' using errcode='22023'; end if;
+  j:=public.lock_crm_baserow_job(p_org_id,p_job_id);
+  if j.id is null or j.status<>'processing' or j.lease_id is distinct from p_lease_id or j.lease_until<=now() then return 'lease_lost'; end if;
+  if not public.crm_baserow_job_current(j) then
+    update public.crm_baserow_jobs set status='cancelled',error_code='stale_state',lease_id=null,lease_until=null where id=j.id;
+    return 'cancelled';
+  end if;
+  select * into l from public.crm_client_company_links where client_id=j.client_id;
+  select * into s from public.crm_baserow_sources where id=j.source_id;
+  if p_outcome='linked' and public.crm_baserow_job_company_conflict(j) then
+    p_outcome:='review_required';p_error:='company_changed';p_result:=jsonb_build_object('candidateIds',
+      case when j.company_id is null then '[]'::jsonb else jsonb_build_array((select source_row_id from public.crm_company_profiles where id=j.company_id)) end);
+  end if;
+  final_status:=case p_outcome when 'linked' then 'completed' when 'not_matched' then 'completed'
+    when 'retry' then case when j.attempts<8 then 'retry' else 'failed' end else p_outcome end;
+  if p_outcome='linked' then
+    if not public.crm_baserow_import_valid(p_result->'import') or p_result-array['import','method']<>'{}'::jsonb then
+      raise exception 'Invalid mapped import.' using errcode='22023'; end if;
+    method:=p_result->>'method';
+    if method is null or method not in ('unique_name','company_phone','company_email','manual')
+      or (j.kind='match' and method='manual') or (j.kind='refresh' and method is distinct from l.match_method)
+      or (p_result#>>'{import,mappingVersion}')::integer<>s.mapping_version then raise exception 'Invalid import method/version.' using errcode='22023'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||j.source_id||':'||(p_result#>>'{import,rowId}'),0));
+    select * into profile from public.crm_company_profiles where org_id=j.org_id and source_id=j.source_id
+      and source_row_id=(p_result#>>'{import,rowId}')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_result#>>'{import,observedRevision}')::bigint or
+      (j.company_id is not null and profile.id is distinct from j.company_id) then
+      update public.crm_baserow_jobs set status='cancelled',error_code='company_changed',lease_id=null,lease_until=null where id=j.id;
+      return 'cancelled';
+    end if;
+    if profile.id is null then
+      insert into public.crm_company_profiles(org_id,source_id,source_row_id,imported_company_name)
+        values(j.org_id,j.source_id,(p_result#>>'{import,rowId}')::bigint,p_result#>>'{import,name}') returning * into profile;
+    end if;
+    update public.crm_company_profiles set imported_company_name=p_result#>>'{import,name}',imported_company_phone=p_result#>>'{import,phone}',
+      imported_research_email=p_result#>>'{import,researchEmail}',imported_owner_first_name=p_result#>>'{import,ownerFirstName}',
+      imported_owner_last_name=p_result#>>'{import,ownerLastName}',imported_city=p_result#>>'{import,city}',imported_region=p_result#>>'{import,region}',
+      imported_country=p_result#>>'{import,country}',imported_website_url=p_result#>>'{import,website}',imported_website_domain=p_result#>>'{import,domain}',
+      imported_industry=p_result#>>'{import,industry}',imported_sub_industry=p_result#>>'{import,subIndustry}',
+      imported_prepared_summary=p_result#>>'{import,preparedSummary}',imported_contacts=p_result#>'{import,contacts}',
+      imported_outreach=p_result#>'{import,outreach}',imported_activities=p_result#>'{import,activities}',imported_extra=p_result#>'{import,extra}',
+      source_content_hash=p_result#>>'{import,contentHash}',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=method,
+      candidate_row_ids='{}',booking_review_required=false,match_input_hash=j.input_hash,linked_at=coalesce(linked_at,now()) where client_id=j.client_id;
+  elsif p_outcome in ('not_matched','review_required') then
+    if j.company_id is not null and not (j.kind='refresh' and p_outcome='review_required' and p_error='company_changed') then
+      raise exception 'Established source identity cannot be replaced automatically.' using errcode='PT409'; end if;
+    if p_result is null or jsonb_typeof(p_result->'candidateIds') is distinct from 'array'
+      or jsonb_array_length(p_result->'candidateIds')>100 or p_result-array['candidateIds']<>'{}'::jsonb
+      or exists(select 1 from jsonb_array_elements_text(p_result->'candidateIds') v where v !~ '^[1-9][0-9]{0,14}$') then raise exception 'Invalid candidates.' using errcode='22023'; end if;
+    select coalesce(array_agg(value::bigint),'{}') into candidate_ids from jsonb_array_elements_text(p_result->'candidateIds');
+    if p_outcome='not_matched' and cardinality(candidate_ids)>0 then raise exception 'Invalid no-match result.' using errcode='22023'; end if;
+    if j.company_id is not null then
+      -- A contact can book for another company. Keep the established company,
+      -- imported history and corrections until an authorized explicit selection.
+      update public.crm_client_company_links set booking_review_required=true,candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    else
+      update public.crm_client_company_links set match_status=p_outcome,candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    end if;
+  elsif final_status='failed' then
+    if j.company_id is null then update public.crm_client_company_links set match_status='failed',match_input_hash=j.input_hash where client_id=j.client_id;
+    else update public.crm_company_profiles set sync_status=case when p_error='source_missing' then 'source_missing' when p_error='schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=j.company_id; end if;
+  end if;
+  update public.crm_baserow_jobs set status=final_status,lease_id=null,lease_until=null,error_code=p_error,
+    next_attempt_at=case when final_status='retry' then now()+make_interval(secs=>p_retry_seconds) else next_attempt_at end where id=j.id;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(j.org_id,null,'crm.baserow_job_finished','client',j.client_id,
+      jsonb_build_object('jobId',j.id,'meetingId',j.meeting_id,'status',final_status,'method',method,'errorCode',p_error));
+  return final_status;
+end;
+$$;
+
+revoke all on function public.capture_crm_baserow_booking_intent(uuid,uuid,boolean),public.capture_crm_baserow_booking_trigger(),public.crm_baserow_company_name_key(text),
+  public.crm_baserow_booking_name(text),
+  public.guard_crm_baserow_job_input(),public.prepare_crm_baserow_booking_work(uuid,uuid,uuid),
+  public.reconcile_crm_baserow_jobs(uuid,uuid,integer),public.lock_crm_baserow_job(uuid,uuid),
+  public.crm_baserow_job_current(public.crm_baserow_jobs),public.claim_crm_baserow_job(uuid,uuid),
+  public.crm_baserow_job_company_conflict(public.crm_baserow_jobs),
+  public.read_crm_baserow_worker_source(uuid),
+  public.read_crm_baserow_company_revision(uuid,uuid,bigint),public.crm_baserow_import_valid(jsonb),
+  public.finish_crm_baserow_job(uuid,uuid,uuid,text,jsonb,text,integer) from public,anon,authenticated,service_role;
+grant execute on function public.reconcile_crm_baserow_jobs(uuid,uuid,integer),public.claim_crm_baserow_job(uuid,uuid),
+  public.read_crm_baserow_worker_source(uuid),
+  public.read_crm_baserow_company_revision(uuid,uuid,bigint),
+  public.finish_crm_baserow_job(uuid,uuid,uuid,text,jsonb,text,integer) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261030000100_baserow_crm_controls.sql
+-- =============================================================================
+
+-- Module 13 Phase 5: authorized manual research controls. No activation/seed.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+create table if not exists public.crm_baserow_manual_requests (
+  client_id uuid primary key references public.clients(id), org_id uuid not null,
+  actor_id uuid not null references public.profiles(id), source_id uuid not null references public.crm_baserow_sources(id),
+  token uuid not null, kind text not null check(kind in ('search','select','refresh')),
+  source_revision bigint not null, link_revision bigint not null,
+  company_id uuid, company_revision bigint, source_row_id bigint,
+  expires_at timestamptz not null, requested_at timestamptz not null default now(),
+  consumed boolean not null default false
+);
+alter table public.crm_baserow_manual_requests enable row level security;
+revoke all on public.crm_baserow_manual_requests from public,anon,authenticated,service_role;
+
+create or replace function public.can_use_crm_baserow_controls(p_client_id uuid)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select auth.uid() is not null and public.can_manage_client_pipeline(p_client_id) and exists(
+    select 1 from public.clients c join public.crm_baserow_sources s on s.org_id=c.org_id and s.enabled
+    where c.id=p_client_id and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.crm_baserow_sources where org_id=c.org_id and enabled)=1
+      and (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))<=1)
+$$;
+
+-- Evaluate the existing permission function as the original actor again at
+-- publication, not an actor supplied by the browser/service completion payload.
+create or replace function public.crm_baserow_actor_can_manage(p_actor uuid,p_client uuid)
+returns boolean language plpgsql security definer set search_path=public,pg_catalog as $$
+declare old_sub text:=current_setting('request.jwt.claim.sub',true); old_claims text:=current_setting('request.jwt.claims',true); permitted boolean;
+begin
+  perform set_config('request.jwt.claim.sub',p_actor::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',p_actor)::text,true);
+  permitted:=public.can_manage_client_pipeline(p_client);
+  perform set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
+  perform set_config('request.jwt.claims',coalesce(old_claims,''),true);
+  return coalesce(permitted,false);
+exception when others then
+  perform set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
+  perform set_config('request.jwt.claims',coalesce(old_claims,''),true);
+  raise;
+end;
+$$;
+
+create or replace function public.begin_crm_baserow_manual(p_client_id uuid,p_kind text,p_expected_revision bigint)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles;
+begin
+  if auth.uid() is null or not public.can_manage_client_pipeline(p_client_id) then raise exception 'Client management access required.' using errcode='42501'; end if;
+  if p_kind is null or p_kind not in ('search','select','refresh') or p_expected_revision is null or p_expected_revision<0 then raise exception 'Invalid request.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  if not public.can_manage_client_pipeline(c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if (select count(*) from public.crm_baserow_sources where org_id=c.org_id and enabled)<>1 then raise exception 'Source configuration unavailable.' using errcode='PT409'; end if;
+  select * into s from public.crm_baserow_sources where org_id=c.org_id and enabled for share;
+  if c.is_archived or c.id=any(s.protected_client_ids) or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then
+    raise exception 'Client requires owner review.' using errcode='PT409'; end if;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if coalesce(l.revision,0)<>p_expected_revision or (l.source_id is not null and l.source_id<>s.id) then raise exception 'Company details changed; reload first.' using errcode='PT409'; end if;
+  if p_kind='refresh' and l.company_id is null then raise exception 'Select a company first.' using errcode='PT409'; end if;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id for update;
+  if r.token is not null and not r.consumed and r.expires_at>now() then raise exception 'Another company request is running.' using errcode='PT409'; end if;
+  if r.requested_at>now()-interval '2 seconds' then raise exception 'Wait briefly before retrying.' using errcode='PT409'; end if;
+  if l.company_id is not null then select * into profile from public.crm_company_profiles where id=l.company_id; end if;
+  insert into public.crm_baserow_manual_requests(client_id,org_id,actor_id,source_id,token,kind,source_revision,link_revision,company_id,company_revision,source_row_id,expires_at)
+    values(c.id,c.org_id,auth.uid(),s.id,gen_random_uuid(),p_kind,s.revision,coalesce(l.revision,0),l.company_id,profile.revision,profile.source_row_id,now()+interval '90 seconds')
+    on conflict(client_id) do update set actor_id=excluded.actor_id,source_id=excluded.source_id,token=excluded.token,kind=excluded.kind,
+      source_revision=excluded.source_revision,link_revision=excluded.link_revision,company_id=excluded.company_id,
+      company_revision=excluded.company_revision,source_row_id=excluded.source_row_id,expires_at=excluded.expires_at,requested_at=now(),consumed=false returning * into r;
+  return jsonb_build_object('token',r.token,'orgId',c.org_id,'revision',r.link_revision,'sourceId',s.id,'sourceRevision',s.revision,
+    'companyId',l.company_id,'companyRevision',profile.revision,'rowId',profile.source_row_id,'method',l.match_method,
+    'origin',s.instance_origin,'databaseId',s.database_id,'tableId',s.company_table_id,'mappingVersion',s.mapping_version,'schemaHash',s.schema_hash);
+end;
+$$;
+
+create or replace function public.finish_crm_baserow_manual(p_client_id uuid,p_token uuid,p_import jsonb default null,p_replace boolean default false,p_error text default null)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles; result_revision bigint;
+begin
+  if p_replace is null or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') then raise exception 'Invalid result.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id;
+  if r.token is distinct from p_token or r.consumed or r.expires_at<=now() then return 'expired'; end if;
+  select * into s from public.crm_baserow_sources where id=r.source_id and org_id=c.org_id for share;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if not public.crm_baserow_actor_can_manage(r.actor_id,c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if not s.enabled or s.revision<>r.source_revision or coalesce(l.revision,0)<>r.link_revision or c.is_archived or c.id=any(s.protected_client_ids)
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return 'stale'; end if;
+  if r.company_id is not null and not exists(select 1 from public.crm_company_profiles where id=r.company_id and org_id=c.org_id and revision=r.company_revision) then return 'stale'; end if;
+  if p_import is not null then
+    if r.kind='search' or not public.crm_baserow_import_valid(p_import) or (p_import->>'mappingVersion')::integer<>s.mapping_version then raise exception 'Invalid mapped result.' using errcode='22023'; end if;
+    if r.kind='refresh' and (p_import->>'rowId')::bigint<>r.source_row_id then raise exception 'Refresh cannot replace company.' using errcode='PT409'; end if;
+    if r.kind='select' and r.source_row_id is not null and (p_import->>'rowId')::bigint<>r.source_row_id and not p_replace then raise exception 'Confirm company replacement.' using errcode='PT409'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||s.id||':'||(p_import->>'rowId'),0));
+    select * into profile from public.crm_company_profiles where org_id=c.org_id and source_id=s.id and source_row_id=(p_import->>'rowId')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_import->>'observedRevision')::bigint then return 'stale'; end if;
+    if profile.id is null then insert into public.crm_company_profiles(org_id,source_id,source_row_id,imported_company_name)
+      values(c.org_id,s.id,(p_import->>'rowId')::bigint,p_import->>'name') returning * into profile; end if;
+    update public.crm_company_profiles set imported_company_name=p_import->>'name',imported_company_phone=p_import->>'phone',
+      imported_research_email=p_import->>'researchEmail',imported_owner_first_name=p_import->>'ownerFirstName',imported_owner_last_name=p_import->>'ownerLastName',
+      imported_city=p_import->>'city',imported_region=p_import->>'region',imported_country=p_import->>'country',imported_website_url=p_import->>'website',
+      imported_website_domain=p_import->>'domain',imported_industry=p_import->>'industry',imported_sub_industry=p_import->>'subIndustry',
+      imported_prepared_summary=p_import->>'preparedSummary',imported_contacts=p_import->'contacts',imported_outreach=p_import->'outreach',
+      imported_activities=p_import->'activities',imported_extra=p_import->'extra',source_content_hash=p_import->>'contentHash',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    if l.client_id is null then
+      insert into public.crm_client_company_links(client_id,org_id,source_id,company_id,match_status,match_method,linked_at)
+        values(c.id,c.org_id,s.id,profile.id,'linked','manual',now()) returning revision into result_revision;
+    else
+      update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=case when r.kind='select' then 'manual' else match_method end,
+        booking_company_name=case when r.kind='select' then public.crm_baserow_booking_name(c.company_name) else booking_company_name end,
+        booking_review_required=case when r.kind='select' then false else booking_review_required end,
+        candidate_row_ids='{}',linked_at=case when r.kind='select' then now() else coalesce(linked_at,now()) end where client_id=c.id returning revision into result_revision;
+    end if;
+  elsif p_error is not null and r.kind='refresh' and r.company_id is not null then
+    update public.crm_company_profiles set sync_status=case p_error when 'source_missing' then 'source_missing' when 'schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=r.company_id;
+  end if;
+  update public.crm_baserow_manual_requests set consumed=true where client_id=c.id and token=p_token;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(c.org_id,r.actor_id,'crm.baserow_manual_'||r.kind,'client',c.id,
+      jsonb_build_object('status',case when p_error is null then 'completed' else 'failed' end,'rowId',profile.source_row_id,
+        'previousRowId',r.source_row_id,'linkRevision',result_revision,'errorCode',p_error));
+  return case when p_error is null then 'completed' else 'failed' end;
+end;
+$$;
+revoke all on function public.crm_baserow_actor_can_manage(uuid,uuid),public.begin_crm_baserow_manual(uuid,text,bigint),
+  public.can_use_crm_baserow_controls(uuid),
+  public.finish_crm_baserow_manual(uuid,uuid,jsonb,boolean,text) from public,anon,authenticated,service_role;
+grant execute on function public.begin_crm_baserow_manual(uuid,text,bigint) to authenticated;
+grant execute on function public.can_use_crm_baserow_controls(uuid) to authenticated;
+grant execute on function public.finish_crm_baserow_manual(uuid,uuid,jsonb,boolean,text) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261030000200_baserow_company_profiles.sql
+-- =============================================================================
+
+-- Phase 6: durable source-supported profiles. No provider/scheduler activation.
+begin;
+set local lock_timeout='5s';set local statement_timeout='30s';
+alter table public.crm_baserow_sources add column if not exists profiles_enabled boolean not null default false;
+alter table public.crm_baserow_jobs add column if not exists requested_by uuid references public.profiles(id);
+alter table public.crm_company_profiles add column if not exists profile_source_urls jsonb not null default '[]' check(jsonb_typeof(profile_source_urls)='array' and jsonb_array_length(profile_source_urls)<=3);
+alter table public.crm_company_profiles add column if not exists profile_excerpt_kind text check(profile_excerpt_kind in ('prepared_summary','source_excerpt'));
+create table if not exists public.crm_company_profile_cache (
+  company_id uuid primary key,org_id uuid not null,source_id uuid not null,
+  input_hash text not null check(input_hash ~ '^[a-f0-9]{64}$'),
+  result jsonb not null check(jsonb_typeof(result)='object' and octet_length(result::text)<=60000),
+  expires_at timestamptz not null,created_at timestamptz not null default now(),
+  foreign key(company_id,org_id,source_id) references public.crm_company_profiles(id,org_id,source_id)
+);
+alter table public.crm_company_profile_cache enable row level security;
+revoke all on public.crm_company_profile_cache from public,anon,authenticated,service_role;
+create or replace function public.guard_crm_profile_extra()
+returns trigger language plpgsql set search_path=public,pg_catalog as $$
+begin
+  if tg_table_name='crm_baserow_jobs' then
+    if new.requested_by is distinct from old.requested_by then raise exception 'Profile actor is immutable.' using errcode='PT409'; end if;
+  elsif new.profile_status in ('failed','unavailable') and (new.profile_source_urls,new.profile_excerpt_kind) is distinct from (old.profile_source_urls,old.profile_excerpt_kind) then
+    raise exception 'Keep the last good profile provenance.' using errcode='PT409';
+  end if;return new;
+end;
+$$;
+drop trigger if exists crm_profile_extra_guard on public.crm_company_profiles;
+create trigger crm_profile_extra_guard before update on public.crm_company_profiles for each row execute function public.guard_crm_profile_extra();
+drop trigger if exists crm_profile_actor_guard on public.crm_baserow_jobs;
+create trigger crm_profile_actor_guard before update on public.crm_baserow_jobs for each row execute function public.guard_crm_profile_extra();
+
+-- Provenance belongs to profile state, not imported research. Extend the prior
+-- failed-sync preservation comparison for these two additive profile columns.
+do $patch$
+declare definition text;pattern text:='''profile_status'',''profile_attempted_at'',''profile_retrieved_at'',''profile_error_code''';
+begin
+  select pg_get_functiondef('public.guard_crm_baserow_identity()'::regprocedure) into definition;
+  if position('profile_source_urls' in definition)=0 then
+    if position(pattern in definition)=0 then raise exception 'Review profile/import preservation guard.';end if;
+    execute replace(definition,pattern,pattern||',''profile_source_urls'',''profile_excerpt_kind''');
+  end if;
+end;
+$patch$;
+
+create or replace function public.crm_profile_input_hash(p public.crm_company_profiles)
+returns text language sql immutable set search_path=pg_catalog as $$
+  select encode(sha256(convert_to(jsonb_build_array('source-excerpt-v1',p.source_row_id,p.mapping_version,p.imported_prepared_summary,p.imported_about_text,p.imported_website_url)::text,'UTF8')),'hex')
+$$;
+
+create or replace function public.queue_crm_company_profile(p_client_id uuid,p_actor uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients;s public.crm_baserow_sources;l public.crm_client_company_links;p public.crm_company_profiles;
+  m public.meetings;previous public.crm_baserow_jobs;fingerprint text;new_id uuid;
+begin
+  select * into c from public.clients where id=p_client_id for update;
+  if not found then return null;end if;
+  select * into l from public.crm_client_company_links where client_id=c.id;
+  select * into s from public.crm_baserow_sources where id=l.source_id and org_id=c.org_id for share;
+  if s.id is null or not s.enabled or not s.profiles_enabled or c.is_archived or c.id=any(s.protected_client_ids)
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return null;end if;
+  if p_actor is not null and not public.crm_baserow_actor_can_manage(p_actor,c.id) then raise exception 'Client access required.' using errcode='42501';end if;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if l.company_id is null or l.booking_review_required then return null;end if;
+  if p_actor is null then
+    select * into m from public.meetings where org_id=c.org_id and client_id=c.id and meeting_type='client' and booking_uid is not null
+      and created_at>=s.starts_at and status in ('scheduled','waiting','in_progress') and ended_at is null order by created_at desc,id limit 1;
+    if m.id is null then return null;end if;
+  end if;
+  select * into p from public.crm_company_profiles where id=l.company_id and org_id=c.org_id for update;
+  select * into previous from public.crm_baserow_jobs where org_id=c.org_id and source_id=s.id and company_id=p.id and kind='profile'
+    order by created_at desc,id desc limit 1;
+  if previous.id is not null and previous.status in ('pending','retry','processing') and public.crm_profile_job_current(previous) then return previous.id;end if;
+  if previous.created_at>now()-interval '10 seconds' and p_actor is not null then raise exception 'Wait briefly before refreshing the profile.' using errcode='PT409';end if;
+  update public.crm_company_profiles set profile_status='pending',profile_attempted_at=now(),profile_error_code=null where id=p.id returning * into p;
+  fingerprint:=encode(sha256(convert_to(jsonb_build_array('profile-v1',c.id,s.revision,l.revision,p.revision,p_actor,previous.id)::text,'UTF8')),'hex');
+  insert into public.crm_baserow_jobs(org_id,source_id,client_id,company_id,meeting_id,kind,input_hash,expected_source_revision,expected_link_revision,expected_company_revision,input,requested_by)
+    values(c.org_id,s.id,c.id,p.id,m.id,'profile',fingerprint,s.revision,l.revision,p.revision,jsonb_build_object('profileVersion','source-excerpt-v1'),p_actor) returning id into new_id;
+  return new_id;
+end;
+$$;
+create or replace function public.request_crm_company_profile(p_client_id uuid,p_expected_revision bigint)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog as $$
+declare result uuid;
+begin
+  if auth.uid() is null or not public.can_manage_client_pipeline(p_client_id) then raise exception 'Client access required.' using errcode='42501';end if;
+  perform 1 from public.clients where id=p_client_id for update;
+  if not exists(select 1 from public.crm_client_company_links where client_id=p_client_id and revision=p_expected_revision) then raise exception 'Company changed; reload first.' using errcode='PT409';end if;
+  result:=public.queue_crm_company_profile(p_client_id,auth.uid());
+  if result is null then raise exception 'Profile source is unavailable.' using errcode='PT409';end if;
+  return result;
+end;
+$$;
+create or replace function public.queue_crm_profile_after_import()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if new.company_id is not null and (tg_op='INSERT' or new.company_id is distinct from old.company_id
+    or new.linked_at is distinct from old.linked_at or new.match_input_hash is distinct from old.match_input_hash) then
+    begin perform public.queue_crm_company_profile(new.client_id,null);exception when others then null;end;
+  end if;return null;
+end;
+$$;
+drop trigger if exists crm_profile_after_import on public.crm_client_company_links;
+create constraint trigger crm_profile_after_import after insert or update on public.crm_client_company_links
+  deferrable initially deferred for each row execute function public.queue_crm_profile_after_import();
+
+create or replace function public.crm_profile_job_current(j public.crm_baserow_jobs)
+returns boolean language sql volatile security definer set search_path=public,pg_catalog as $$
+  select j.kind='profile' and exists(select 1 from public.clients c join public.crm_client_company_links l on l.client_id=c.id and l.org_id=c.org_id
+    join public.crm_baserow_sources s on s.id=l.source_id and s.org_id=c.org_id
+    join public.crm_company_profiles p on p.id=l.company_id and p.org_id=c.org_id and p.source_id=s.id
+    where c.id=j.client_id and c.org_id=j.org_id and s.id=j.source_id and p.id=j.company_id
+      and s.enabled and s.profiles_enabled and not l.booking_review_required and s.revision=j.expected_source_revision and l.revision=j.expected_link_revision and p.revision=j.expected_company_revision
+      and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))<=1
+      and ((j.requested_by is not null and public.crm_baserow_actor_can_manage(j.requested_by,c.id)) or
+        (j.requested_by is null and exists(select 1 from public.meetings m where m.id=j.meeting_id and m.org_id=c.org_id and m.client_id=c.id
+          and m.created_at>=s.starts_at and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null))))
+$$;
+
+-- Profile jobs have their own claim/completion semantics. Keep the existing
+-- booking worker from treating them as stale booking-match work.
+do $patch$
+declare definition text;
+begin
+  select pg_get_functiondef('public.claim_crm_baserow_job(uuid,uuid)'::regprocedure) into definition;
+  if position('and kind in (''match'',''refresh'')' in definition)=0 then
+    if position('and ((status in' in definition)=0 then raise exception 'Review booking claim definition.';end if;
+    execute replace(definition,'and ((status in','and kind in (''match'',''refresh'') and ((status in');
+  end if;
+end;
+$patch$;
+
+create or replace function public.claim_crm_company_profile(p_org_id uuid,p_source_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record;j public.crm_baserow_jobs;p public.crm_company_profiles;cached public.crm_company_profile_cache;hash text;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('crm-profile-claim:'||p_org_id||':'||p_source_id,0)) then return null;end if;
+  delete from public.crm_company_profile_cache where company_id in(select company_id from public.crm_company_profile_cache where org_id=p_org_id and expires_at<=now() limit 10);
+  for item in select id from public.crm_baserow_jobs where org_id=p_org_id and source_id=p_source_id and kind='profile'
+    and ((status in ('pending','retry') and next_attempt_at<=now()) or (status='processing' and lease_until<=now())) order by next_attempt_at,created_at,id limit 10 loop
+    j:=public.lock_crm_baserow_job(p_org_id,item.id);
+    if j.status not in ('pending','retry','processing') or (j.status='processing' and j.lease_until>now()) then continue;end if;
+    if not public.crm_profile_job_current(j) or j.attempts>=8 then
+      if j.attempts>=8 and public.crm_profile_job_current(j) then
+        update public.crm_company_profiles set profile_status='failed',profile_attempted_at=now(),profile_error_code='attempt_limit' where id=j.company_id;
+      end if;
+      update public.crm_baserow_jobs set status=case when j.attempts>=8 then 'failed' else 'cancelled' end,error_code=case when j.attempts>=8 then 'attempt_limit' else 'stale_state' end,lease_id=null,lease_until=null where id=j.id;
+      continue;
+    end if;
+    select * into p from public.crm_company_profiles where id=j.company_id for update;hash:=public.crm_profile_input_hash(p);
+    select * into cached from public.crm_company_profile_cache where company_id=p.id and input_hash=hash and expires_at>now();
+    update public.crm_baserow_jobs set status='processing',lease_id=gen_random_uuid(),lease_until=now()+interval '90 seconds',attempts=attempts+1,error_code=null where id=j.id returning * into j;
+    return to_jsonb(j)||jsonb_build_object('profileInputHash',hash,'profileInput',jsonb_build_object('name',p.imported_company_name,'rowId',p.source_row_id,
+      'preparedSummary',p.imported_prepared_summary,'aboutText',p.imported_about_text,'website',p.imported_website_url),'cached',cached.result);
+  end loop;return null;
+end;
+$$;
+
+create or replace function public.reconcile_crm_company_profiles(p_org_id uuid,p_source_id uuid)
+returns integer language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record;n integer:=0;
+begin
+  for item in select c.id from public.clients c join public.crm_client_company_links l on l.client_id=c.id and l.org_id=c.org_id
+    join public.crm_company_profiles p on p.id=l.company_id and p.org_id=c.org_id
+    join public.crm_baserow_sources s on s.id=l.source_id and s.org_id=c.org_id
+    where c.org_id=p_org_id and s.id=p_source_id and s.enabled and s.profiles_enabled and not l.booking_review_required and p.profile_status='pending'
+      and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and exists(select 1 from public.meetings m where m.org_id=c.org_id and m.client_id=c.id and m.meeting_type='client'
+        and m.booking_uid is not null and m.created_at>=s.starts_at and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null)
+      and not exists(select 1 from public.crm_baserow_jobs j where j.company_id=p.id and j.kind='profile' and j.status in ('pending','processing','retry')
+        and j.expected_source_revision=s.revision and j.expected_company_revision=p.revision)
+    order by p.updated_at,c.id limit 5 for update of c skip locked
+  loop
+    begin if public.queue_crm_company_profile(item.id,null) is not null then n:=n+1;end if;exception when lock_not_available then null;end;
+  end loop;return n;
+end;
+$$;
+
+create or replace function public.finish_crm_company_profile(p_org_id uuid,p_job_id uuid,p_lease_id uuid,p_status text,p_result jsonb default null,p_error text default null,p_retry_seconds integer default 60,p_reused boolean default false)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare j public.crm_baserow_jobs;p public.crm_company_profiles;final_status text;url text;retrieved timestamptz;
+begin
+  if p_status is null or p_status not in ('current','unavailable','failed','retry') or p_reused is null or p_retry_seconds is null or p_retry_seconds not between 1 and 3600
+    or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') then raise exception 'Invalid profile result.' using errcode='22023';end if;
+  j:=public.lock_crm_baserow_job(p_org_id,p_job_id);
+  if j.id is null or j.status<>'processing' or j.lease_id is distinct from p_lease_id or j.lease_until<=now() then return 'lease_lost';end if;
+  if not public.crm_profile_job_current(j) then
+    update public.crm_baserow_jobs set status='cancelled',error_code='stale_state',lease_id=null,lease_until=null where id=j.id;return 'cancelled';end if;
+  select * into p from public.crm_company_profiles where id=j.company_id for update;
+  final_status:=case when p_status='retry' and j.attempts<8 then 'retry' when p_status='retry' then 'failed' when p_status='current' then 'completed' else 'failed' end;
+  if p_status='current' then
+    if p_result is null or jsonb_typeof(p_result)<>'object' or p_result-array['summary','sourceKind','sourceUrl','sourceUrls','contentHash','generatorVersion','excerptKind','extracts']<>'{}'::jsonb
+      or jsonb_typeof(p_result->'summary') is distinct from 'string' or length(p_result->>'summary') not between 120 and 1600
+      or coalesce(p_result->>'sourceKind','') not in ('baserow','website') or coalesce(p_result->>'excerptKind','') not in ('prepared_summary','source_excerpt')
+      or coalesce(p_result->>'generatorVersion','')<>'source-excerpt-v1' or coalesce(p_result->>'contentHash','') !~ '^[a-f0-9]{64}$'
+      or jsonb_typeof(p_result->'sourceUrls') is distinct from 'array' or jsonb_array_length(p_result->'sourceUrls')>3
+      or jsonb_typeof(p_result->'extracts') is distinct from 'array' or jsonb_array_length(p_result->'extracts') not between 1 and 3
+      or octet_length(p_result::text)>60000 then raise exception 'Invalid sourced profile.' using errcode='22023';end if;
+    if p_result->>'sourceKind'='website' and (coalesce(p_result->>'sourceUrl','') !~ '^https://[^/@?#]+/[^?#]*$'
+      or not (p_result->'sourceUrls') @> jsonb_build_array(p_result->>'sourceUrl')) then raise exception 'Invalid website provenance.' using errcode='22023';end if;
+    if p_result->>'sourceKind'='baserow' and ((p_result->>'sourceUrl') is not null or p_result->'sourceUrls'<>'[]'::jsonb) then raise exception 'Invalid source provenance.' using errcode='22023';end if;
+    for url in select jsonb_array_elements_text(p_result->'sourceUrls') loop
+      if url !~ '^https://[^/@?#]+/[^?#]*$' or length(url)>2048 then raise exception 'Invalid source URL.' using errcode='22023';end if;end loop;
+    if p_reused then
+      select created_at into retrieved from public.crm_company_profile_cache where company_id=p.id and input_hash=public.crm_profile_input_hash(p) and result=p_result and expires_at>now();
+      if retrieved is null then raise exception 'Cached profile expired or changed.' using errcode='PT409';end if;
+    else
+      retrieved:=now();
+      insert into public.crm_company_profile_cache(company_id,org_id,source_id,input_hash,result,expires_at)
+        values(p.id,p.org_id,p.source_id,public.crm_profile_input_hash(p),p_result,now()+interval '7 days')
+        on conflict(company_id) do update set input_hash=excluded.input_hash,result=excluded.result,expires_at=excluded.expires_at,created_at=now();
+    end if;
+    update public.crm_company_profiles set profile_summary=p_result->>'summary',profile_source_url=p_result->>'sourceUrl',profile_source_urls=p_result->'sourceUrls',
+      profile_source_kind=p_result->>'sourceKind',profile_content_hash=p_result->>'contentHash',profile_generator_version=p_result->>'generatorVersion',
+      profile_excerpt_kind=p_result->>'excerptKind',profile_status='current',profile_attempted_at=now(),profile_retrieved_at=retrieved,profile_error_code=null where id=p.id;
+  elsif final_status='failed' then
+    update public.crm_company_profiles set profile_status=case when p_status='unavailable' then 'unavailable' else 'failed' end,profile_attempted_at=now(),profile_error_code=p_error where id=p.id;
+  end if;
+  update public.crm_baserow_jobs set status=final_status,error_code=p_error,lease_id=null,lease_until=null,
+    next_attempt_at=case when final_status='retry' then now()+make_interval(secs=>p_retry_seconds) else next_attempt_at end where id=j.id;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata) values(j.org_id,j.requested_by,'crm.company_profile_finished','client',j.client_id,
+    jsonb_build_object('jobId',j.id,'status',final_status,'errorCode',p_error,'sourceKind',p_result->>'sourceKind','generatorVersion','source-excerpt-v1'));
+  return final_status;
+end;
+$$;
+revoke all on function public.guard_crm_profile_extra(),public.crm_profile_input_hash(public.crm_company_profiles),public.queue_crm_company_profile(uuid,uuid),
+  public.request_crm_company_profile(uuid,bigint),public.queue_crm_profile_after_import(),public.crm_profile_job_current(public.crm_baserow_jobs),
+  public.claim_crm_company_profile(uuid,uuid),public.finish_crm_company_profile(uuid,uuid,uuid,text,jsonb,text,integer,boolean) from public,anon,authenticated,service_role;
+revoke all on function public.reconcile_crm_company_profiles(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.request_crm_company_profile(uuid,bigint) to authenticated;
+grant execute on function public.claim_crm_company_profile(uuid,uuid),public.finish_crm_company_profile(uuid,uuid,uuid,text,jsonb,text,integer,boolean) to service_role;
+grant execute on function public.reconcile_crm_company_profiles(uuid,uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261030000300_baserow_booking_identifiers.sql
+-- =============================================================================
+
+-- Module 13 remaining acceptance: optional, company-specific booking identifiers.
+-- Apply after 20261030000200. Additive storage/functions; no customer data rewrite,
+-- Baserow write, source activation, schedule or provider call.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+create table if not exists public.crm_baserow_booking_answers (
+  meeting_id uuid primary key references public.meetings(id),org_id uuid not null references public.organizations(id),
+  booking_uid text not null,event_at timestamptz not null,details jsonb not null,updated_at timestamptz not null default now(),
+  check(jsonb_typeof(details)='object' and octet_length(details::text)<=2000)
+);
+alter table public.crm_baserow_booking_answers enable row level security;
+revoke all on public.crm_baserow_booking_answers from public,anon,authenticated,service_role;
+grant select on public.crm_baserow_booking_answers to service_role;
+alter table public.crm_baserow_booking_intents add column if not exists company_phone text check(length(company_phone)<=100);
+alter table public.crm_baserow_booking_intents add column if not exists company_email text check(length(company_email)<=320);
+alter table public.crm_baserow_booking_intents add column if not exists identifiers_issue text check(identifiers_issue='invalid_identifiers');
+
+create or replace function public.capture_crm_baserow_booking_intent(p_org_id uuid,p_meeting_id uuid,p_booking_change boolean default false)
+returns boolean language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients; details jsonb;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found or m.meeting_type<>'client' or m.client_id is null or m.booking_uid is null
+    or m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null or m.company_sync_pending then return false; end if;
+  if not exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and m.created_at>=s.starts_at) then return false; end if;
+  select * into c from public.clients where id=m.client_id and org_id=m.org_id for update;
+  if not found or c.is_archived or exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and c.id=any(s.protected_client_ids))
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return false; end if;
+  select a.details into details from public.crm_baserow_booking_answers a where a.meeting_id=m.id and a.org_id=m.org_id;
+  insert into public.crm_baserow_booking_intents(meeting_id,org_id,client_id,company_name,company_phone,company_email,identifiers_issue,issue_code)
+    values(m.id,m.org_id,c.id,public.crm_baserow_booking_name(c.company_name),details->>'companyPhone',details->>'companyEmail',details->>'issue',
+      case when length(c.company_name)>300 or c.company_name ~ '[[:cntrl:]]' then 'invalid_company' else null end)
+    on conflict(meeting_id) do update set company_name=excluded.company_name,revision=crm_baserow_booking_intents.revision+1,
+      issue_code=excluded.issue_code,company_phone=excluded.company_phone,company_email=excluded.company_email,identifiers_issue=excluded.identifiers_issue,job_id=null,updated_at=statement_timestamp()
+    where crm_baserow_booking_intents.org_id=excluded.org_id and crm_baserow_booking_intents.client_id=excluded.client_id
+      -- A recovery scan must not replace an earlier meeting's Company answer
+      -- with another booking's value from the shared contact row.
+      and (p_booking_change or (select count(*) from public.crm_baserow_booking_intents saved where saved.client_id=c.id)<=1)
+      and (crm_baserow_booking_intents.company_name is distinct from excluded.company_name
+        or crm_baserow_booking_intents.issue_code is distinct from excluded.issue_code
+        or (crm_baserow_booking_intents.company_phone,crm_baserow_booking_intents.company_email,crm_baserow_booking_intents.identifiers_issue)
+          is distinct from (excluded.company_phone,excluded.company_email,excluded.identifiers_issue));
+  return true;
+end;
+$$;
+
+-- Called only inside the booking wrappers below, after the existing booking
+-- transaction has accepted the event. Stale UID/timestamp payloads cannot replace
+-- current answers. Invalid optional identifiers flag review without failing booking.
+create or replace function public.record_crm_baserow_booking_answers(p_org_id uuid,p_meeting_id uuid,p_booking_uid text,p_event_at timestamptz,p_details jsonb)
+returns void language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings; previous public.crm_baserow_booking_answers; value jsonb;
+begin
+  if p_details is null or p_details='{}'::jsonb or p_event_at is null then return; end if;
+  if jsonb_typeof(p_details)<>'object' or p_details-array['companyPhone','companyEmail','issue']<>'{}'::jsonb
+    or octet_length(p_details::text)>2000
+    or (p_details?'companyPhone' and (jsonb_typeof(p_details->'companyPhone') not in ('string','null') or length(p_details->>'companyPhone')>100))
+    or (p_details?'companyEmail' and (jsonb_typeof(p_details->'companyEmail') not in ('string','null') or length(p_details->>'companyEmail')>320))
+    or (p_details?'issue' and p_details->>'issue' is distinct from 'invalid_identifiers') then raise exception 'Invalid company identifiers.' using errcode='22023'; end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found or m.meeting_type<>'client' or m.booking_uid<>p_booking_uid or m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null
+    or m.calcom_last_event_at>p_event_at or exists(select 1 from public.clients c where c.id=m.client_id and c.org_id=m.org_id and c.company_booking_event_at>p_event_at) then return; end if;
+  select * into previous from public.crm_baserow_booking_answers where meeting_id=m.id for update;
+  if previous.meeting_id is not null and (previous.org_id<>m.org_id or previous.event_at>p_event_at) then return; end if;
+  value:=(coalesce(previous.details,'{}'::jsonb)-'issue')||p_details;
+  if previous.event_at=p_event_at and (previous.details||p_details) is distinct from previous.details then
+    value:=jsonb_build_object('companyPhone',null,'companyEmail',null,'issue','invalid_identifiers');
+  end if;
+  insert into public.crm_baserow_booking_answers(meeting_id,org_id,booking_uid,event_at,details)
+    values(m.id,m.org_id,p_booking_uid,p_event_at,value)
+    on conflict(meeting_id) do update set booking_uid=excluded.booking_uid,event_at=excluded.event_at,details=excluded.details,updated_at=now();
+  -- Preserve the accepted booking and raw answers even if the optional queue
+  -- capture is temporarily unavailable. Reconciliation reads these saved answers.
+  begin
+    perform public.capture_crm_baserow_booking_intent(m.org_id,m.id,true);
+  exception when others then null;
+  end;
+end;
+$$;
+
+create or replace function public.create_calcom_booking_with_company_details(
+  p_org_id uuid,p_booking_uid text,p_attendee_email text,p_attendee_name text,p_company text,p_event_at timestamptz,p_title text,
+  p_starts_at timestamptz,p_ends_at timestamptz,p_timezone text,p_notes text,p_team_id uuid,p_room_id text,p_details jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare result jsonb;
+begin
+  result:=public.create_calcom_booking(p_org_id,p_booking_uid,p_attendee_email,p_attendee_name,p_company,p_event_at,p_title,p_starts_at,p_ends_at,p_timezone,p_notes,p_team_id,p_room_id);
+  if result->>'outcome' in ('created','duplicate') then
+    perform public.record_crm_baserow_booking_answers(p_org_id,(result->>'meetingId')::uuid,p_booking_uid,p_event_at,p_details);
+  end if;
+  return result;
+end;
+$$;
+create or replace function public.apply_calcom_booking_change_with_company_details(
+  p_org_id uuid,p_event text,p_booking_uid text,p_previous_uid text,p_starts_at timestamptz,p_ends_at timestamptz,p_company text,p_event_at timestamptz,p_timezone text,p_details jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_catalog as $$
+declare result jsonb;
+begin
+  result:=public.apply_calcom_booking_change(p_org_id,p_event,p_booking_uid,p_previous_uid,p_starts_at,p_ends_at,p_company,p_event_at,p_timezone);
+  if p_event='BOOKING_RESCHEDULED' and result->>'outcome' in ('applied','duplicate') then
+    perform public.record_crm_baserow_booking_answers(p_org_id,(result->>'meetingId')::uuid,p_booking_uid,p_event_at,p_details);
+  end if;
+  return result;
+end;
+$$;
+
+create or replace function public.prepare_crm_baserow_booking_work(p_org_id uuid,p_meeting_id uuid,p_source_id uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients; s public.crm_baserow_sources;
+  i public.crm_baserow_booking_intents; l public.crm_client_company_links; j public.crm_baserow_jobs;
+  company_revision bigint; fingerprint text; work_kind text;
+begin
+  if not public.capture_crm_baserow_booking_intent(p_org_id,p_meeting_id) then return null; end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id;
+  select * into c from public.clients where id=m.client_id and org_id=p_org_id;
+  select * into s from public.crm_baserow_sources where id=p_source_id and org_id=p_org_id for share;
+  if not found or not s.enabled or s.schema_hash is null or m.created_at<s.starts_at or c.id=any(s.protected_client_ids) then return null; end if;
+  select * into i from public.crm_baserow_booking_intents where meeting_id=m.id for update;
+  if i.issue_code is not null then return null; end if;
+  select * into j from public.crm_baserow_jobs where id=i.job_id;
+  if j.id is not null and j.source_id=s.id and j.expected_source_revision=s.revision and j.status<>'cancelled' then return j.id; end if;
+  insert into public.crm_client_company_links(client_id,org_id,source_id) values(c.id,c.org_id,s.id) on conflict(client_id) do nothing;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if l.source_id<>s.id then return null; end if;
+  if l.company_id is not null then
+    select revision into company_revision from public.crm_company_profiles where id=l.company_id and org_id=p_org_id and source_id=s.id;
+  end if;
+  work_kind:=case when l.company_id is null then 'match' else 'refresh' end;
+  fingerprint:=encode(sha256(convert_to(jsonb_build_array('booking-v2',m.id,i.revision,i.company_name,i.company_phone,i.company_email,i.identifiers_issue,s.revision,s.mapping_version,l.revision,company_revision,
+    case when j.status='cancelled' then j.id else null end)::text,'UTF8')),'hex');
+  insert into public.crm_baserow_jobs(org_id,source_id,client_id,company_id,meeting_id,kind,input_hash,
+    expected_source_revision,expected_link_revision,expected_company_revision,booking_intent_revision,input)
+    values(c.org_id,s.id,c.id,l.company_id,m.id,work_kind,fingerprint,s.revision,l.revision,company_revision,i.revision,
+      (jsonb_build_object('companyName',i.company_name)||jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'identifiersIssue',i.identifiers_issue)))) on conflict(org_id,source_id,target_key,kind,input_hash) do nothing;
+  select * into j from public.crm_baserow_jobs where org_id=p_org_id and source_id=s.id and input_hash=fingerprint
+    and meeting_id=m.id and kind=work_kind;
+  update public.crm_baserow_booking_intents set job_id=j.id where meeting_id=m.id;
+  return j.id;
+end;
+$$;
+
+create or replace function public.crm_baserow_job_current(j public.crm_baserow_jobs)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.crm_baserow_sources s
+    join public.clients c on c.id=j.client_id and c.org_id=s.org_id
+    join public.crm_client_company_links l on l.client_id=c.id and l.org_id=s.org_id and l.source_id=s.id
+    join public.meetings m on m.id=j.meeting_id and m.org_id=s.org_id and m.client_id=c.id
+    join public.crm_baserow_booking_intents i on i.meeting_id=m.id and i.org_id=s.org_id and i.client_id=c.id
+    where s.id=j.source_id and s.org_id=j.org_id and s.enabled and s.revision=j.expected_source_revision
+      and l.revision=j.expected_link_revision and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and m.meeting_type='client' and m.booking_uid is not null and m.created_at>=s.starts_at
+      and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null and not m.company_sync_pending
+      and i.revision=j.booking_intent_revision and i.job_id=j.id
+      and (public.crm_baserow_company_name_key(i.company_name)=public.crm_baserow_company_name_key(c.company_name)
+        or exists(select 1 from public.crm_baserow_booking_intents saved where saved.org_id=j.org_id and saved.client_id=j.client_id
+          and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(i.company_name)))
+      and j.input=(jsonb_build_object('companyName',i.company_name)||jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'identifiersIssue',i.identifiers_issue)))
+      and (j.company_id is null or (l.company_id=j.company_id and exists(select 1 from public.crm_company_profiles p
+        where p.id=j.company_id and p.org_id=s.org_id and p.source_id=s.id and p.revision=j.expected_company_revision))))
+$$;
+
+revoke all on function public.record_crm_baserow_booking_answers(uuid,uuid,text,timestamptz,jsonb),
+ public.create_calcom_booking_with_company_details(uuid,text,text,text,text,timestamptz,text,timestamptz,timestamptz,text,text,uuid,text,jsonb),
+ public.apply_calcom_booking_change_with_company_details(uuid,text,text,text,timestamptz,timestamptz,text,timestamptz,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.create_calcom_booking_with_company_details(uuid,text,text,text,text,timestamptz,text,timestamptz,timestamptz,text,text,uuid,text,jsonb),
+ public.apply_calcom_booking_change_with_company_details(uuid,text,text,text,timestamptz,timestamptz,text,timestamptz,text,jsonb) to service_role;
+-- Version extractive sentence selection to invalidate older excerpt caches.
+create or replace function public.crm_profile_input_hash(p public.crm_company_profiles)
+returns text language sql immutable set search_path=pg_catalog as $$
+  select encode(sha256(convert_to(jsonb_build_array('source-summary-v2',p.source_row_id,p.mapping_version,p.imported_prepared_summary,p.imported_about_text,p.imported_website_url)::text,'UTF8')),'hex')
+$$;
+
+create or replace function public.queue_crm_company_profile(p_client_id uuid,p_actor uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients;s public.crm_baserow_sources;l public.crm_client_company_links;p public.crm_company_profiles;
+  m public.meetings;previous public.crm_baserow_jobs;fingerprint text;new_id uuid;
+begin
+  select * into c from public.clients where id=p_client_id for update;
+  if not found then return null;end if;
+  select * into l from public.crm_client_company_links where client_id=c.id;
+  select * into s from public.crm_baserow_sources where id=l.source_id and org_id=c.org_id for share;
+  if s.id is null or not s.enabled or not s.profiles_enabled or c.is_archived or c.id=any(s.protected_client_ids)
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return null;end if;
+  if p_actor is not null and not public.crm_baserow_actor_can_manage(p_actor,c.id) then raise exception 'Client access required.' using errcode='42501';end if;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if l.company_id is null or l.booking_review_required then return null;end if;
+  if p_actor is null then
+    select * into m from public.meetings where org_id=c.org_id and client_id=c.id and meeting_type='client' and booking_uid is not null
+      and created_at>=s.starts_at and status in ('scheduled','waiting','in_progress') and ended_at is null order by created_at desc,id limit 1;
+    if m.id is null then return null;end if;
+  end if;
+  select * into p from public.crm_company_profiles where id=l.company_id and org_id=c.org_id for update;
+  select * into previous from public.crm_baserow_jobs where org_id=c.org_id and source_id=s.id and company_id=p.id and kind='profile'
+    order by created_at desc,id desc limit 1;
+  if previous.id is not null and previous.status in ('pending','retry','processing') and public.crm_profile_job_current(previous) then return previous.id;end if;
+  if previous.created_at>now()-interval '10 seconds' and p_actor is not null then raise exception 'Wait briefly before refreshing the profile.' using errcode='PT409';end if;
+  update public.crm_company_profiles set profile_status='pending',profile_attempted_at=now(),profile_error_code=null where id=p.id returning * into p;
+  fingerprint:=encode(sha256(convert_to(jsonb_build_array('profile-v1',c.id,s.revision,l.revision,p.revision,p_actor,previous.id)::text,'UTF8')),'hex');
+  insert into public.crm_baserow_jobs(org_id,source_id,client_id,company_id,meeting_id,kind,input_hash,expected_source_revision,expected_link_revision,expected_company_revision,input,requested_by)
+    values(c.org_id,s.id,c.id,p.id,m.id,'profile',fingerprint,s.revision,l.revision,p.revision,jsonb_build_object('profileVersion','source-summary-v2'),p_actor) returning id into new_id;
+  return new_id;
+end;
+$$;
+
+create or replace function public.finish_crm_company_profile(p_org_id uuid,p_job_id uuid,p_lease_id uuid,p_status text,p_result jsonb default null,p_error text default null,p_retry_seconds integer default 60,p_reused boolean default false)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare j public.crm_baserow_jobs;p public.crm_company_profiles;final_status text;url text;retrieved timestamptz;
+begin
+  if p_status is null or p_status not in ('current','unavailable','failed','retry') or p_reused is null or p_retry_seconds is null or p_retry_seconds not between 1 and 3600
+    or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') then raise exception 'Invalid profile result.' using errcode='22023';end if;
+  j:=public.lock_crm_baserow_job(p_org_id,p_job_id);
+  if j.id is null or j.status<>'processing' or j.lease_id is distinct from p_lease_id or j.lease_until<=now() then return 'lease_lost';end if;
+  if not public.crm_profile_job_current(j) then
+    update public.crm_baserow_jobs set status='cancelled',error_code='stale_state',lease_id=null,lease_until=null where id=j.id;return 'cancelled';end if;
+  select * into p from public.crm_company_profiles where id=j.company_id for update;
+  final_status:=case when p_status='retry' and j.attempts<8 then 'retry' when p_status='retry' then 'failed' when p_status='current' then 'completed' else 'failed' end;
+  if p_status='current' then
+    if p_result is null or jsonb_typeof(p_result)<>'object' or p_result-array['summary','sourceKind','sourceUrl','sourceUrls','contentHash','generatorVersion','excerptKind','extracts']<>'{}'::jsonb
+      or jsonb_typeof(p_result->'summary') is distinct from 'string' or length(p_result->>'summary') not between 120 and 1600
+      or coalesce(p_result->>'sourceKind','') not in ('baserow','website') or coalesce(p_result->>'excerptKind','') not in ('prepared_summary','source_excerpt')
+      or coalesce(p_result->>'generatorVersion','')<>'source-summary-v2' or coalesce(p_result->>'contentHash','') !~ '^[a-f0-9]{64}$'
+      or jsonb_typeof(p_result->'sourceUrls') is distinct from 'array' or jsonb_array_length(p_result->'sourceUrls')>3
+      or jsonb_typeof(p_result->'extracts') is distinct from 'array' or jsonb_array_length(p_result->'extracts') not between 1 and 3
+      or octet_length(p_result::text)>60000 then raise exception 'Invalid sourced profile.' using errcode='22023';end if;
+    if p_result->>'sourceKind'='website' and (coalesce(p_result->>'sourceUrl','') !~ '^https://[^/@?#]+/[^?#]*$'
+      or not (p_result->'sourceUrls') @> jsonb_build_array(p_result->>'sourceUrl')) then raise exception 'Invalid website provenance.' using errcode='22023';end if;
+    if p_result->>'sourceKind'='baserow' and ((p_result->>'sourceUrl') is not null or p_result->'sourceUrls'<>'[]'::jsonb) then raise exception 'Invalid source provenance.' using errcode='22023';end if;
+    for url in select jsonb_array_elements_text(p_result->'sourceUrls') loop
+      if url !~ '^https://[^/@?#]+/[^?#]*$' or length(url)>2048 then raise exception 'Invalid source URL.' using errcode='22023';end if;end loop;
+    if p_reused then
+      select created_at into retrieved from public.crm_company_profile_cache where company_id=p.id and input_hash=public.crm_profile_input_hash(p) and result=p_result and expires_at>now();
+      if retrieved is null then raise exception 'Cached profile expired or changed.' using errcode='PT409';end if;
+    else
+      retrieved:=now();
+      insert into public.crm_company_profile_cache(company_id,org_id,source_id,input_hash,result,expires_at)
+        values(p.id,p.org_id,p.source_id,public.crm_profile_input_hash(p),p_result,now()+interval '7 days')
+        on conflict(company_id) do update set input_hash=excluded.input_hash,result=excluded.result,expires_at=excluded.expires_at,created_at=now();
+    end if;
+    update public.crm_company_profiles set profile_summary=p_result->>'summary',profile_source_url=p_result->>'sourceUrl',profile_source_urls=p_result->'sourceUrls',
+      profile_source_kind=p_result->>'sourceKind',profile_content_hash=p_result->>'contentHash',profile_generator_version=p_result->>'generatorVersion',
+      profile_excerpt_kind=p_result->>'excerptKind',profile_status='current',profile_attempted_at=now(),profile_retrieved_at=retrieved,profile_error_code=null where id=p.id;
+  elsif final_status='failed' then
+    update public.crm_company_profiles set profile_status=case when p_status='unavailable' then 'unavailable' else 'failed' end,profile_attempted_at=now(),profile_error_code=p_error where id=p.id;
+  end if;
+  update public.crm_baserow_jobs set status=final_status,error_code=p_error,lease_id=null,lease_until=null,
+    next_attempt_at=case when final_status='retry' then now()+make_interval(secs=>p_retry_seconds) else next_attempt_at end where id=j.id;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata) values(j.org_id,j.requested_by,'crm.company_profile_finished','client',j.client_id,
+    jsonb_build_object('jobId',j.id,'status',final_status,'errorCode',p_error,'sourceKind',p_result->>'sourceKind','generatorVersion','source-summary-v2'));
+  return final_status;
+end;
+$$;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261031000100_baserow_production_dispatch.sql
+-- =============================================================================
+
+-- Module 13: bounded production dispatch and sanitized service-only monitoring.
+-- Apply after 20261030000300. No source activation, backfill or schedule.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+create table if not exists public.crm_baserow_dispatches (
+  request_id bigint primary key,
+  worker text not null check(worker in ('baserow-enrichment','baserow-profiles')),
+  dispatched_at timestamptz not null default now()
+);
+create index if not exists crm_baserow_dispatches_time on public.crm_baserow_dispatches(dispatched_at);
+alter table public.crm_baserow_dispatches enable row level security;
+revoke all on public.crm_baserow_dispatches from public,anon,authenticated,service_role;
+grant select on public.crm_baserow_dispatches to service_role;
+
+create or replace function public.dispatch_crm_baserow_workers()
+returns jsonb language plpgsql security definer set search_path=pg_catalog set lock_timeout='1s' as $$
+declare s public.crm_baserow_sources; origin text; secret text; target_worker text; dispatch_id bigint; queued integer:=0;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('robots-helper-baserow-dispatch',0)) then
+    return jsonb_build_object('status','busy','queued',0);
+  end if;
+  select * into s from public.crm_baserow_sources where org_id='8ec2d578-6aa6-4b2f-8525-d8fa80703d6d'::uuid
+    and instance_origin='https://baserow-robotshelper.freeddns.org' and database_id=263 and company_table_id=847;
+  if not found or not s.enabled then return jsonb_build_object('status','disabled','queued',0); end if;
+  if s.starts_at is null or s.schema_hash is null or s.mapping_version<>1 then
+    raise exception 'Company source configuration is invalid.' using errcode='22023';
+  end if;
+  select decrypted_secret into strict origin from vault.decrypted_secrets where name='baserow_worker_origin';
+  select decrypted_secret into strict secret from vault.decrypted_secrets where name='baserow_cron_secret';
+  if origin is distinct from 'https://robots-helper-two.vercel.app' or secret is null
+    or length(secret)<32 or secret ~ '[[:space:]]' then
+    raise exception 'Company worker dispatch configuration is invalid.' using errcode='22023';
+  end if;
+  foreach target_worker in array array['baserow-enrichment','baserow-profiles'] loop
+    if target_worker='baserow-profiles' and not s.profiles_enabled then continue; end if;
+    -- A previous HTTP call gets time to complete before another is queued.
+    -- Row/job leases independently protect publication if a provider is slow.
+    if exists(select 1 from public.crm_baserow_dispatches d
+      where d.worker=target_worker and d.dispatched_at>clock_timestamp()-interval '90 seconds'
+        and not exists(select 1 from net._http_response r where r.id=d.request_id)) then continue; end if;
+    dispatch_id:=net.http_post(url:=origin||'/api/cron/'||target_worker,
+      headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||secret),
+      body:='{}'::jsonb,timeout_milliseconds:=55000);
+    insert into public.crm_baserow_dispatches(request_id,worker) values(dispatch_id,target_worker);
+    queued:=queued+1;
+  end loop;
+  -- Only this integration's old receipts, bounded to avoid an unbounded prune.
+  delete from public.crm_baserow_dispatches where request_id in (
+    select d.request_id from public.crm_baserow_dispatches d
+    where d.dispatched_at<clock_timestamp()-interval '7 days' order by d.dispatched_at limit 1000);
+  return jsonb_build_object('status',case when queued=0 then 'busy' else 'queued' end,'queued',queued);
+exception when no_data_found or too_many_rows then
+  raise exception 'Configure exactly one company worker origin and secret in Vault.' using errcode='22023';
+end;
+$$;
+
+create or replace function public.read_crm_baserow_dispatch_health()
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare item record; payload jsonb; worker_status text; claimed integer; state text; output jsonb:='[]';
+begin
+  for item in select d.request_id,d.worker,d.dispatched_at,r.status_code,r.timed_out,r.content,
+    r.id is not null as response_found,exists(select 1 from net.http_request_queue q where q.id=d.request_id) as queued
+    from public.crm_baserow_dispatches d left join net._http_response r on r.id=d.request_id
+    order by d.dispatched_at desc,d.request_id desc limit 20
+  loop
+    payload:=null;worker_status:=null;claimed:=null;
+    begin payload:=item.content::jsonb; exception when invalid_text_representation then payload:=null; end;
+    if jsonb_typeof(payload)='object' and payload->>'status' in
+      ('idle','disabled','completed','review_required','retry','failed','cancelled','lease_lost') and payload->>'claimed' in ('0','1') then
+      if ((payload->>'status' in ('idle','disabled'))=(payload->>'claimed'='0')) then
+        worker_status:=payload->>'status';claimed:=(payload->>'claimed')::integer;
+      end if;
+    end if;
+    state:=case when item.timed_out then 'timeout'
+      when item.response_found and item.status_code=200 and worker_status is not null then
+        case when worker_status='retry' then 'retry_pending' when worker_status in ('idle','completed') then 'completed' else worker_status end
+      when item.response_found then 'failed' when item.queued then 'queued'
+      when item.dispatched_at>clock_timestamp()-interval '2 minutes' then 'awaiting_response' else 'response_unavailable' end;
+    output:=output||jsonb_build_array(jsonb_build_object('requestId',item.request_id,'worker',item.worker,
+      'dispatchedAt',item.dispatched_at,'httpStatus',item.status_code,'state',state,'workerStatus',worker_status,'claimed',claimed));
+  end loop;
+  return output;
+end;
+$$;
+
+create or replace function public.read_crm_baserow_schedule_state()
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
+declare job record; latest record;
+begin
+  if to_regclass('cron.job') is null then return jsonb_build_object('configured',false); end if;
+  select jobid,active,schedule into job from cron.job where jobname='robots-helper-baserow';
+  if not found then return jsonb_build_object('configured',false); end if;
+  select status,start_time,end_time into latest from cron.job_run_details where jobid=job.jobid order by start_time desc limit 1;
+  return jsonb_build_object('configured',true,'active',job.active,'schedule',job.schedule,
+    'lastRunStatus',latest.status,'lastRunStartedAt',latest.start_time,'lastRunEndedAt',latest.end_time);
+end;
+$$;
+revoke all on function public.dispatch_crm_baserow_workers(),public.read_crm_baserow_dispatch_health(),public.read_crm_baserow_schedule_state() from public,anon,authenticated;
+grant execute on function public.dispatch_crm_baserow_workers(),public.read_crm_baserow_dispatch_health(),public.read_crm_baserow_schedule_state() to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261105000100_baserow_company_phone_city_policy.sql
+-- =============================================================================
+
+-- Module 13 final review: separate optional company location and phone/city policy.
+-- Compatible additive storage; does not activate, backfill, rematch or switch sources.
+-- Apply with the compatible application release; new jobs carry an explicit policy.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+create or replace function public.crm_baserow_identifiers_valid(p jsonb)
+returns boolean language plpgsql immutable set search_path=pg_catalog as $$
+declare key text;item jsonb;max_length integer;
+begin
+ if p is null or jsonb_typeof(p)<>'object' or octet_length(p::text)>3000 or p-array['companyPhone','companyEmail','companyCity','companyRegion','companyCountry','issues','issue']<>'{}'::jsonb then return false;end if;
+ foreach key in array array['companyPhone','companyEmail','companyCity','companyRegion','companyCountry'] loop
+  if p?key then
+   item:=p->key;max_length:=case key when 'companyPhone' then 100 when 'companyEmail' then 320 when 'companyCountry' then 2 else 300 end;
+   if jsonb_typeof(item) not in ('null','string') or length(p->>key)>max_length or p->>key ~ '[[:cntrl:]]' then return false;end if;
+   if key='companyCountry' and p->>key is not null and p->>key !~ '^[A-Z]{2}$' then return false;end if;
+  end if;
+ end loop;
+ if p?'issue' and p->>'issue' is distinct from 'invalid_identifiers' then return false;end if;
+ if p?'issues' then
+  if jsonb_typeof(p->'issues')<>'object' or (p->'issues')-array['companyPhone','companyEmail','companyCity','companyRegion','companyCountry']<>'{}'::jsonb then return false;end if;
+  for key,item in select * from jsonb_each(p->'issues') loop
+   if not (p?key) or jsonb_typeof(item)<>'string' or item#>>'{}' not in ('invalid','conflicting') then return false;end if;
+  end loop;
+ end if;
+ return true;
+end;
+$$;
+alter table public.crm_baserow_booking_intents add column if not exists company_city text check(length(company_city)<=300),
+ add column if not exists company_region text check(length(company_region)<=300),
+ add column if not exists company_country text check(company_country ~ '^[A-Z]{2}$'),
+ add column if not exists identifier_issues jsonb not null default '{}'::jsonb check(jsonb_typeof(identifier_issues)='object');
+alter table public.crm_baserow_manual_requests add column if not exists verification_input jsonb;
+alter table public.crm_baserow_sources add column if not exists matching_policy text not null default 'legacy-name-phone-email-v1'
+ check(matching_policy in ('legacy-name-phone-email-v1','company-name-phone-city-v1'));
+-- Leave the existing policy active until compatible code and release checks pass.
+-- Expand the method check; historical values and rows are preserved.
+alter table public.crm_client_company_links drop constraint crm_client_company_links_match_method_check;
+alter table public.crm_client_company_links add constraint crm_client_company_links_match_method_check
+ check(match_method in ('unique_name','company_phone','company_email','company_phone_city','manual'));
+
+create or replace function public.crm_baserow_policy_input(i public.crm_baserow_booking_intents)
+returns jsonb language sql immutable set search_path=pg_catalog as $$
+ select jsonb_build_object('companyName',i.company_name,'policyVersion','company-name-phone-city-v1')||
+ jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'companyCity',i.company_city,
+ 'companyRegion',i.company_region,'companyCountry',i.company_country,'identifiersIssue',i.identifiers_issue))||
+ case when i.identifier_issues='{}'::jsonb then '{}'::jsonb else jsonb_build_object('identifierIssues',i.identifier_issues) end
+$$;
+
+
+create or replace function public.capture_crm_baserow_booking_intent(p_org_id uuid,p_meeting_id uuid,p_booking_change boolean default false)
+returns boolean language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients; details jsonb;
+begin
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+  if not found or m.meeting_type<>'client' or m.client_id is null or m.booking_uid is null
+    or m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null or m.company_sync_pending then return false; end if;
+  if not exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and m.created_at>=s.starts_at) then return false; end if;
+  select * into c from public.clients where id=m.client_id and org_id=m.org_id for update;
+  if not found or c.is_archived or exists(select 1 from public.crm_baserow_sources s where s.org_id=m.org_id and s.enabled and c.id=any(s.protected_client_ids))
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return false; end if;
+  select a.details into details from public.crm_baserow_booking_answers a where a.meeting_id=m.id and a.org_id=m.org_id;
+  insert into public.crm_baserow_booking_intents(meeting_id,org_id,client_id,company_name,company_phone,company_email,company_city,company_region,company_country,identifier_issues,identifiers_issue,issue_code)
+    values(m.id,m.org_id,c.id,public.crm_baserow_booking_name(c.company_name),details->>'companyPhone',details->>'companyEmail',details->>'companyCity',details->>'companyRegion',details->>'companyCountry',coalesce(details->'issues','{}'::jsonb),details->>'issue',
+      case when length(c.company_name)>300 or c.company_name ~ '[[:cntrl:]]' then 'invalid_company' else null end)
+    on conflict(meeting_id) do update set company_name=excluded.company_name,revision=crm_baserow_booking_intents.revision+1,
+      issue_code=excluded.issue_code,company_phone=excluded.company_phone,company_email=excluded.company_email,company_city=excluded.company_city,company_region=excluded.company_region,company_country=excluded.company_country,identifier_issues=excluded.identifier_issues,identifiers_issue=excluded.identifiers_issue,job_id=null,updated_at=statement_timestamp()
+    where crm_baserow_booking_intents.org_id=excluded.org_id and crm_baserow_booking_intents.client_id=excluded.client_id
+      -- A recovery scan must not replace an earlier meeting's Company answer
+      -- with another booking's value from the shared contact row.
+      and (p_booking_change or (select count(*) from public.crm_baserow_booking_intents saved where saved.client_id=c.id)<=1)
+      and (crm_baserow_booking_intents.company_name is distinct from excluded.company_name
+        or crm_baserow_booking_intents.issue_code is distinct from excluded.issue_code
+        or (crm_baserow_booking_intents.company_phone,crm_baserow_booking_intents.company_email,crm_baserow_booking_intents.company_city,crm_baserow_booking_intents.company_region,crm_baserow_booking_intents.company_country,crm_baserow_booking_intents.identifier_issues,crm_baserow_booking_intents.identifiers_issue)
+          is distinct from (excluded.company_phone,excluded.company_email,excluded.company_city,excluded.company_region,excluded.company_country,excluded.identifier_issues,excluded.identifiers_issue));
+  return true;
+end;
+$$;
+
+create or replace function public.record_crm_baserow_booking_answers(p_org_id uuid,p_meeting_id uuid,p_booking_uid text,p_event_at timestamptz,p_details jsonb)
+returns void language plpgsql security definer set search_path=public,pg_catalog as $$
+declare m public.meetings;previous public.crm_baserow_booking_answers;value jsonb;issues jsonb;key text;
+begin
+ if p_details is null or p_details='{}'::jsonb or p_event_at is null then return;end if;
+ if not public.crm_baserow_identifiers_valid(p_details) then raise exception 'Invalid company identifiers.' using errcode='22023';end if;
+ select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id for update;
+ if not found or m.meeting_type<>'client' or m.booking_uid<>p_booking_uid or m.status not in ('scheduled','waiting','in_progress') or m.ended_at is not null
+  or m.calcom_last_event_at>p_event_at or exists(select 1 from public.clients c where c.id=m.client_id and c.org_id=m.org_id and c.company_booking_event_at>p_event_at) then return;end if;
+ select * into previous from public.crm_baserow_booking_answers where meeting_id=m.id for update;
+ if previous.meeting_id is not null and (previous.org_id<>m.org_id or previous.event_at>p_event_at) then return;end if;
+ value:=(coalesce(previous.details,'{}'::jsonb)-'issue'-'issues')||(p_details-'issues');issues:=coalesce(previous.details->'issues','{}'::jsonb);
+ foreach key in array array['companyPhone','companyEmail','companyCity','companyRegion','companyCountry'] loop
+  if p_details?key then
+   issues:=issues-key;
+   if previous.event_at=p_event_at and previous.details->key is distinct from p_details->key then
+    value:=value||jsonb_build_object(key,null);issues:=issues||jsonb_build_object(key,'conflicting');
+   elsif (p_details->'issues')?key then issues:=issues||jsonb_build_object(key,p_details#>>array['issues',key]);end if;
+  end if;
+ end loop;
+ if issues<>'{}'::jsonb then value:=value||jsonb_build_object('issues',issues);end if;
+ -- Retain old global-invalid state until a company phone/location answer is corrected.
+ if previous.details->>'issue'='invalid_identifiers' and not (p_details?|array['companyPhone','companyCity','companyRegion','companyCountry']) then value:=value||jsonb_build_object('issue','invalid_identifiers');end if;
+ insert into public.crm_baserow_booking_answers(meeting_id,org_id,booking_uid,event_at,details) values(m.id,m.org_id,p_booking_uid,p_event_at,value)
+  on conflict(meeting_id) do update set booking_uid=excluded.booking_uid,event_at=excluded.event_at,details=excluded.details,updated_at=now();
+ begin perform public.capture_crm_baserow_booking_intent(m.org_id,m.id,true);exception when others then null;end;
+end;
+$$;
+
+
+create or replace function public.prepare_crm_baserow_booking_work(p_org_id uuid,p_meeting_id uuid,p_source_id uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare m public.meetings; c public.clients; s public.crm_baserow_sources;
+  i public.crm_baserow_booking_intents; l public.crm_client_company_links; j public.crm_baserow_jobs;
+  company_revision bigint; fingerprint text; work_kind text;
+begin
+  if not public.capture_crm_baserow_booking_intent(p_org_id,p_meeting_id) then return null; end if;
+  select * into m from public.meetings where id=p_meeting_id and org_id=p_org_id;
+  select * into c from public.clients where id=m.client_id and org_id=p_org_id;
+  select * into s from public.crm_baserow_sources where id=p_source_id and org_id=p_org_id for share;
+  if not found or not s.enabled or s.schema_hash is null or m.created_at<s.starts_at or c.id=any(s.protected_client_ids) then return null; end if;
+  select * into i from public.crm_baserow_booking_intents where meeting_id=m.id for update;
+  if i.issue_code is not null then return null; end if;
+  select * into j from public.crm_baserow_jobs where id=i.job_id;
+  if j.id is not null and j.source_id=s.id and j.expected_source_revision=s.revision and j.status<>'cancelled' then return j.id; end if;
+  insert into public.crm_client_company_links(client_id,org_id,source_id) values(c.id,c.org_id,s.id) on conflict(client_id) do nothing;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if l.source_id<>s.id then return null; end if;
+  if l.company_id is not null then
+    select revision into company_revision from public.crm_company_profiles where id=l.company_id and org_id=p_org_id and source_id=s.id;
+  end if;
+  work_kind:=case when l.company_id is null then 'match' else 'refresh' end;
+  fingerprint:=encode(sha256(convert_to(jsonb_build_array(s.matching_policy,m.id,i.revision,i.company_name,i.company_phone,i.company_email,i.company_city,i.company_region,i.company_country,i.identifier_issues,i.identifiers_issue,s.revision,s.mapping_version,l.revision,company_revision,
+    case when j.status='cancelled' then j.id else null end)::text,'UTF8')),'hex');
+  insert into public.crm_baserow_jobs(org_id,source_id,client_id,company_id,meeting_id,kind,input_hash,
+    expected_source_revision,expected_link_revision,expected_company_revision,booking_intent_revision,input)
+    values(c.org_id,s.id,c.id,l.company_id,m.id,work_kind,fingerprint,s.revision,l.revision,company_revision,i.revision,
+      (case when s.matching_policy='company-name-phone-city-v1' then public.crm_baserow_policy_input(i) else (jsonb_build_object('companyName',i.company_name)||jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'identifiersIssue',i.identifiers_issue))) end)) on conflict(org_id,source_id,target_key,kind,input_hash) do nothing;
+  select * into j from public.crm_baserow_jobs where org_id=p_org_id and source_id=s.id and input_hash=fingerprint
+    and meeting_id=m.id and kind=work_kind;
+  update public.crm_baserow_booking_intents set job_id=j.id where meeting_id=m.id;
+  return j.id;
+end;
+$$;
+
+create or replace function public.crm_baserow_job_current(j public.crm_baserow_jobs)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.crm_baserow_sources s
+    join public.clients c on c.id=j.client_id and c.org_id=s.org_id
+    join public.crm_client_company_links l on l.client_id=c.id and l.org_id=s.org_id and l.source_id=s.id
+    join public.meetings m on m.id=j.meeting_id and m.org_id=s.org_id and m.client_id=c.id
+    join public.crm_baserow_booking_intents i on i.meeting_id=m.id and i.org_id=s.org_id and i.client_id=c.id
+    where s.id=j.source_id and s.org_id=j.org_id and s.enabled and s.revision=j.expected_source_revision
+      and l.revision=j.expected_link_revision and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and m.meeting_type='client' and m.booking_uid is not null and m.created_at>=s.starts_at
+      and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null and not m.company_sync_pending
+      and i.revision=j.booking_intent_revision and i.job_id=j.id
+      and (public.crm_baserow_company_name_key(i.company_name)=public.crm_baserow_company_name_key(c.company_name)
+        or exists(select 1 from public.crm_baserow_booking_intents saved where saved.org_id=j.org_id and saved.client_id=j.client_id
+          and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(i.company_name)))
+      and ((j.input->>'policyVersion'='company-name-phone-city-v1' and j.input=public.crm_baserow_policy_input(i)) or (not (j.input?'policyVersion') and j.input=(jsonb_build_object('companyName',i.company_name)||jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'identifiersIssue',i.identifiers_issue)))))
+      and (j.company_id is null or (l.company_id=j.company_id and exists(select 1 from public.crm_company_profiles p
+        where p.id=j.company_id and p.org_id=s.org_id and p.source_id=s.id and p.revision=j.expected_company_revision))))
+$$;
+
+create or replace function public.finish_crm_baserow_job(p_org_id uuid,p_job_id uuid,p_lease_id uuid,p_outcome text,
+  p_result jsonb default null,p_error text default null,p_retry_seconds integer default 60)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare j public.crm_baserow_jobs; l public.crm_client_company_links; profile public.crm_company_profiles;
+  s public.crm_baserow_sources; candidate_ids bigint[]; method text; final_status text;
+begin
+  if p_outcome is null or p_outcome not in ('linked','not_matched','review_required','retry','failed')
+    or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') or p_retry_seconds is null or p_retry_seconds not between 1 and 3600 then
+    raise exception 'Invalid enrichment outcome.' using errcode='22023'; end if;
+  j:=public.lock_crm_baserow_job(p_org_id,p_job_id);
+  if j.id is null or j.status<>'processing' or j.lease_id is distinct from p_lease_id or j.lease_until<=now() then return 'lease_lost'; end if;
+  if not public.crm_baserow_job_current(j) then
+    update public.crm_baserow_jobs set status='cancelled',error_code='stale_state',lease_id=null,lease_until=null where id=j.id;
+    return 'cancelled';
+  end if;
+  select * into l from public.crm_client_company_links where client_id=j.client_id;
+  select * into s from public.crm_baserow_sources where id=j.source_id;
+  if p_outcome='linked' and public.crm_baserow_job_company_conflict(j) then
+    p_outcome:='review_required';p_error:='company_changed';p_result:=jsonb_build_object('candidateIds',
+      case when j.company_id is null then '[]'::jsonb else jsonb_build_array((select source_row_id from public.crm_company_profiles where id=j.company_id)) end);
+  end if;
+  final_status:=case p_outcome when 'linked' then 'completed' when 'not_matched' then 'completed'
+    when 'retry' then case when j.attempts<8 then 'retry' else 'failed' end else p_outcome end;
+  if p_outcome='linked' then
+    if not public.crm_baserow_import_valid(p_result->'import') or p_result-array['import','method']<>'{}'::jsonb then
+      raise exception 'Invalid mapped import.' using errcode='22023'; end if;
+    method:=p_result->>'method';
+    if method is null or method not in ('unique_name','company_phone','company_email','company_phone_city','manual')
+      or (j.kind='match' and method='manual')
+      or (j.kind='match' and j.input->>'policyVersion'='company-name-phone-city-v1' and (method not in ('company_phone','company_phone_city') or coalesce(j.input->>'companyPhone','')='' or coalesce(j.input->'identifierIssues','{}'::jsonb)-'companyEmail'<>'{}'::jsonb or (method='company_phone_city' and coalesce(j.input->>'companyCity','')=''))) or (j.kind='refresh' and method is distinct from l.match_method)
+      or (p_result#>>'{import,mappingVersion}')::integer<>s.mapping_version then raise exception 'Invalid import method/version.' using errcode='22023'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||j.source_id||':'||(p_result#>>'{import,rowId}'),0));
+    select * into profile from public.crm_company_profiles where org_id=j.org_id and source_id=j.source_id
+      and source_row_id=(p_result#>>'{import,rowId}')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_result#>>'{import,observedRevision}')::bigint or
+      (j.company_id is not null and profile.id is distinct from j.company_id) then
+      update public.crm_baserow_jobs set status='cancelled',error_code='company_changed',lease_id=null,lease_until=null where id=j.id;
+      return 'cancelled';
+    end if;
+    if profile.id is null then
+      insert into public.crm_company_profiles(org_id,source_id,source_row_id,imported_company_name)
+        values(j.org_id,j.source_id,(p_result#>>'{import,rowId}')::bigint,p_result#>>'{import,name}') returning * into profile;
+    end if;
+    update public.crm_company_profiles set imported_company_name=p_result#>>'{import,name}',imported_company_phone=p_result#>>'{import,phone}',
+      imported_research_email=p_result#>>'{import,researchEmail}',imported_owner_first_name=p_result#>>'{import,ownerFirstName}',
+      imported_owner_last_name=p_result#>>'{import,ownerLastName}',imported_city=p_result#>>'{import,city}',imported_region=p_result#>>'{import,region}',
+      imported_country=p_result#>>'{import,country}',imported_website_url=p_result#>>'{import,website}',imported_website_domain=p_result#>>'{import,domain}',
+      imported_industry=p_result#>>'{import,industry}',imported_sub_industry=p_result#>>'{import,subIndustry}',
+      imported_prepared_summary=p_result#>>'{import,preparedSummary}',imported_contacts=p_result#>'{import,contacts}',
+      imported_outreach=p_result#>'{import,outreach}',imported_activities=p_result#>'{import,activities}',imported_extra=p_result#>'{import,extra}',
+      source_content_hash=p_result#>>'{import,contentHash}',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=method,
+      candidate_row_ids='{}',booking_review_required=false,match_input_hash=j.input_hash,linked_at=coalesce(linked_at,now()) where client_id=j.client_id;
+  elsif p_outcome in ('not_matched','review_required') then
+    if j.company_id is not null and not (j.kind='refresh' and p_outcome='review_required' and p_error='company_changed') then
+      raise exception 'Established source identity cannot be replaced automatically.' using errcode='PT409'; end if;
+    if p_result is null or jsonb_typeof(p_result->'candidateIds') is distinct from 'array'
+      or jsonb_array_length(p_result->'candidateIds')>100 or p_result-array['candidateIds']<>'{}'::jsonb
+      or exists(select 1 from jsonb_array_elements_text(p_result->'candidateIds') v where v !~ '^[1-9][0-9]{0,14}$') then raise exception 'Invalid candidates.' using errcode='22023'; end if;
+    select coalesce(array_agg(value::bigint),'{}') into candidate_ids from jsonb_array_elements_text(p_result->'candidateIds');
+    if p_outcome='not_matched' and cardinality(candidate_ids)>0 then raise exception 'Invalid no-match result.' using errcode='22023'; end if;
+    if j.company_id is not null then
+      -- A contact can book for another company. Keep the established company,
+      -- imported history and corrections until an authorized explicit selection.
+      update public.crm_client_company_links set booking_review_required=true,candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    else
+      update public.crm_client_company_links set match_status=p_outcome,candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    end if;
+  elsif final_status='failed' then
+    if j.company_id is null then update public.crm_client_company_links set match_status='failed',match_input_hash=j.input_hash where client_id=j.client_id;
+    else update public.crm_company_profiles set sync_status=case when p_error='source_missing' then 'source_missing' when p_error='schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=j.company_id; end if;
+  end if;
+  update public.crm_baserow_jobs set status=final_status,lease_id=null,lease_until=null,error_code=p_error,
+    next_attempt_at=case when final_status='retry' then now()+make_interval(secs=>p_retry_seconds) else next_attempt_at end where id=j.id;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(j.org_id,null,'crm.baserow_job_finished','client',j.client_id,
+      jsonb_build_object('jobId',j.id,'meetingId',j.meeting_id,'status',final_status,'method',method,'errorCode',p_error));
+  return final_status;
+end;
+$$;
+
+create or replace function public.begin_crm_baserow_manual(p_client_id uuid,p_kind text,p_expected_revision bigint)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles;
+begin
+  if auth.uid() is null or not public.can_manage_client_pipeline(p_client_id) then raise exception 'Client management access required.' using errcode='42501'; end if;
+  if p_kind is null or p_kind not in ('search','select','refresh') or p_expected_revision is null or p_expected_revision<0 then raise exception 'Invalid request.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  if not public.can_manage_client_pipeline(c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if (select count(*) from public.crm_baserow_sources where org_id=c.org_id and enabled)<>1 then raise exception 'Source configuration unavailable.' using errcode='PT409'; end if;
+  select * into s from public.crm_baserow_sources where org_id=c.org_id and enabled for share;
+  if c.is_archived or c.id=any(s.protected_client_ids) or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then
+    raise exception 'Client requires owner review.' using errcode='PT409'; end if;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if coalesce(l.revision,0)<>p_expected_revision or (l.source_id is not null and l.source_id<>s.id) then raise exception 'Company details changed; reload first.' using errcode='PT409'; end if;
+  if p_kind='refresh' and l.company_id is null then raise exception 'Select a company first.' using errcode='PT409'; end if;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id for update;
+  if r.token is not null and not r.consumed and r.expires_at>now() then raise exception 'Another company request is running.' using errcode='PT409'; end if;
+  if r.requested_at>now()-interval '2 seconds' then raise exception 'Wait briefly before retrying.' using errcode='PT409'; end if;
+  if l.company_id is not null then select * into profile from public.crm_company_profiles where id=l.company_id; end if;
+  insert into public.crm_baserow_manual_requests(client_id,org_id,actor_id,source_id,token,kind,source_revision,link_revision,company_id,company_revision,source_row_id,expires_at)
+    values(c.id,c.org_id,auth.uid(),s.id,gen_random_uuid(),p_kind,s.revision,coalesce(l.revision,0),l.company_id,profile.revision,profile.source_row_id,now()+interval '90 seconds')
+    on conflict(client_id) do update set actor_id=excluded.actor_id,source_id=excluded.source_id,token=excluded.token,kind=excluded.kind,
+      source_revision=excluded.source_revision,link_revision=excluded.link_revision,company_id=excluded.company_id,
+      company_revision=excluded.company_revision,source_row_id=excluded.source_row_id,expires_at=excluded.expires_at,requested_at=now(),consumed=false,verification_input=null returning * into r;
+  return jsonb_build_object('token',r.token,'orgId',c.org_id,'revision',r.link_revision,'sourceId',s.id,'sourceRevision',s.revision,
+    'companyId',l.company_id,'companyRevision',profile.revision,'rowId',profile.source_row_id,'method',l.match_method,
+    'origin',s.instance_origin,'databaseId',s.database_id,'tableId',s.company_table_id,'mappingVersion',s.mapping_version,'schemaHash',s.schema_hash);
+end;
+$$;
+
+create or replace function public.finish_crm_baserow_manual(p_client_id uuid,p_token uuid,p_import jsonb default null,p_replace boolean default false,p_error text default null)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles; result_revision bigint;
+begin
+  if p_replace is null or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') then raise exception 'Invalid result.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id;
+  if r.token is distinct from p_token or r.consumed or r.expires_at<=now() then return 'expired'; end if;
+  select * into s from public.crm_baserow_sources where id=r.source_id and org_id=c.org_id for share;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if not public.crm_baserow_actor_can_manage(r.actor_id,c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if not s.enabled or s.revision<>r.source_revision or coalesce(l.revision,0)<>r.link_revision or c.is_archived or c.id=any(s.protected_client_ids)
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return 'stale'; end if;
+  if r.company_id is not null and not exists(select 1 from public.crm_company_profiles where id=r.company_id and org_id=c.org_id and revision=r.company_revision) then return 'stale'; end if;
+  if p_import is not null then
+    if r.kind='search' or not public.crm_baserow_import_valid(p_import) or (p_import->>'mappingVersion')::integer<>s.mapping_version then raise exception 'Invalid mapped result.' using errcode='22023'; end if;
+    if r.kind='refresh' and (p_import->>'rowId')::bigint<>r.source_row_id then raise exception 'Refresh cannot replace company.' using errcode='PT409'; end if;
+    if r.kind='select' and r.source_row_id is not null and (p_import->>'rowId')::bigint<>r.source_row_id and not p_replace then raise exception 'Confirm company replacement.' using errcode='PT409'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||s.id||':'||(p_import->>'rowId'),0));
+    select * into profile from public.crm_company_profiles where org_id=c.org_id and source_id=s.id and source_row_id=(p_import->>'rowId')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_import->>'observedRevision')::bigint then return 'stale'; end if;
+    if profile.id is null then insert into public.crm_company_profiles(org_id,source_id,source_row_id,imported_company_name)
+      values(c.org_id,s.id,(p_import->>'rowId')::bigint,p_import->>'name') returning * into profile; end if;
+    update public.crm_company_profiles set imported_company_name=p_import->>'name',imported_company_phone=p_import->>'phone',
+      imported_research_email=p_import->>'researchEmail',imported_owner_first_name=p_import->>'ownerFirstName',imported_owner_last_name=p_import->>'ownerLastName',
+      imported_city=p_import->>'city',imported_region=p_import->>'region',imported_country=p_import->>'country',imported_website_url=p_import->>'website',
+      imported_website_domain=p_import->>'domain',imported_industry=p_import->>'industry',imported_sub_industry=p_import->>'subIndustry',
+      imported_prepared_summary=p_import->>'preparedSummary',imported_contacts=p_import->'contacts',imported_outreach=p_import->'outreach',
+      imported_activities=p_import->'activities',imported_extra=p_import->'extra',source_content_hash=p_import->>'contentHash',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    if l.client_id is null then
+      insert into public.crm_client_company_links(client_id,org_id,source_id,company_id,match_status,match_method,linked_at)
+        values(c.id,c.org_id,s.id,profile.id,'linked','manual',now()) returning revision into result_revision;
+    else
+      update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=case when r.kind='select' then 'manual' else match_method end,
+        booking_company_name=case when r.kind='select' then public.crm_baserow_booking_name(c.company_name) else booking_company_name end,
+        booking_review_required=case when r.kind='select' then false else booking_review_required end,
+        candidate_row_ids='{}',linked_at=case when r.kind='select' then now() else coalesce(linked_at,now()) end where client_id=c.id returning revision into result_revision;
+    end if;
+  elsif p_error is not null and r.kind='refresh' and r.company_id is not null then
+    update public.crm_company_profiles set sync_status=case p_error when 'source_missing' then 'source_missing' when 'schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=r.company_id;
+  end if;
+  update public.crm_baserow_manual_requests set consumed=true where client_id=c.id and token=p_token;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(c.org_id,r.actor_id,'crm.baserow_manual_'||r.kind,'client',c.id,
+      jsonb_build_object('status',case when p_error is null then 'completed' else 'failed' end,'rowId',profile.source_row_id,
+        'previousRowId',r.source_row_id,'linkRevision',result_revision,'errorCode',p_error,'verification',r.verification_input));
+  return case when p_error is null then 'completed' else 'failed' end;
+end;
+$$;
+
+create or replace function public.read_crm_baserow_company_answers(p_client_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=public,pg_catalog as $$
+declare c public.clients;latest record;
+begin
+ if not public.can_use_crm_baserow_controls(p_client_id) then raise exception 'Client management access required.' using errcode='42501';end if;
+ select * into c from public.clients where id=p_client_id;
+ select a.details,i.company_name into latest from public.crm_baserow_booking_answers a join public.meetings m on m.id=a.meeting_id and m.org_id=a.org_id
+  left join public.crm_baserow_booking_intents i on i.meeting_id=m.id and i.org_id=m.org_id
+  where m.client_id=c.id and m.org_id=c.org_id order by a.event_at desc,a.meeting_id desc limit 1;
+ if not found or public.crm_baserow_company_name_key(latest.company_name) is distinct from public.crm_baserow_company_name_key(c.company_name) then return '{}'::jsonb;end if;
+ return coalesce(latest.details,'{}'::jsonb)-'companyEmail';
+end;
+$$;
+create or replace function public.begin_crm_baserow_verified_manual(p_client_id uuid,p_kind text,p_expected_revision bigint,p_input jsonb)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare receipt jsonb;
+begin
+ if p_input is null or jsonb_typeof(p_input)<>'object' or p_input->>'policyVersion' is distinct from 'company-name-phone-city-v1'
+  or coalesce(p_input->>'selectionMode','') not in ('automatic','explicit','refresh')
+  or jsonb_typeof(p_input->'companyName') is distinct from 'string' or length(p_input->>'companyName') not between 1 and 300
+  or p_input->>'companyName' ~ '[[:cntrl:]]' or not public.crm_baserow_identifiers_valid(p_input-array['companyName','policyVersion','selectionMode']) then
+  raise exception 'Invalid company verification input.' using errcode='22023';end if;
+ receipt:=public.begin_crm_baserow_manual(p_client_id,p_kind,p_expected_revision);
+ update public.crm_baserow_manual_requests set verification_input=p_input where client_id=p_client_id and token=(receipt->>'token')::uuid and actor_id=auth.uid();
+ return receipt;
+end;
+$$;
+revoke all on function public.crm_baserow_identifiers_valid(jsonb),public.crm_baserow_policy_input(public.crm_baserow_booking_intents),
+ public.read_crm_baserow_company_answers(uuid),public.begin_crm_baserow_verified_manual(uuid,text,bigint,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.read_crm_baserow_company_answers(uuid),public.begin_crm_baserow_verified_manual(uuid,text,bigint,jsonb) to authenticated;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261106000100_baserow_staging_table_coverage.sql
+-- =============================================================================
+
+-- Module 13 staging table coverage. Prepared only; NOT applied online.
+-- Compatible with the current app while coverage_version=1. No source switch,
+-- provider writes, scheduler changes, protected-client writes or historical rematch.
+-- Full reviewed function bodies below retain the existing actor/revision/lease guards.
+begin;
+set local lock_timeout='5s';set local statement_timeout='30s';
+alter table public.crm_baserow_sources add column coverage_version integer not null default 1 check(coverage_version in (1,2)),
+ add column coverage_schema_hash text check(coverage_schema_hash ~ '^[a-f0-9]{64}$');
+alter table public.crm_company_profiles add column source_table_id bigint not null default 847 check(source_table_id in (847,841));
+alter table public.crm_company_profiles drop constraint crm_company_profiles_org_id_source_id_source_row_id_key;
+alter table public.crm_company_profiles add constraint crm_company_profiles_source_ref_key unique(org_id,source_id,source_table_id,source_row_id);
+alter table public.crm_baserow_manual_requests add column source_table_id bigint not null default 847 check(source_table_id in (847,841));
+alter table public.crm_baserow_jobs add column coverage_version integer not null default 1 check(coverage_version in (1,2));
+create or replace function public.crm_baserow_refs_valid(p jsonb) returns boolean language sql immutable set search_path=pg_catalog as $$
+ select case when p is null or jsonb_typeof(p)<>'array' then false else jsonb_array_length(p)<=100 and not exists(
+ select 1 from jsonb_array_elements(p) r where jsonb_typeof(r)<>'object' or r-array['tableId','rowId']<>'{}'::jsonb or not r?&array['tableId','rowId']
+ or jsonb_typeof(r->'tableId') is distinct from 'number' or r->>'tableId' not in ('847','841') or jsonb_typeof(r->'rowId') is distinct from 'number' or r->>'rowId' !~ '^[1-9][0-9]{0,14}$') end
+$$;
+alter table public.crm_client_company_links add column candidate_refs jsonb not null default '[]'::jsonb check(public.crm_baserow_refs_valid(candidate_refs));
+create or replace function public.stamp_crm_baserow_coverage() returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin select coverage_version into strict new.coverage_version from public.crm_baserow_sources where id=new.source_id and org_id=new.org_id;return new;end;$$;
+create trigger crm_baserow_job_coverage before insert on public.crm_baserow_jobs for each row execute function public.stamp_crm_baserow_coverage();
+create or replace function public.read_crm_baserow_company_revision_ref(p_org_id uuid,p_source_id uuid,p_table_id bigint,p_row_id bigint)
+returns bigint language sql stable security definer set search_path=pg_catalog as $$
+ select coalesce((select revision from public.crm_company_profiles where org_id=p_org_id and source_id=p_source_id and source_table_id=p_table_id and source_row_id=p_row_id),0)
+$$;
+revoke all on function public.stamp_crm_baserow_coverage(),public.read_crm_baserow_company_revision_ref(uuid,uuid,bigint,bigint) from public,anon,authenticated;
+grant execute on function public.read_crm_baserow_company_revision_ref(uuid,uuid,bigint,bigint) to service_role;
+revoke all on function public.crm_baserow_refs_valid(jsonb) from public,anon,authenticated;
+grant execute on function public.crm_baserow_refs_valid(jsonb) to service_role;
+
+create or replace function public.guard_crm_baserow_identity()
+returns trigger language plpgsql security definer set search_path=public,pg_catalog as $$
+begin
+  if tg_table_name='crm_baserow_sources' then
+    if (new.id,new.org_id,new.instance_origin,new.database_id,new.company_table_id,new.created_at)
+      is distinct from (old.id,old.org_id,old.instance_origin,old.database_id,old.company_table_id,old.created_at)
+      or new.mapping_version<old.mapping_version
+      or (new.schema_hash is distinct from old.schema_hash and new.mapping_version<=old.mapping_version) then
+      raise exception 'Source identity is immutable; review a new binding.' using errcode='PT409';
+    end if;
+  else
+    if (new.id,new.org_id,new.source_id,new.source_table_id,new.source_row_id,new.created_at) is distinct from (old.id,old.org_id,old.source_id,old.source_table_id,old.source_row_id,old.created_at) then
+      raise exception 'Company source identity is immutable.' using errcode='PT409';
+    end if;
+    if new.sync_status in ('failed','source_missing','schema_changed') and
+      (to_jsonb(new)-array['sync_status','sync_error_code','sync_attempted_at','revision','updated_at',
+        'profile_summary','profile_source_url','profile_source_kind','profile_content_hash','profile_generator_version',
+        'profile_status','profile_attempted_at','profile_retrieved_at','profile_error_code']) is distinct from
+      (to_jsonb(old)-array['sync_status','sync_error_code','sync_attempted_at','revision','updated_at',
+        'profile_summary','profile_source_url','profile_source_kind','profile_content_hash','profile_generator_version',
+        'profile_status','profile_attempted_at','profile_retrieved_at','profile_error_code']) then
+      raise exception 'Failed synchronization must preserve the last good import.' using errcode='PT409';
+    end if;
+    if new.profile_status in ('failed','unavailable') and
+      (new.profile_summary,new.profile_source_url,new.profile_source_kind,new.profile_content_hash,new.profile_generator_version,new.profile_retrieved_at)
+      is distinct from (old.profile_summary,old.profile_source_url,old.profile_source_kind,old.profile_content_hash,old.profile_generator_version,old.profile_retrieved_at) then
+      raise exception 'Failed profile retrieval must preserve the last good profile.' using errcode='PT409';
+    end if;
+  end if;
+  new.revision:=old.revision+1; new.updated_at:=statement_timestamp(); return new;
+end;
+$$;
+
+create or replace function public.crm_baserow_import_valid(p jsonb)
+returns boolean language plpgsql immutable set search_path=public,pg_catalog as $$
+declare key text; item jsonb; field record; allowed text[];
+begin
+  if p is null or jsonb_typeof(p)<>'object' then return false; end if;
+  for key in select jsonb_object_keys(p) loop
+    if key not in ('tableId','rowId','observedRevision','mappingVersion','contentHash','name','phone','researchEmail','ownerFirstName','ownerLastName',
+      'city','region','country','website','domain','industry','subIndustry','preparedSummary','contacts','outreach','activities','extra') then return false; end if;
+  end loop;
+  if p?'tableId' and (jsonb_typeof(p->'tableId') is distinct from 'number' or p->>'tableId' not in ('847','841')) then return false;end if;
+  if coalesce(p->>'tableId','847')<>'847' and (p->'phone'<>'null'::jsonb or p->'city'<>'null'::jsonb or p->'region'<>'null'::jsonb or p->'country'<>'null'::jsonb or p->'ownerFirstName'<>'null'::jsonb or p->'ownerLastName'<>'null'::jsonb or p->'contacts'<>'[]'::jsonb or p->'outreach'<>'[]'::jsonb or p->'activities'<>'[]'::jsonb) then return false;end if;
+  if jsonb_typeof(p->'rowId') is distinct from 'number' or (p->>'rowId') !~ '^[1-9][0-9]{0,14}$'
+    or jsonb_typeof(p->'observedRevision') is distinct from 'number' or (p->>'observedRevision') !~ '^[0-9]{1,15}$'
+    or jsonb_typeof(p->'mappingVersion') is distinct from 'number' or (p->>'mappingVersion') !~ '^[1-9][0-9]{0,8}$'
+    or coalesce(p->>'contentHash','') !~ '^[a-f0-9]{64}$'
+    or jsonb_typeof(p->'name') is distinct from 'string' or length(btrim(p->>'name')) not between 1 and 300
+    or (p->>'name') ~ '[[:cntrl:]]' then return false; end if;
+  foreach key in array array['phone','researchEmail','ownerFirstName','ownerLastName','city','region','country','website','domain','industry','subIndustry','preparedSummary'] loop
+    if not p?key or jsonb_typeof(p->key) not in ('null','string') or length(p->>key)>(case key when 'preparedSummary' then 20000 when 'website' then 2048 when 'researchEmail' then 320 when 'phone' then 100 when 'country' then 100 else 300 end) then return false; end if;
+  end loop;
+  foreach key in array array['contacts','outreach','activities'] loop
+    if jsonb_typeof(p->key) is distinct from 'array' or jsonb_array_length(p->key)>1000 then return false; end if;
+    allowed:=case key when 'contacts' then array['field_8246','field_8249','field_8250','field_8251','field_8252','field_8254','field_8258','field_8324','field_8325']
+      when 'outreach' then array['field_8212','field_8213','field_8220','field_8236','field_8241','field_8245','field_8327','field_8329','field_8330','field_8490','field_8492']
+      else array['field_8204','field_8202','field_8205','field_8206','field_8207','field_8240'] end;
+    for item in select value from jsonb_array_elements(p->key) loop
+      if jsonb_typeof(item)<>'object' or (item->>'id') !~ '^[1-9][0-9]{0,14}$'
+        or not item ?& array['id','companyRowIds','fields'] or item-array['id','companyRowIds','fields']<>'{}'::jsonb
+        or jsonb_typeof(item->'companyRowIds') is distinct from 'array' or not (item->'companyRowIds') @> jsonb_build_array((p->>'rowId')::bigint)
+        or jsonb_typeof(item->'fields') is distinct from 'object' then return false; end if;
+      if jsonb_array_length(item->'companyRowIds')>1000 or exists(select 1 from jsonb_array_elements_text(item->'companyRowIds') v where v !~ '^[1-9][0-9]{0,14}$')
+        or (item->'fields')-allowed<>'{}'::jsonb or not (item->'fields') ?& allowed then return false; end if;
+      for field in select * from jsonb_each(item->'fields') loop
+        if field.key in ('field_8258','field_8220','field_8236','field_8245','field_8327','field_8207') then
+          if jsonb_typeof(field.value)<>'array' or jsonb_array_length(field.value)>1000
+            or exists(select 1 from jsonb_array_elements_text(field.value) v where v !~ '^[1-9][0-9]{0,14}$') then return false; end if;
+        elsif field.key='field_8324' then
+          if jsonb_typeof(field.value)<>'boolean' then return false; end if;
+        elsif jsonb_typeof(field.value) not in ('null','string') or length(field.value#>>'{}')>20000 then return false;
+        end if;
+      end loop;
+    end loop;
+  end loop;
+  if jsonb_typeof(p->'extra') is distinct from 'object' or (p->'extra')-array['researchNotes','personalization','sourceContact','sourceLocationHint','evidence','evidenceTruncated']<>'{}'::jsonb then return false; end if;
+  for item in select value from jsonb_each((p->'extra')-array['sourceContact','evidence','evidenceTruncated']) loop
+    if jsonb_typeof(item) not in ('null','string') or length(item#>>'{}')>20000 then return false; end if;
+  end loop;
+  if p->'extra'?'sourceLocationHint' and (jsonb_typeof(p#>'{extra,sourceLocationHint}') not in ('string','null') or length(p#>>'{extra,sourceLocationHint}')>300) then return false;end if;
+  if p->'extra'?'sourceContact' then
+    item:=p#>'{extra,sourceContact}';
+    if jsonb_typeof(item)<>'object' or item-array['firstName','lastName','title','email','phone']<>'{}'::jsonb or not item?&array['firstName','lastName','title','email','phone'] then return false;end if;
+    for field in select * from jsonb_each(item) loop
+      if jsonb_typeof(field.value) not in ('string','null') or length(field.value#>>'{}')>(case field.key when 'email' then 320 when 'phone' then 100 else 300 end) then return false;end if;
+    end loop;
+  end if;
+  if p->'extra'?'evidenceTruncated' and jsonb_typeof(p#>'{extra,evidenceTruncated}')<>'boolean' then return false;end if;
+  if p->'extra'?'evidence' then
+    if jsonb_typeof(p#>'{extra,evidence}')<>'array' or jsonb_array_length(p#>'{extra,evidence}')>100 then return false;end if;
+    for item in select value from jsonb_array_elements(p#>'{extra,evidence}') loop
+      if jsonb_typeof(item)<>'object' or item-array['tableId','rowId','kind','title','summary','status','date','url']<>'{}'::jsonb or not item?&array['tableId','rowId','kind','title','summary','status','date','url'] then return false;end if;
+      if jsonb_typeof(item->'tableId') is distinct from 'number' or item->>'tableId' not in ('848','851','854') or jsonb_typeof(item->'rowId') is distinct from 'number' or item->>'rowId' !~ '^[1-9][0-9]{0,14}$' or item->>'kind' is distinct from (case item->>'tableId' when '848' then 'service' when '851' then 'opportunity' when '854' then 'reply' end) then return false;end if;
+      foreach key in array array['title','summary','status','date','url'] loop
+        if jsonb_typeof(item->key) not in ('string','null') or length(item->>key)>(case key when 'summary' then 1000 when 'date' then 100 when 'url' then 2048 else 300 end) then return false;end if;
+      end loop;
+    end loop;
+  end if;
+  return true;
+end;
+$$;
+
+create or replace function public.read_crm_baserow_company_revision(p_org_id uuid,p_source_id uuid,p_row_id bigint)
+returns bigint language sql stable security definer set search_path=public,pg_catalog as $$
+  select coalesce((select revision from public.crm_company_profiles where org_id=p_org_id and source_id=p_source_id and source_table_id=847 and source_row_id=p_row_id),0)
+$$;
+
+create or replace function public.claim_crm_baserow_job(p_org_id uuid,p_source_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record; j public.crm_baserow_jobs;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('crm-baserow-claim:'||p_org_id||':'||p_source_id,0)) then return null; end if;
+  for item in select id from public.crm_baserow_jobs where org_id=p_org_id and source_id=p_source_id
+    and ((status in ('pending','retry') and next_attempt_at<=now()) or (status='processing' and lease_until<=now()))
+    order by next_attempt_at,created_at,id limit 10
+  loop
+    j:=public.lock_crm_baserow_job(p_org_id,item.id);
+    if not ((j.status in ('pending','retry') and j.next_attempt_at<=now()) or (j.status='processing' and j.lease_until<=now())) then continue; end if;
+    if not public.crm_baserow_job_current(j) or j.attempts>=8 then
+      update public.crm_baserow_jobs set status=case when j.attempts>=8 then 'failed' else 'cancelled' end,
+        error_code=case when j.attempts>=8 then 'attempt_limit' else 'stale_state' end,lease_id=null,lease_until=null where id=j.id;
+      continue;
+    end if;
+    update public.crm_baserow_jobs set status='processing',lease_id=gen_random_uuid(),lease_until=now()+interval '90 seconds',
+      attempts=attempts+1,error_code=null where id=j.id returning * into j;
+    return to_jsonb(j)||jsonb_build_object('stored_match_method',(select match_method from public.crm_client_company_links where client_id=j.client_id),
+      'accepted_company_name',(select booking_company_name from public.crm_client_company_links where client_id=j.client_id),
+      'contact_company_conflict',public.crm_baserow_job_company_conflict(j),
+      'contact_email',(select email from public.clients where id=j.client_id and org_id=j.org_id),'source_table_id',coalesce((select source_table_id from public.crm_company_profiles where id=j.company_id),847),'source_row_id',(select source_row_id from public.crm_company_profiles where id=j.company_id));
+  end loop;
+  return null;
+end;
+$$;
+
+create or replace function public.crm_baserow_job_current(j public.crm_baserow_jobs)
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
+  select exists(select 1 from public.crm_baserow_sources s
+    join public.clients c on c.id=j.client_id and c.org_id=s.org_id
+    join public.crm_client_company_links l on l.client_id=c.id and l.org_id=s.org_id and l.source_id=s.id
+    join public.meetings m on m.id=j.meeting_id and m.org_id=s.org_id and m.client_id=c.id
+    join public.crm_baserow_booking_intents i on i.meeting_id=m.id and i.org_id=s.org_id and i.client_id=c.id
+    where s.id=j.source_id and s.org_id=j.org_id and s.enabled and s.revision=j.expected_source_revision and s.coverage_version=j.coverage_version
+      and l.revision=j.expected_link_revision and not c.is_archived and not c.id=any(s.protected_client_ids)
+      and (select count(*) from public.clients x where x.org_id=c.org_id and lower(btrim(x.email))=lower(btrim(c.email)))<=1
+      and m.meeting_type='client' and m.booking_uid is not null and m.created_at>=s.starts_at
+      and m.status in ('scheduled','waiting','in_progress') and m.ended_at is null and not m.company_sync_pending
+      and i.revision=j.booking_intent_revision and i.job_id=j.id
+      and (public.crm_baserow_company_name_key(i.company_name)=public.crm_baserow_company_name_key(c.company_name)
+        or exists(select 1 from public.crm_baserow_booking_intents saved where saved.org_id=j.org_id and saved.client_id=j.client_id
+          and public.crm_baserow_company_name_key(saved.company_name)<>public.crm_baserow_company_name_key(i.company_name)))
+      and ((j.input->>'policyVersion'='company-name-phone-city-v1' and j.input=public.crm_baserow_policy_input(i)) or (not (j.input?'policyVersion') and j.input=(jsonb_build_object('companyName',i.company_name)||jsonb_strip_nulls(jsonb_build_object('companyPhone',i.company_phone,'companyEmail',i.company_email,'identifiersIssue',i.identifiers_issue)))))
+      and (j.company_id is null or (l.company_id=j.company_id and exists(select 1 from public.crm_company_profiles p
+        where p.id=j.company_id and p.org_id=s.org_id and p.source_id=s.id and p.revision=j.expected_company_revision))))
+$$;
+
+create or replace function public.guard_crm_baserow_job_input()
+returns trigger language plpgsql set search_path=public,pg_catalog as $$
+begin
+  if (new.input,new.booking_intent_revision,new.coverage_version) is distinct from (old.input,old.booking_intent_revision,old.coverage_version) then
+    raise exception 'Enrichment input is immutable.' using errcode='PT409'; end if;
+  return new;
+end;
+$$;
+
+create or replace function public.finish_crm_baserow_job(p_org_id uuid,p_job_id uuid,p_lease_id uuid,p_outcome text,
+  p_result jsonb default null,p_error text default null,p_retry_seconds integer default 60)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare j public.crm_baserow_jobs; l public.crm_client_company_links; profile public.crm_company_profiles;
+  s public.crm_baserow_sources; candidate_ids bigint[]; method text; final_status text;
+begin
+  if p_outcome is null or p_outcome not in ('linked','not_matched','review_required','retry','failed')
+    or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') or p_retry_seconds is null or p_retry_seconds not between 1 and 3600 then
+    raise exception 'Invalid enrichment outcome.' using errcode='22023'; end if;
+  j:=public.lock_crm_baserow_job(p_org_id,p_job_id);
+  if j.id is null or j.status<>'processing' or j.lease_id is distinct from p_lease_id or j.lease_until<=now() then return 'lease_lost'; end if;
+  if not public.crm_baserow_job_current(j) then
+    update public.crm_baserow_jobs set status='cancelled',error_code='stale_state',lease_id=null,lease_until=null where id=j.id;
+    return 'cancelled';
+  end if;
+  select * into l from public.crm_client_company_links where client_id=j.client_id;
+  select * into s from public.crm_baserow_sources where id=j.source_id;
+  if p_outcome='linked' and public.crm_baserow_job_company_conflict(j) then
+    p_outcome:='review_required';p_error:='company_changed';p_result:=jsonb_build_object('candidateIds',
+      case when j.company_id is null then '[]'::jsonb else jsonb_build_array((select source_row_id from public.crm_company_profiles where id=j.company_id)) end);
+  end if;
+  final_status:=case p_outcome when 'linked' then 'completed' when 'not_matched' then 'completed'
+    when 'retry' then case when j.attempts<8 then 'retry' else 'failed' end else p_outcome end;
+  if p_outcome='linked' then
+    if not public.crm_baserow_import_valid(p_result->'import') or p_result-array['import','method']<>'{}'::jsonb then
+      raise exception 'Invalid mapped import.' using errcode='22023'; end if;
+    if (coalesce((p_result#>>'{import,tableId}')::bigint,847)<>847 and (s.coverage_version<>2 or j.coverage_version<>2)) then raise exception 'Staging coverage is inactive.' using errcode='PT409';end if;
+    if coalesce((p_result#>>'{import,tableId}')::bigint,847)<>847 and j.kind='match' then raise exception 'Lead business phone is not verified; select manually.' using errcode='PT409';end if;
+    method:=p_result->>'method';
+    if method is null or method not in ('unique_name','company_phone','company_email','company_phone_city','manual')
+      or (j.kind='match' and method='manual')
+      or (j.kind='match' and j.input->>'policyVersion'='company-name-phone-city-v1' and (method not in ('company_phone','company_phone_city') or coalesce(j.input->>'companyPhone','')='' or coalesce(j.input->'identifierIssues','{}'::jsonb)-'companyEmail'<>'{}'::jsonb or (method='company_phone_city' and coalesce(j.input->>'companyCity','')=''))) or (j.kind='refresh' and method is distinct from l.match_method)
+      or (p_result#>>'{import,mappingVersion}')::integer<>s.mapping_version then raise exception 'Invalid import method/version.' using errcode='22023'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||j.source_id||':'||coalesce((p_result#>>'{import,tableId}')::bigint,847)||':'||(p_result#>>'{import,rowId}'),0));
+    select * into profile from public.crm_company_profiles where org_id=j.org_id and source_id=j.source_id
+      and source_table_id=coalesce((p_result#>>'{import,tableId}')::bigint,847) and source_row_id=(p_result#>>'{import,rowId}')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_result#>>'{import,observedRevision}')::bigint or
+      (j.company_id is not null and profile.id is distinct from j.company_id) then
+      update public.crm_baserow_jobs set status='cancelled',error_code='company_changed',lease_id=null,lease_until=null where id=j.id;
+      return 'cancelled';
+    end if;
+    if profile.id is null then
+      insert into public.crm_company_profiles(org_id,source_id,source_table_id,source_row_id,imported_company_name)
+        values(j.org_id,j.source_id,coalesce((p_result#>>'{import,tableId}')::bigint,847),(p_result#>>'{import,rowId}')::bigint,p_result#>>'{import,name}') returning * into profile;
+    end if;
+    update public.crm_company_profiles set imported_company_name=p_result#>>'{import,name}',imported_company_phone=p_result#>>'{import,phone}',
+      imported_research_email=p_result#>>'{import,researchEmail}',imported_owner_first_name=p_result#>>'{import,ownerFirstName}',
+      imported_owner_last_name=p_result#>>'{import,ownerLastName}',imported_city=p_result#>>'{import,city}',imported_region=p_result#>>'{import,region}',
+      imported_country=p_result#>>'{import,country}',imported_website_url=p_result#>>'{import,website}',imported_website_domain=p_result#>>'{import,domain}',
+      imported_industry=p_result#>>'{import,industry}',imported_sub_industry=p_result#>>'{import,subIndustry}',
+      imported_prepared_summary=p_result#>>'{import,preparedSummary}',imported_contacts=p_result#>'{import,contacts}',
+      imported_outreach=p_result#>'{import,outreach}',imported_activities=p_result#>'{import,activities}',imported_extra=p_result#>'{import,extra}',
+      source_content_hash=p_result#>>'{import,contentHash}',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=method,
+      candidate_refs='[]',candidate_row_ids='{}',booking_review_required=false,match_input_hash=j.input_hash,linked_at=coalesce(linked_at,now()) where client_id=j.client_id;
+  elsif p_outcome in ('not_matched','review_required') then
+    if j.company_id is not null and not (j.kind='refresh' and p_outcome='review_required' and p_error='company_changed') then
+      raise exception 'Established source identity cannot be replaced automatically.' using errcode='PT409'; end if;
+    if p_result is null or jsonb_typeof(p_result->'candidateIds') is distinct from 'array'
+      or jsonb_array_length(p_result->'candidateIds')>100 or p_result-array['candidateIds','candidateRefs']<>'{}'::jsonb
+      or exists(select 1 from jsonb_array_elements_text(p_result->'candidateIds') v where v !~ '^[1-9][0-9]{0,14}$') then raise exception 'Invalid candidates.' using errcode='22023'; end if;
+    if p_result?'candidateRefs' and (j.coverage_version<>2 or not public.crm_baserow_refs_valid(p_result->'candidateRefs')) then raise exception 'Invalid source references.' using errcode='22023';end if;
+    select coalesce(array_agg(value::bigint),'{}') into candidate_ids from jsonb_array_elements_text(p_result->'candidateIds');
+    if p_outcome='not_matched' and cardinality(candidate_ids)>0 then raise exception 'Invalid no-match result.' using errcode='22023'; end if;
+    if j.company_id is not null then
+      -- A contact can book for another company. Keep the established company,
+      -- imported history and corrections until an authorized explicit selection.
+      update public.crm_client_company_links set booking_review_required=true,candidate_refs=coalesce(p_result->'candidateRefs','[]'::jsonb),candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    else
+      update public.crm_client_company_links set match_status=p_outcome,candidate_refs=coalesce(p_result->'candidateRefs','[]'::jsonb),candidate_row_ids=candidate_ids,match_input_hash=j.input_hash where client_id=j.client_id;
+    end if;
+  elsif final_status='failed' then
+    if j.company_id is null then update public.crm_client_company_links set match_status='failed',match_input_hash=j.input_hash where client_id=j.client_id;
+    else update public.crm_company_profiles set sync_status=case when p_error='source_missing' then 'source_missing' when p_error='schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=j.company_id; end if;
+  end if;
+  update public.crm_baserow_jobs set status=final_status,lease_id=null,lease_until=null,error_code=p_error,
+    next_attempt_at=case when final_status='retry' then now()+make_interval(secs=>p_retry_seconds) else next_attempt_at end where id=j.id;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(j.org_id,null,'crm.baserow_job_finished','client',j.client_id,
+      jsonb_build_object('jobId',j.id,'meetingId',j.meeting_id,'status',final_status,'method',method,'errorCode',p_error,'tableId',profile.source_table_id,'rowId',profile.source_row_id));
+  return final_status;
+end;
+$$;
+
+create or replace function public.begin_crm_baserow_manual(p_client_id uuid,p_kind text,p_expected_revision bigint)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles;
+begin
+  if auth.uid() is null or not public.can_manage_client_pipeline(p_client_id) then raise exception 'Client management access required.' using errcode='42501'; end if;
+  if p_kind is null or p_kind not in ('search','select','refresh') or p_expected_revision is null or p_expected_revision<0 then raise exception 'Invalid request.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  if not public.can_manage_client_pipeline(c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if (select count(*) from public.crm_baserow_sources where org_id=c.org_id and enabled)<>1 then raise exception 'Source configuration unavailable.' using errcode='PT409'; end if;
+  select * into s from public.crm_baserow_sources where org_id=c.org_id and enabled for share;
+  if c.is_archived or c.id=any(s.protected_client_ids) or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then
+    raise exception 'Client requires owner review.' using errcode='PT409'; end if;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if coalesce(l.revision,0)<>p_expected_revision or (l.source_id is not null and l.source_id<>s.id) then raise exception 'Company details changed; reload first.' using errcode='PT409'; end if;
+  if p_kind='refresh' and l.company_id is null then raise exception 'Select a company first.' using errcode='PT409'; end if;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id for update;
+  if r.token is not null and not r.consumed and r.expires_at>now() then raise exception 'Another company request is running.' using errcode='PT409'; end if;
+  if r.requested_at>now()-interval '2 seconds' then raise exception 'Wait briefly before retrying.' using errcode='PT409'; end if;
+  if l.company_id is not null then select * into profile from public.crm_company_profiles where id=l.company_id; end if;
+  insert into public.crm_baserow_manual_requests(client_id,org_id,actor_id,source_id,token,kind,source_revision,link_revision,company_id,company_revision,source_table_id,source_row_id,expires_at)
+    values(c.id,c.org_id,auth.uid(),s.id,gen_random_uuid(),p_kind,s.revision,coalesce(l.revision,0),l.company_id,profile.revision,coalesce(profile.source_table_id,847),profile.source_row_id,now()+interval '90 seconds')
+    on conflict(client_id) do update set actor_id=excluded.actor_id,source_id=excluded.source_id,token=excluded.token,kind=excluded.kind,
+      source_revision=excluded.source_revision,link_revision=excluded.link_revision,company_id=excluded.company_id,
+      company_revision=excluded.company_revision,source_table_id=excluded.source_table_id,source_row_id=excluded.source_row_id,expires_at=excluded.expires_at,requested_at=now(),consumed=false,verification_input=null returning * into r;
+  return jsonb_build_object('token',r.token,'orgId',c.org_id,'revision',r.link_revision,'sourceId',s.id,'sourceRevision',s.revision,
+    'companyId',l.company_id,'companyRevision',profile.revision,'rowId',profile.source_row_id,'method',l.match_method,
+    'coverageVersion',s.coverage_version,'coverageSchemaHash',s.coverage_schema_hash,'rowTableId',coalesce(profile.source_table_id,847),'origin',s.instance_origin,'databaseId',s.database_id,'tableId',s.company_table_id,'mappingVersion',s.mapping_version,'schemaHash',s.schema_hash);
+end;
+$$;
+
+create or replace function public.finish_crm_baserow_manual(p_client_id uuid,p_token uuid,p_import jsonb default null,p_replace boolean default false,p_error text default null)
+returns text language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare c public.clients; s public.crm_baserow_sources; l public.crm_client_company_links;
+  r public.crm_baserow_manual_requests; profile public.crm_company_profiles; result_revision bigint;
+begin
+  if p_replace is null or (p_error is not null and p_error !~ '^[a-z0-9_]{1,64}$') then raise exception 'Invalid result.' using errcode='22023'; end if;
+  select * into c from public.clients where id=p_client_id for update;
+  select * into r from public.crm_baserow_manual_requests where client_id=c.id;
+  if r.token is distinct from p_token or r.consumed or r.expires_at<=now() then return 'expired'; end if;
+  select * into s from public.crm_baserow_sources where id=r.source_id and org_id=c.org_id for share;
+  select * into l from public.crm_client_company_links where client_id=c.id for update;
+  if not public.crm_baserow_actor_can_manage(r.actor_id,c.id) then raise exception 'Client access changed.' using errcode='42501'; end if;
+  if not s.enabled or s.revision<>r.source_revision or coalesce(l.revision,0)<>r.link_revision or c.is_archived or c.id=any(s.protected_client_ids)
+    or (select count(*) from public.clients where org_id=c.org_id and lower(btrim(email))=lower(btrim(c.email)))>1 then return 'stale'; end if;
+  if r.company_id is not null and not exists(select 1 from public.crm_company_profiles where id=r.company_id and org_id=c.org_id and revision=r.company_revision) then return 'stale'; end if;
+  if p_import is not null then
+    if r.kind='search' or not public.crm_baserow_import_valid(p_import) or (p_import->>'mappingVersion')::integer<>s.mapping_version then raise exception 'Invalid mapped result.' using errcode='22023'; end if;
+    if coalesce((p_import->>'tableId')::bigint,847)<>847 and s.coverage_version<>2 then raise exception 'Staging coverage is inactive.' using errcode='PT409';end if;
+    if coalesce((p_import->>'tableId')::bigint,847)<>847 and r.verification_input->>'selectionMode'='automatic' then raise exception 'Lead business phone is not verified; select manually.' using errcode='PT409';end if;
+    if r.kind='refresh' and ((p_import->>'rowId')::bigint<>r.source_row_id or coalesce((p_import->>'tableId')::bigint,847)<>r.source_table_id) then raise exception 'Refresh cannot replace company.' using errcode='PT409'; end if;
+    if r.kind='select' and r.source_row_id is not null and ((p_import->>'rowId')::bigint<>r.source_row_id or coalesce((p_import->>'tableId')::bigint,847)<>r.source_table_id) and not p_replace then raise exception 'Confirm company replacement.' using errcode='PT409'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('crm-company:'||s.id||':'||coalesce((p_import->>'tableId')::bigint,847)||':'||(p_import->>'rowId'),0));
+    select * into profile from public.crm_company_profiles where org_id=c.org_id and source_id=s.id and source_table_id=coalesce((p_import->>'tableId')::bigint,847) and source_row_id=(p_import->>'rowId')::bigint for update;
+    if coalesce(profile.revision,0)<>(p_import->>'observedRevision')::bigint then return 'stale'; end if;
+    if profile.id is null then insert into public.crm_company_profiles(org_id,source_id,source_table_id,source_row_id,imported_company_name)
+      values(c.org_id,s.id,coalesce((p_import->>'tableId')::bigint,847),(p_import->>'rowId')::bigint,p_import->>'name') returning * into profile; end if;
+    update public.crm_company_profiles set imported_company_name=p_import->>'name',imported_company_phone=p_import->>'phone',
+      imported_research_email=p_import->>'researchEmail',imported_owner_first_name=p_import->>'ownerFirstName',imported_owner_last_name=p_import->>'ownerLastName',
+      imported_city=p_import->>'city',imported_region=p_import->>'region',imported_country=p_import->>'country',imported_website_url=p_import->>'website',
+      imported_website_domain=p_import->>'domain',imported_industry=p_import->>'industry',imported_sub_industry=p_import->>'subIndustry',
+      imported_prepared_summary=p_import->>'preparedSummary',imported_contacts=p_import->'contacts',imported_outreach=p_import->'outreach',
+      imported_activities=p_import->'activities',imported_extra=p_import->'extra',source_content_hash=p_import->>'contentHash',mapping_version=s.mapping_version,
+      sync_status='current',sync_attempted_at=now(),last_synced_at=now(),sync_error_code=null where id=profile.id;
+    if l.client_id is null then
+      insert into public.crm_client_company_links(client_id,org_id,source_id,company_id,match_status,match_method,linked_at)
+        values(c.id,c.org_id,s.id,profile.id,'linked','manual',now()) returning revision into result_revision;
+    else
+      update public.crm_client_company_links set company_id=profile.id,match_status='linked',match_method=case when r.kind='select' then 'manual' else match_method end,
+        booking_company_name=case when r.kind='select' then public.crm_baserow_booking_name(c.company_name) else booking_company_name end,
+        booking_review_required=case when r.kind='select' then false else booking_review_required end,
+        candidate_refs='[]',candidate_row_ids='{}',linked_at=case when r.kind='select' then now() else coalesce(linked_at,now()) end where client_id=c.id returning revision into result_revision;
+    end if;
+  elsif p_error is not null and r.kind='refresh' and r.company_id is not null then
+    update public.crm_company_profiles set sync_status=case p_error when 'source_missing' then 'source_missing' when 'schema_changed' then 'schema_changed' else 'failed' end,
+      sync_error_code=p_error,sync_attempted_at=now() where id=r.company_id;
+  end if;
+  update public.crm_baserow_manual_requests set consumed=true where client_id=c.id and token=p_token;
+  insert into public.audit_log(org_id,actor_user_id,action,target_type,target_id,metadata)
+    values(c.org_id,r.actor_id,'crm.baserow_manual_'||r.kind,'client',c.id,
+      jsonb_build_object('status',case when p_error is null then 'completed' else 'failed' end,'rowId',profile.source_row_id,
+        'tableId',profile.source_table_id,'previousTableId',r.source_table_id,'previousRowId',r.source_row_id,'linkRevision',result_revision,'errorCode',p_error,'verification',r.verification_input));
+  return case when p_error is null then 'completed' else 'failed' end;
+end;
+$$;
+
+create or replace function public.crm_profile_input_hash(p public.crm_company_profiles)
+returns text language sql immutable set search_path=pg_catalog as $$
+  select encode(sha256(convert_to((jsonb_build_array('source-summary-v2',p.source_row_id,p.mapping_version,p.imported_prepared_summary,p.imported_about_text,p.imported_website_url)||case when p.source_table_id=847 then '[]'::jsonb else jsonb_build_array(p.source_table_id) end)::text,'UTF8')),'hex')
+$$;
+
+create or replace function public.claim_crm_company_profile(p_org_id uuid,p_source_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_catalog set lock_timeout='1s' as $$
+declare item record;j public.crm_baserow_jobs;p public.crm_company_profiles;cached public.crm_company_profile_cache;hash text;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('crm-profile-claim:'||p_org_id||':'||p_source_id,0)) then return null;end if;
+  delete from public.crm_company_profile_cache where company_id in(select company_id from public.crm_company_profile_cache where org_id=p_org_id and expires_at<=now() limit 10);
+  for item in select id from public.crm_baserow_jobs where org_id=p_org_id and source_id=p_source_id and kind='profile'
+    and ((status in ('pending','retry') and next_attempt_at<=now()) or (status='processing' and lease_until<=now())) order by next_attempt_at,created_at,id limit 10 loop
+    j:=public.lock_crm_baserow_job(p_org_id,item.id);
+    if j.status not in ('pending','retry','processing') or (j.status='processing' and j.lease_until>now()) then continue;end if;
+    if not public.crm_profile_job_current(j) or j.attempts>=8 then
+      if j.attempts>=8 and public.crm_profile_job_current(j) then
+        update public.crm_company_profiles set profile_status='failed',profile_attempted_at=now(),profile_error_code='attempt_limit' where id=j.company_id;
+      end if;
+      update public.crm_baserow_jobs set status=case when j.attempts>=8 then 'failed' else 'cancelled' end,error_code=case when j.attempts>=8 then 'attempt_limit' else 'stale_state' end,lease_id=null,lease_until=null where id=j.id;
+      continue;
+    end if;
+    select * into p from public.crm_company_profiles where id=j.company_id for update;hash:=public.crm_profile_input_hash(p);
+    select * into cached from public.crm_company_profile_cache where company_id=p.id and input_hash=hash and expires_at>now();
+    update public.crm_baserow_jobs set status='processing',lease_id=gen_random_uuid(),lease_until=now()+interval '90 seconds',attempts=attempts+1,error_code=null where id=j.id returning * into j;
+    return to_jsonb(j)||jsonb_build_object('profileInputHash',hash,'profileInput',jsonb_build_object('tableId',p.source_table_id,'name',p.imported_company_name,'rowId',p.source_row_id,
+      'preparedSummary',p.imported_prepared_summary,'aboutText',p.imported_about_text,'website',p.imported_website_url),'cached',cached.result);
+  end loop;return null;
+end;
+$$;
+notify pgrst, 'reload schema';
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261106000200_baserow_profile_claim_isolation.sql
+-- =============================================================================
+
+-- Restore booking/profile claim separation after the staging coverage update.
+-- Function-body correction only. No source activation, job rewrite or schedule change.
+begin;
+set local lock_timeout='5s';
+set local statement_timeout='30s';
+do $repair$
+declare definition text; anchor text:='and ((status in';
+begin
+  select pg_get_functiondef('public.claim_crm_baserow_job(uuid,uuid)'::regprocedure) into strict definition;
+  if position('and kind in (''match'',''refresh'')' in definition)=0 then
+    if (select count(*) from regexp_matches(definition,'and \(\(status in','g'))<>1 then
+      raise exception 'Unexpected booking claim function. Stop and review; no change applied.' using errcode='22023';
+    end if;
+    -- CREATE OR REPLACE keeps the current signature, ownership and privileges.
+    execute replace(definition,anchor,'and kind in (''match'',''refresh'') and ((status in');
+  end if;
+  select pg_get_functiondef('public.claim_crm_baserow_job(uuid,uuid)'::regprocedure) into strict definition;
+  if position('and kind in (''match'',''refresh'')' in definition)=0 then
+    raise exception 'Booking/profile separation was not installed.' using errcode='22023';
+  end if;
+end;
+$repair$;
+commit;
+
+-- Safe receipt: no function bodies, booking payloads or credentials.
+select position('and kind in (''match'',''refresh'')' in
+         pg_get_functiondef('public.claim_crm_baserow_job(uuid,uuid)'::regprocedure))>0
+         as booking_worker_excludes_profile_jobs;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261107000100_chat_active_membership.sql
+-- =============================================================================
+
+-- Module 12 finalization: active membership is required for every chat access path.
+-- Prepared November 7, 2026. Apply this single additive correction to the existing
+-- project; do not rerun the fresh-install schema or historical migration bundles.
+-- No stored customer data, role defaults, MFA or integration settings are changed.
+begin;
+
+create or replace function public.is_conversation_participant(p_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.conversations c
+    where c.id = p_conversation_id
+      and public.is_org_member(c.org_id)
+      and (
+        exists (
+          select 1 from public.conversation_participants cp
+          where cp.conversation_id = c.id and cp.user_id = auth.uid()
+        )
+        or (
+          c.kind = 'team'
+          and exists (
+            select 1 from public.team_members tm
+            where tm.team_id = c.team_id
+              and tm.user_id = auth.uid()
+              and tm.removed_at is null
+          )
+        )
+      )
+  );
+$$;
+
+revoke execute on function public.is_conversation_participant(uuid) from public, anon;
+grant execute on function public.is_conversation_participant(uuid) to authenticated;
+
+comment on function public.is_conversation_participant(uuid) is
+  'Active organization membership is required for direct and team chat. Existing '
+  'explicit participation and live, non-removed team membership remain the access paths.';
+
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261110000100_call_push_notifications.sql
+-- =============================================================================
+
+-- Additive incoming-call push support. No existing data or policy is rewritten.
+begin;
+create table public.call_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  session_id uuid not null references auth.sessions(id) on delete cascade,
+  endpoint text not null unique check (octet_length(endpoint) between 20 and 2048),
+  p256dh text not null check (length(p256dh) = 87),
+  auth_key text not null check (length(auth_key) = 22),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.call_push_subscriptions enable row level security;
+revoke all on public.call_push_subscriptions from public, anon, authenticated;
+grant all on public.call_push_subscriptions to service_role;
+create index call_push_subscriptions_user_idx on public.call_push_subscriptions(user_id);
+
+create table public.call_push_deliveries (
+  signal_id uuid not null references public.call_signals(id) on delete cascade,
+  subscription_id uuid not null references public.call_push_subscriptions(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key(signal_id, subscription_id)
+);
+alter table public.call_push_deliveries enable row level security;
+revoke all on public.call_push_deliveries from public, anon, authenticated;
+grant all on public.call_push_deliveries to service_role;
+
+create function public.call_push_session_active() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from auth.sessions s
+    where s.id = nullif(auth.jwt()->>'session_id','')::uuid and s.user_id = auth.uid()
+      and (s.not_after is null or s.not_after > now())
+      and exists(select 1 from public.org_members m where m.user_id = s.user_id
+        and m.status = 'active' and m.removed_at is null)
+  );
+$$;
+revoke all on function public.call_push_session_active() from public, anon;
+grant execute on function public.call_push_session_active() to authenticated;
+
+create function public.register_call_push(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare sid uuid := nullif(auth.jwt()->>'session_id','')::uuid;
+begin
+  if not public.call_push_session_active() then raise exception 'Active session required' using errcode='42501'; end if;
+  -- Validate again in SQL: clients cannot bypass validation by calling RPC directly.
+  if octet_length(p_endpoint) > 2048 or p_endpoint !~ '^https://(fcm[.]googleapis[.]com|updates[.]push[.]services[.]mozilla[.]com|web[.]push[.]apple[.]com)/[^?#[:space:]]+$'
+    or p_p256dh !~ '^[A-Za-z0-9_-]{87}$' or p_auth !~ '^[A-Za-z0-9_-]{22}$' then
+    raise exception 'Invalid push subscription' using errcode='22023';
+  end if;
+  -- Serialize per-account enrolment limits and permit same-account session renewal only.
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 1042));
+  if exists(select 1 from public.call_push_subscriptions where endpoint=p_endpoint and user_id<>auth.uid()) then
+    raise exception 'Reset device notifications before changing account' using errcode='42501';
+  end if;
+  if not exists(select 1 from public.call_push_subscriptions where endpoint=p_endpoint)
+    and (select count(*) from public.call_push_subscriptions where user_id=auth.uid()) >= 10 then
+    raise exception 'Device limit reached' using errcode='54000';
+  end if;
+  insert into public.call_push_subscriptions(user_id,session_id,endpoint,p256dh,auth_key)
+    values(auth.uid(),sid,p_endpoint,p_p256dh,p_auth)
+    on conflict(endpoint) do update set session_id=excluded.session_id,p256dh=excluded.p256dh,
+      auth_key=excluded.auth_key,updated_at=now()
+    where public.call_push_subscriptions.user_id=auth.uid();
+  if not found then raise exception 'Reset device notifications before changing account' using errcode='42501'; end if;
+end;
+$$;
+
+create function public.disable_call_push(p_endpoint text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.call_push_session_active() then raise exception 'Active session required' using errcode='42501'; end if;
+  delete from public.call_push_subscriptions where user_id=auth.uid()
+    and (p_endpoint is null or endpoint=p_endpoint);
+end;
+$$;
+
+create function public.call_push_registered(p_endpoint text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.call_push_session_active() and exists(select 1 from public.call_push_subscriptions
+    where user_id=auth.uid() and session_id=nullif(auth.jwt()->>'session_id','')::uuid and endpoint=p_endpoint);
+$$;
+revoke all on function public.register_call_push(text,text,text), public.disable_call_push(text), public.call_push_registered(text) from public, anon;
+grant execute on function public.register_call_push(text,text,text), public.disable_call_push(text), public.call_push_registered(text) to authenticated;
+
+-- Only the trusted server may enumerate routing secrets or claim delivery.
+create function public.claim_call_push_targets(p_meeting_id uuid, p_caller_id uuid)
+returns table(subscription_id uuid, endpoint text, p256dh text, auth_key text, signal_id uuid, expires_at timestamptz)
+language sql security definer set search_path = '' as $$
+  with eligible as (
+    select d.id subscription_id,d.endpoint,d.p256dh,d.auth_key,c.id signal_id,
+      c.created_at + interval '35 seconds' expires_at
+    from public.call_signals c
+    join public.meetings m on m.id=c.meeting_id
+    join public.call_push_subscriptions d on d.user_id=c.callee_id
+    join auth.sessions s on s.id=d.session_id and s.user_id=d.user_id
+    where c.meeting_id=p_meeting_id and c.caller_id=p_caller_id and m.host_id=p_caller_id
+      and c.status='ringing' and c.created_at > now()-interval '35 seconds'
+      and m.status in ('ringing','active') and m.ended_at is null
+      and (s.not_after is null or s.not_after>now())
+      and exists(select 1 from public.org_members x where x.org_id=m.org_id
+        and x.user_id=c.caller_id and x.status='active' and x.removed_at is null)
+      and exists(select 1 from public.org_members x where x.org_id=m.org_id
+        and x.user_id=c.callee_id and x.status='active' and x.removed_at is null)
+      and (m.team_id is null or exists(select 1 from public.team_members t
+        where t.team_id=m.team_id and t.user_id=c.callee_id and t.removed_at is null))
+  ), claimed as (
+    insert into public.call_push_deliveries(signal_id,subscription_id)
+      select e.signal_id,e.subscription_id from eligible e
+      on conflict do nothing returning signal_id,subscription_id
+  ) select e.* from eligible e join claimed c using(signal_id,subscription_id);
+$$;
+revoke all on function public.claim_call_push_targets(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.claim_call_push_targets(uuid,uuid) to service_role;
+commit;
+
+
+-- =============================================================================
+-- SOURCE: supabase/migrations/20261118000100_motivational_quotes.sql
+-- =============================================================================
+
+-- Robots Helper — Motivational Quotes
+-- Team Motivation Tab: Motivational quotes and peer inspire reactions.
+
+-- ---------------------------------------------------------------------------
+-- 1. Table: motivational_quotes
+-- ---------------------------------------------------------------------------
+create table if not exists public.motivational_quotes (
+  id          uuid primary key default gen_random_uuid(),
+  org_id      uuid not null references public.organizations (id) on delete cascade,
+  author_id   uuid not null references public.profiles (id) on delete cascade,
+  content     text not null check (char_length(trim(content)) > 0 and char_length(content) <= 1000),
+  attribution text check (attribution is null or char_length(attribution) <= 150),
+  is_pinned   boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+
+comment on table public.motivational_quotes is
+  'Motivational quotes and encouragement shared within an organization.';
+
+create index if not exists motivational_quotes_org_pinned_created_idx
+  on public.motivational_quotes (org_id, is_pinned desc, created_at desc);
+
+create index if not exists motivational_quotes_author_idx
+  on public.motivational_quotes (author_id);
+
+-- ---------------------------------------------------------------------------
+-- 2. Table: motivational_quote_reactions (Inspire / Like)
+-- ---------------------------------------------------------------------------
+create table if not exists public.motivational_quote_reactions (
+  quote_id   uuid not null references public.motivational_quotes (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (quote_id, user_id)
+);
+
+comment on table public.motivational_quote_reactions is
+  'Inspire reactions / likes given to motivational quotes by colleagues.';
+
+create index if not exists motivational_quote_reactions_user_idx
+  on public.motivational_quote_reactions (user_id);
+
+-- ---------------------------------------------------------------------------
+-- 3. Row Level Security & Policies
+-- ---------------------------------------------------------------------------
+alter table public.motivational_quotes enable row level security;
+alter table public.motivational_quote_reactions enable row level security;
+
+-- motivational_quotes SELECT
+drop policy if exists motivational_quotes_select_same_org on public.motivational_quotes;
+create policy motivational_quotes_select_same_org
+  on public.motivational_quotes for select
+  to authenticated
+  using (public.is_org_member(org_id));
+
+-- motivational_quotes INSERT (any active org member posting as themselves)
+drop policy if exists motivational_quotes_insert_same_org on public.motivational_quotes;
+create policy motivational_quotes_insert_same_org
+  on public.motivational_quotes for insert
+  to authenticated
+  with check (
+    public.is_org_member(org_id)
+    and author_id = auth.uid()
+  );
+
+-- motivational_quotes UPDATE (author can edit, admin can pin or moderate)
+drop policy if exists motivational_quotes_update_policy on public.motivational_quotes;
+create policy motivational_quotes_update_policy
+  on public.motivational_quotes for update
+  to authenticated
+  using (
+    public.is_org_member(org_id)
+    and (
+      author_id = auth.uid()
+      or public.current_org_role(org_id) in ('primary_admin'::public.org_role, 'administrator'::public.org_role)
+    )
+  )
+  with check (
+    public.is_org_member(org_id)
+    and (
+      author_id = auth.uid()
+      or public.current_org_role(org_id) in ('primary_admin'::public.org_role, 'administrator'::public.org_role)
+    )
+  );
+
+-- motivational_quotes DELETE (author or admin can remove)
+drop policy if exists motivational_quotes_delete_policy on public.motivational_quotes;
+create policy motivational_quotes_delete_policy
+  on public.motivational_quotes for delete
+  to authenticated
+  using (
+    public.is_org_member(org_id)
+    and (
+      author_id = auth.uid()
+      or public.current_org_role(org_id) in ('primary_admin'::public.org_role, 'administrator'::public.org_role)
+    )
+  );
+
+-- motivational_quote_reactions SELECT (any active member of quote org)
+drop policy if exists motivational_quote_reactions_select_same_org on public.motivational_quote_reactions;
+create policy motivational_quote_reactions_select_same_org
+  on public.motivational_quote_reactions for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.motivational_quotes q
+      where q.id = quote_id
+        and public.is_org_member(q.org_id)
+    )
+  );
+
+-- motivational_quote_reactions INSERT (own reaction only, within shared org)
+drop policy if exists motivational_quote_reactions_insert_own on public.motivational_quote_reactions;
+create policy motivational_quote_reactions_insert_own
+  on public.motivational_quote_reactions for insert
+  to authenticated
+  with check (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.motivational_quotes q
+      where q.id = quote_id
+        and public.is_org_member(q.org_id)
+    )
+  );
+
+-- motivational_quote_reactions DELETE (remove own reaction)
+drop policy if exists motivational_quote_reactions_delete_own on public.motivational_quote_reactions;
+create policy motivational_quote_reactions_delete_own
+  on public.motivational_quote_reactions for delete
+  to authenticated
+  using (
+    user_id = auth.uid()
+  );
+
+-- ---------------------------------------------------------------------------
+-- 4. Privileges
+-- ---------------------------------------------------------------------------
+revoke all on public.motivational_quotes from anon;
+revoke all on public.motivational_quote_reactions from anon;
+
+grant select, insert, update, delete on public.motivational_quotes to authenticated;
+grant select, insert, delete on public.motivational_quote_reactions to authenticated;
