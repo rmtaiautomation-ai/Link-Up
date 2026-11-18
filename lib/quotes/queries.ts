@@ -11,20 +11,7 @@ export async function getQuotes(orgId: string, viewerId: string, limit = 50): Pr
 
   const { data: quotes, error: quotesError } = await supabase
     .from("motivational_quotes")
-    .select(`
-      id,
-      org_id,
-      author_id,
-      content,
-      attribution,
-      is_pinned,
-      created_at,
-      profiles (
-        full_name,
-        email,
-        avatar_url
-      )
-    `)
+    .select("id, org_id, author_id, content, attribution, is_pinned, created_at")
     .eq("org_id", orgId)
     .order("is_pinned", { ascending: false })
     .order("created_at", { ascending: false })
@@ -40,7 +27,7 @@ export async function getQuotes(orgId: string, viewerId: string, limit = 50): Pr
   const quoteIds = quotes.map((q) => q.id);
   const authorIds = Array.from(new Set(quotes.map((q) => q.author_id)));
 
-  const [{ data: memberRows }, { data: reactionRows }] = await Promise.all([
+  const [{ data: memberRows }, { data: profileRows }, { data: reactionRows }] = await Promise.all([
     supabase
       .from("org_members")
       .select("user_id, role")
@@ -48,10 +35,19 @@ export async function getQuotes(orgId: string, viewerId: string, limit = 50): Pr
       .in("user_id", authorIds)
       .is("removed_at", null),
     supabase
+      .from("profiles")
+      .select("id, full_name, email, avatar_url")
+      .in("id", authorIds),
+    supabase
       .from("motivational_quote_reactions")
       .select("quote_id, user_id")
       .in("quote_id", quoteIds),
   ]);
+
+  const profilesMap = new Map<string, { full_name: string | null; email: string; avatar_url: string | null }>();
+  for (const row of profileRows ?? []) {
+    profilesMap.set(row.id, row);
+  }
 
   const rolesMap = new Map<string, OrgRole>();
   for (const row of memberRows ?? []) {
@@ -69,12 +65,7 @@ export async function getQuotes(orgId: string, viewerId: string, limit = 50): Pr
   }
 
   return quotes.map((row) => {
-    const profile = row.profiles as unknown as {
-      full_name: string | null;
-      email: string;
-      avatar_url: string | null;
-    } | null;
-
+    const profile = profilesMap.get(row.author_id);
     const authorName = profile?.full_name?.trim() || profile?.email || "Team Member";
     const authorRole = rolesMap.get(row.author_id) ?? null;
     const likes = likesMap.get(row.id) ?? { count: 0, likedByViewer: false };
@@ -108,32 +99,30 @@ export async function getRecentQuotesForDashboard(
 
   const { data: quotes, error } = await supabase
     .from("motivational_quotes")
-    .select(`
-      id,
-      content,
-      attribution,
-      created_at,
-      profiles (
-        full_name,
-        email
-      )
-    `)
+    .select("id, author_id, content, attribution, created_at")
     .eq("org_id", orgId)
     .order("is_pinned", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error || !quotes) {
+  if (error || !quotes || quotes.length === 0) {
     if (error) console.error("[quotes] getRecentQuotesForDashboard error:", error);
     return [];
   }
 
-  return quotes.map((row) => {
-    const profile = row.profiles as unknown as {
-      full_name: string | null;
-      email: string;
-    } | null;
+  const authorIds = Array.from(new Set(quotes.map((q) => q.author_id)));
+  const { data: profileRows } = await supabase
+    .from("profiles")
+    .select("id, full_name, email")
+    .in("id", authorIds);
 
+  const profilesMap = new Map<string, { full_name: string | null; email: string }>();
+  for (const row of profileRows ?? []) {
+    profilesMap.set(row.id, row);
+  }
+
+  return quotes.map((row) => {
+    const profile = profilesMap.get(row.author_id);
     const authorName = profile?.full_name?.trim() || profile?.email || "Team Member";
 
     return {

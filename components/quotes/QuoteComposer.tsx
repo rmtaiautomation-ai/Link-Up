@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createQuoteAction } from "@/lib/quotes/actions";
 
 export function QuoteComposer() {
+  const router = useRouter();
   const [content, setContent] = useState("");
   const [attribution, setAttribution] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,6 +33,7 @@ export function QuoteComposer() {
         setContent("");
         setAttribution("");
         setSuccess(true);
+        router.refresh();
         setTimeout(() => setSuccess(false), 4000);
       }
     } catch (err) {

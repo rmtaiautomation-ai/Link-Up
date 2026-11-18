@@ -11,6 +11,10 @@ const mockActions = vi.hoisted(() => ({
   toggleLike: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 vi.mock("@/lib/quotes/actions", () => ({
   createQuoteAction: mockActions.create,
   deleteQuoteAction: mockActions.delete,

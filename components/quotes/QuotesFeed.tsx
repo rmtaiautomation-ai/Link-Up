@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { MotivationalQuote } from "@/lib/quotes/types";
 import type { OrgRole } from "@/lib/auth/roles";
 import { PersonAvatar } from "@/components/PersonAvatar";
@@ -23,6 +24,7 @@ export function QuotesFeed({
   viewerId: string;
   viewerRole: OrgRole;
 }) {
+  const router = useRouter();
   const [quotes, setQuotes] = useState<MotivationalQuote[]>(initialQuotes);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -66,6 +68,8 @@ export function QuotesFeed({
       if (!res.ok) {
         setError(res.error);
         setQuotes(initialQuotes);
+      } else {
+        router.refresh();
       }
     });
   };
@@ -83,6 +87,8 @@ export function QuotesFeed({
       if (!res.ok) {
         setError(res.error);
         setQuotes(initialQuotes);
+      } else {
+        router.refresh();
       }
     });
   };
