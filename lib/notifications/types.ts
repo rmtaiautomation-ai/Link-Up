@@ -122,13 +122,6 @@ export function formatNotificationBody(body: string | null): string {
     try {
       const parsed = JSON.parse(trimmed);
       if (parsed.event === "ended") {
-        const secs = typeof parsed.durationSeconds === "number" ? parsed.durationSeconds : 0;
-        if (secs > 0) {
-          const m = Math.floor(secs / 60);
-          const s = secs % 60;
-          const durationStr = m > 0 ? (s > 0 ? `${m}m ${s}s` : `${m}m`) : `${s}s`;
-          return `Call ended (${durationStr})`;
-        }
         return "Call ended";
       }
       if (parsed.event === "started") {
@@ -139,6 +132,9 @@ export function formatNotificationBody(body: string | null): string {
       }
       if (parsed.event === "declined") {
         return "Call declined";
+      }
+      if (parsed.event === "cancelled") {
+        return "Cancelled call";
       }
     } catch {
       // If parsing fails, fall through to trimmed body

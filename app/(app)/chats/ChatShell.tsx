@@ -9,6 +9,7 @@ import {
   fetchConversation,
 } from "@/lib/chat/actions";
 import { createClient } from "@/lib/supabase/client";
+import { formatMessagePreview } from "@/lib/chat/format";
 import type { ChatPerson, ChatTeam, ConversationKind, ChatMessage } from "@/lib/chat/types";
 
 type ConversationState = {
@@ -93,7 +94,7 @@ export function ChatShell({
         (payload) => {
           const newMsg = payload.new as any;
           const convId = newMsg.conversation_id;
-          const preview = newMsg.kind === "voice" ? "🎤 Voice message" : newMsg.body;
+          const preview = formatMessagePreview(newMsg.body, newMsg.kind);
           const at = newMsg.created_at;
 
           const sortFunc = (a: any, b: any) => {

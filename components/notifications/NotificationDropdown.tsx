@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { NotificationItem, formatRelativeTime, getNotificationTargetHref } from "@/lib/notifications/types";
+import { NotificationItem, formatRelativeTime, formatNotificationBody, getNotificationTargetHref } from "@/lib/notifications/types";
 import { createClient } from "@/lib/supabase/client";
 import { markNotificationRead, markAllNotificationsRead } from "@/lib/notifications/actions";
 import { BellIcon, ChatIcon, MeetingIcon, CheckCircleIcon, PhoneIcon, MoreIcon } from "@/components/icons";
@@ -216,7 +216,7 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
       <div className="flex-1 min-w-0 pr-2 pointer-events-none z-10">
         <p className="text-[15px] text-[#e4e6eb] leading-[1.3] line-clamp-3">
           {item.actorName && <span className="font-semibold">{item.actorName}</span>}{" "}
-          {item.body || item.title}
+          {formatNotificationBody(item.body) || item.title}
         </p>
         <span className={`text-[13px] ${isUnread ? 'text-[#2d88ff] font-semibold' : 'text-[#b0b3b8]'}`}>
           {formatRelativeTime(item.createdAt)}
@@ -224,7 +224,7 @@ function NotificationItemRow({ item, onClick }: { item: NotificationItem, onClic
       </div>
 
       <div className="relative z-20 mr-1 shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${item.body || item.title}`} />
+        <ReadAloudButton textToRead={`${item.actorName ? item.actorName + ' ' : ''}${formatNotificationBody(item.body) || item.title}`} />
       </div>
 
       {isUnread && (

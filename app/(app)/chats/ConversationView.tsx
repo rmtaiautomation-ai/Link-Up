@@ -763,11 +763,7 @@ function MessageBubble({
     const isStarted = payload.event === "started";
 
     let label = "Call";
-    if (isEnded && payload.durationSeconds !== undefined) {
-      const m = Math.floor(payload.durationSeconds / 60);
-      const s = payload.durationSeconds % 60;
-      label = m > 0 ? `Call ended ${m}m ${s}s` : `Call ended ${s}s`;
-    } else if (isEnded) {
+    if (isEnded) {
       label = "Call ended";
     } else if (isMissed) {
       label = "Missed call";

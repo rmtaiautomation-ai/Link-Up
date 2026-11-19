@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { formatMessagePreview } from "./format";
 import type {
   ChatMessage,
   ChatPerson,
@@ -47,7 +48,7 @@ async function getLatestMessageByConversation(
 
   for (const row of data ?? []) {
     if (result.has(row.conversation_id)) continue; // already have the newest
-    const preview = row.kind === "voice" ? "🎤 Voice message" : row.body;
+    const preview = formatMessagePreview(row.body, row.kind);
     result.set(row.conversation_id, { preview, at: row.created_at });
   }
   return result;

@@ -1,5 +1,6 @@
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { createClient } from "@/lib/supabase/server";
+import { formatMessagePreview } from "@/lib/chat/format";
 import type {
   ChatPreview,
   ClientBooking,
@@ -159,7 +160,7 @@ export async function getRecentChats(userId: string, limit = 4): Promise<ChatPre
     if (latestByConversation.has(row.conversation_id)) continue; // already have the newest
     const sender = row.sender as unknown as { full_name: string | null; email: string } | null;
     latestByConversation.set(row.conversation_id, {
-      body: row.body,
+      body: formatMessagePreview(row.body),
       senderName: sender?.full_name ?? sender?.email ?? null,
     });
   }

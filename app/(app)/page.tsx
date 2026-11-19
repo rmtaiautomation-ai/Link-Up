@@ -5,6 +5,7 @@ import { getFollowUps, getRecentChats, getUpcomingMeetings, getActiveTeamMeeting
 import { getUpcomingClientMeetings } from "@/lib/meetings/queries";
 import { getRecentQuotesForDashboard } from "@/lib/quotes/queries";
 import { formatDueDate, formatMeetingTime } from "@/lib/dashboard/format";
+import { formatMessagePreview } from "@/lib/chat/format";
 import { getMyNotifications } from "@/lib/notifications/queries";
 import { formatRelativeTime, formatNotificationBody } from "@/lib/notifications/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -116,7 +117,7 @@ export default async function HomePage() {
     .filter((chat) => chat.body !== null)
     .map((chat) => ({
       primary: chat.senderName ?? "Someone",
-      secondary: `“${chat.body}”`,
+      secondary: `“${formatMessagePreview(chat.body)}”`,
     }));
 
   const formattedClientMeetings = clientMeetings.map((m) => {
