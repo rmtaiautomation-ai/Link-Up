@@ -89,9 +89,9 @@ export function TopNav({ viewer }: { viewer: Viewer }) {
     >
       <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Left Side */}
-        <Link href="/" aria-label="Team Dashboard" className="flex min-h-11 min-w-11 items-center gap-4 hover:opacity-80 transition-opacity">
+        <Link href="/" aria-label="Link Up" className="flex min-h-11 min-w-11 items-center gap-4 hover:opacity-80 transition-opacity">
           <Logo size={36} />
-          <span className="hidden sm:inline text-xl font-semibold text-text">Team Dashboard</span>
+          <span className="hidden sm:inline text-xl font-semibold text-text">Link Up</span>
         </Link>
 
         {/* Right Side */}

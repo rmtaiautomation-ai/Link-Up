@@ -171,7 +171,7 @@ test("the Chats card opens the real chat screen, which links back to the home gr
   await page.getByRole("link", { name: "Open Chats", exact: true }).click();
   await page.waitForURL("/chats");
   await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Team Dashboard", exact: true }).click();
+  await page.getByRole("link", { name: "Link Up", exact: true }).click();
   await page.waitForURL("/");
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 });
