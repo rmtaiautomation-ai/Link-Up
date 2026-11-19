@@ -39,7 +39,11 @@ export function NotificationList({
   initialPreferences,
 }: Props) {
   const router = useRouter();
-  const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    initialNotifications.filter(
+      (n) => !n.body || (!n.body.trim().startsWith('{"event":') && !n.body.trim().startsWith("{'event':"))
+    )
+  );
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [showPreferences, setShowPreferences] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -74,6 +78,9 @@ export function NotificationList({
         },
         async (payload) => {
           const row = payload.new;
+          if (row.body && (String(row.body).trim().startsWith('{"event":') || String(row.body).trim().startsWith("{'event':"))) {
+            return;
+          }
           const incoming: NotificationItem = {
             id: row.id,
             orgId: row.org_id,

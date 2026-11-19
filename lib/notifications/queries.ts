@@ -53,7 +53,13 @@ export async function getMyNotifications(
     return [];
   }
 
-  return data.map((row: any) => {
+  return data
+    .filter((row: any) => {
+      if (!row.body) return true;
+      const trimmed = String(row.body).trim();
+      return !trimmed.startsWith('{"event":') && !trimmed.startsWith("{'event':");
+    })
+    .map((row: any) => {
     const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
     return {
       id: row.id,

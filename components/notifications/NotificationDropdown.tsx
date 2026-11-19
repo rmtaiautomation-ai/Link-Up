@@ -60,13 +60,20 @@ export function NotificationDropdown({ viewerId, onClose }: { viewerId: string, 
         .limit(10);
 
       if (data && !error) {
+        // Filter out redundant raw call_log message notifications (real calls have kind: 'missed_call')
+        const validRows = data.filter((row: any) => {
+          if (!row.body) return true;
+          const trimmed = String(row.body).trim();
+          return !trimmed.startsWith('{"event":') && !trimmed.startsWith("{'event':");
+        });
+
         // Mark all as read silently in the background when the dropdown opens
-        const hasUnread = data.some((row: any) => !row.read_at);
+        const hasUnread = validRows.some((row: any) => !row.read_at);
         if (hasUnread) {
           void markAllNotificationsRead().catch(() => {});
         }
 
-        const formatted = data.map((row: any) => {
+        const formatted = validRows.map((row: any) => {
           const actor = Array.isArray(row.actor) ? row.actor[0] : row.actor;
           return {
             id: row.id,
