@@ -36,6 +36,7 @@ import { SaveToDriveModal } from "./SaveToDriveModal";
 import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { useChatAttachmentUrls, useChatMediaSync } from "@/lib/chat/use-chat-media";
+import { renderMessageBodyWithLinks } from "@/lib/chat/linkify";
 
 type BroadcastDeletedPayload = { messageId: string };
 type PendingMessage = { tempId: string; body: string };
@@ -556,7 +557,9 @@ export function ConversationView({
             ))}
             {pending.map((item) => (
               <div key={item.tempId} className="flex max-w-[85%] flex-col gap-1 self-end items-end opacity-70">
-                <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">{item.body}</p>
+                <p className="text-base whitespace-pre-wrap break-words text-chat-surface-fg">
+                  {renderMessageBodyWithLinks(item.body)}
+                </p>
                 <span className="text-base text-chat-surface-muted">Message could not be sent. Trying again…</span>
               </div>
             ))}
@@ -928,7 +931,9 @@ function MessageBubble({
                 </div>
               ) : (
                 <>
-                  <p className="text-base font-bold whitespace-pre-wrap break-words leading-snug">{message.body}</p>
+                  <p className="text-base font-bold whitespace-pre-wrap break-words leading-snug">
+                    {renderMessageBodyWithLinks(message.body)}
+                  </p>
                   {message.savedDriveDoc && (
                     <div className="mt-2 pt-2 border-t border-white/20 flex items-center gap-1.5 text-xs text-white/90">
                       <span aria-hidden="true">📁</span>
