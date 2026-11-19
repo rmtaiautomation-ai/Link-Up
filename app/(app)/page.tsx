@@ -19,9 +19,9 @@ import {
 
 /**
  * The Robots Helper home — a grid of six equal cards, two per row:
- *   Meetings · Notification
- *   Teams · Follow-ups
- *   Quotes · Chats
+ *   Chats · Meetings
+ *   Teams · Notification
+ *   Follow-ups · Quotes
  *
  * TEMPORARY DATA: Quotes and Notification below are still hand-written sample rows, not
  * live queries — each exists so the card keeps the same size as its live siblings until
@@ -163,6 +163,20 @@ export default async function HomePage() {
       
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         <DashboardCard 
+          title="Chats" 
+          icon={<ChatIcon />} 
+          accent="chats" 
+          href="/chats"
+          readAloudText={chatRows.length === 0 ? "No conversations yet." : `Chats. ${chatRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
+          {chatRows.length === 0 ? (
+            <p className="text-base text-muted">No conversations yet.</p>
+          ) : (
+            <CardList rows={chatRows} />
+          )}
+        </DashboardCard>
+
+        <DashboardCard 
           title="Meetings" 
           icon={<MeetingIcon />} 
           accent="meetings" 
@@ -177,20 +191,6 @@ export default async function HomePage() {
         </DashboardCard>
 
         <DashboardCard 
-          title="Notification" 
-          icon={<BellIcon />} 
-          accent="notification" 
-          href="/notifications"
-          readAloudText={notificationRows.length === 0 ? "No notifications yet." : `Notifications. ${notificationRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
-        >
-          {notificationRows.length === 0 ? (
-            <p className="text-base text-muted">No notifications yet.</p>
-          ) : (
-            <CardList rows={notificationRows} />
-          )}
-        </DashboardCard>
-
-        <DashboardCard 
           title="Teams" 
           icon={<UsersIcon />} 
           accent="teams" 
@@ -201,6 +201,20 @@ export default async function HomePage() {
             <p className="text-base text-muted">No teams yet.</p>
           ) : (
             <CardList rows={teamRows} />
+          )}
+        </DashboardCard>
+
+        <DashboardCard 
+          title="Notification" 
+          icon={<BellIcon />} 
+          accent="notification" 
+          href="/notifications"
+          readAloudText={notificationRows.length === 0 ? "No notifications yet." : `Notifications. ${notificationRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
+        >
+          {notificationRows.length === 0 ? (
+            <p className="text-base text-muted">No notifications yet.</p>
+          ) : (
+            <CardList rows={notificationRows} />
           )}
         </DashboardCard>
 
@@ -228,20 +242,6 @@ export default async function HomePage() {
             <p className="text-base text-muted">No motivational quotes yet. Tap to post one.</p>
           ) : (
             <CardList rows={quoteRows} />
-          )}
-        </DashboardCard>
-
-        <DashboardCard 
-          title="Chats" 
-          icon={<ChatIcon />} 
-          accent="chats" 
-          href="/chats"
-          readAloudText={chatRows.length === 0 ? "No conversations yet." : `Chats. ${chatRows.map(r => `${r.primary}. ${r.secondary}`).join(". ")}`}
-        >
-          {chatRows.length === 0 ? (
-            <p className="text-base text-muted">No conversations yet.</p>
-          ) : (
-            <CardList rows={chatRows} />
           )}
         </DashboardCard>
       </div>

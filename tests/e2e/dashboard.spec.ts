@@ -7,7 +7,7 @@ config({ path: ".env.local", quiet: true });
 /**
  * The home page — a plain grid of cards, proven in a real browser.
  *
- * Six equal cards, two per row: Meetings/Notification, Teams/Follow-ups, Quotes/Chats.
+ * Six equal cards, two per row: Chats/Meetings, Teams/Notification, Follow-ups/Quotes.
  * Meetings, Teams and Follow-ups read the signed-in user's own data; Notification, Quotes
  * and Chats are still hand-written sample rows pending their own build. Meetings,
  * Notification, Teams and Chats each have a real page, and the WHOLE card box is the link
@@ -31,7 +31,7 @@ async function signIn(page: Page, email = "demo.admin@example.com", password = D
   await signInQa(page, email, password);
 }
 
-const CARDS = ["Meetings", "Notification", "Teams", "Follow-ups", "Quotes", "Chats"] as const;
+const CARDS = ["Chats", "Meetings", "Teams", "Notification", "Follow-ups", "Quotes"] as const;
 
 // ---------------------------------------------------------------------------
 test("the six home cards exist, in order", async ({ page }) => {
@@ -63,9 +63,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Notification", exact: true })
+      .getByRole("heading", { name: "Meetings", exact: true })
       .boundingBox();
     expect(first).toBeTruthy();
     expect(second).toBeTruthy();
@@ -77,9 +77,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 768, height: 1200 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Notification", exact: true })
+      .getByRole("heading", { name: "Meetings", exact: true })
       .boundingBox();
     expect(second!.x).toBeGreaterThan(first!.x + first!.width - 10);
   });
@@ -88,9 +88,9 @@ test.describe("layout — two columns on desktop/tablet, one on phone", () => {
     await page.setViewportSize({ width: 375, height: 1400 });
     await signIn(page);
 
-    const first = await page.getByRole("heading", { name: "Meetings", exact: true }).boundingBox();
+    const first = await page.getByRole("heading", { name: "Chats", exact: true }).boundingBox();
     const second = await page
-      .getByRole("heading", { name: "Notification", exact: true })
+      .getByRole("heading", { name: "Meetings", exact: true })
       .boundingBox();
     expect(Math.abs(second!.x - first!.x)).toBeLessThan(20);
     expect(second!.y).toBeGreaterThan(first!.y);
