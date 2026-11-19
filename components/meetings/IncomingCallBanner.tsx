@@ -3,14 +3,14 @@
 import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 // unused import removed
 import { createClient } from "@/lib/supabase/client";
-import { answerCall, declineCall, missCall } from "@/lib/meetings/actions";
+import { declineCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
 import { setupAudioUnlock } from "@/lib/audio";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
-import { useRouter } from "next/navigation";
+import { submitMeetingAnswer } from "@/lib/meetings/answer-entry";
 import { preloadDailyAudio } from "@/lib/daily/preload";
 
-const RING_TIMEOUT_MS = 35_000;
+const RING_TIMEOUT_MS = 60_000;
 
 export function IncomingCallBanner({
   viewerId,
@@ -19,15 +19,15 @@ export function IncomingCallBanner({
   viewerId: string;
   initialCalls: CallSignal[];
 }) {
-  const router = useRouter();
   const [calls, setCalls] = useState<CallSignal[]>(() =>
     initialCalls.filter(
       (c) => Date.now() - new Date(c.createdAt).getTime() < RING_TIMEOUT_MS
     )
   );
   const [isPending, startTransition] = useTransition();
-  const answering = useRef(false);
-  const [isAnswering, setIsAnswering] = useState(false);
+  const answering = useRef<string | null>(null);
+  const [answeringCallId, setAnsweringCallId] = useState<string | null>(null);
+  const isAnswering = calls.some(call => call.id === answeringCallId);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hasCalls = calls.length > 0;
@@ -288,33 +288,18 @@ export function IncomingCallBanner({
   if (!currentCall) return null;
 
   const handleAnswer = () => {
-    if (answering.current || isPending) return;
-    answering.current = true;
-    setIsAnswering(true);
+    if (answering.current === currentCall.id || isPending) return;
+    answering.current = currentCall.id;
+    setAnsweringCallId(currentCall.id);
     setAnswerError(null);
     stopRinging();
-    const newWindow = openPendingMeetingTab();
-
-    startTransition(async () => {
-      try {
-        const res = await answerCall(currentCall.id);
-        if (res.ok) {
-          setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));
-          const url = `/meetings/${currentCall.meetingId}`;
-          if (newWindow && !newWindow.closed) newWindow.location.href = url;
-          else router.push(`/meetings/${currentCall.meetingId}`);
-        } else {
-          if (newWindow) newWindow.close();
-          setAnswerError(res.error || "Could not answer this call. Please try again.");
-        }
-      } catch {
-        if (newWindow) newWindow.close();
-        setAnswerError("Could not answer this call. Check your connection and try again.");
-      } finally {
-        answering.current = false;
-        setIsAnswering(false);
-      }
-    });
+    let newWindow: Window | null = null;
+    try { newWindow = openPendingMeetingTab(); } catch { /* Use current-window form entry. */ }
+    if (!submitMeetingAnswer(currentCall.id, newWindow)) {
+      setAnswerError("Could not open the meeting. Tap Answer to try again.");
+      answering.current = null;
+      setAnsweringCallId(null);
+    }
   };
 
   const handleDecline = () => {

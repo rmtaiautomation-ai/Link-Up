@@ -311,8 +311,8 @@ describe("Team Meeting & Notification Flow Verification", () => {
     expect(member4Signal).toBeDefined();
     expect(member4Signal.status).toBe("ringing");
 
-    // Simulate 45 seconds passed
-    member4Signal.created_at = new Date(Date.now() - 45_000).toISOString();
+    // Simulate 75 seconds passed
+    member4Signal.created_at = new Date(Date.now() - 75_000).toISOString();
 
     // Host sweeps stale signals while in the meeting
     const sweepRes = await sweepStaleSignals(meetingId);

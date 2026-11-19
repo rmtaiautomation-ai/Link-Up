@@ -14,7 +14,7 @@ test("fresh authorized recipient can see the existing answer flow",async()=>{
 test("signed-out or revoked session cannot offer a call",async()=>{state.rpc.mockResolvedValue({data:false});expect(await incomingCallStillRinging(id,"recipient")).toBe(false);expect(state.from).not.toHaveBeenCalled();});
 test.each(["cancelled","answered","expired","ended","missing"])("%s call is not answerable",async kind=>{
   if(kind==="cancelled"||kind==="answered")state.row.status=kind;
-  if(kind==="expired")state.row.created_at=new Date(Date.now()-36_000).toISOString();
+  if(kind==="expired")state.row.created_at=new Date(Date.now()-65_000).toISOString();
   if(kind==="ended")state.row.meetings.ended_at=new Date().toISOString();
   if(kind==="missing")state.row=null;
   expect(await incomingCallStillRinging(id,"recipient")).toBe(false);

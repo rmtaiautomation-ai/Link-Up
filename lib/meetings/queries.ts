@@ -146,7 +146,7 @@ export async function getPendingCalls(): Promise<CallSignal[]> {
 
   if (error || !data) return [];
 
-  const RING_TIMEOUT_MS = 45_000;
+  const RING_TIMEOUT_MS = 75_000;
   const now = Date.now();
 
   const validRows: Array<{

@@ -40,8 +40,8 @@ test("ended_at overrides live activity and stale status", () => {
   expect(getMeetingDisplayStatus(meeting, now)).toBe("ended");
 });
 
-test("ringing expires at 45 seconds and cannot be extended by activity", () => {
-  const meeting = { status: "ringing" as const, createdAt: new Date(now - 45_000).toISOString(), lastActivityAt: fresh };
+test("ringing expires at 75 seconds and cannot be extended by activity", () => {
+  const meeting = { status: "ringing" as const, createdAt: new Date(now - 75_000).toISOString(), lastActivityAt: fresh };
   expect(getMeetingDisplayStatus(meeting, now)).toBe("past");
 });
 

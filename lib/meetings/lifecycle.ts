@@ -13,7 +13,7 @@ export function hasRecentMeetingActivity(lastActivityAt: string | null | undefin
 export function getMeetingDisplayStatus(meeting: StateInput, now = Date.now()): MeetingStatus | "past" {
   if (["ended", "cancelled", "declined", "missed"].includes(meeting.status)) return meeting.status;
   if (meeting.endedAt) return "ended";
-  if (meeting.status === "ringing" && meeting.createdAt && now - Date.parse(meeting.createdAt) >= 45_000) return "past";
+  if (meeting.status === "ringing" && meeting.createdAt && now - Date.parse(meeting.createdAt) >= 75_000) return "past";
   const start = Date.parse(meeting.startsAt ?? meeting.createdAt ?? "");
   const end = meeting.endsAt ? Date.parse(meeting.endsAt) : start + 3_600_000;
   if (meeting.status === "active" || meeting.status === "in_progress") {

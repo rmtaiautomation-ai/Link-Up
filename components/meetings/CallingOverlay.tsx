@@ -107,10 +107,10 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
           }
         }
         
-        // Start 30s timeout if it's still ringing and hasn't been handled yet
+        // Start 60s timeout if it's still ringing and hasn't been handled yet
         if (data.status === "ringing") {
           const elapsed = Date.now() - new Date(data.created_at).getTime();
-          const remaining = Math.max(0, 30_000 - elapsed);
+          const remaining = Math.max(0, 60_000 - elapsed);
           
           if (remaining > 0) {
             timeoutRef.current = setTimeout(() => {

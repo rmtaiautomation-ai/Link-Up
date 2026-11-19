@@ -22,7 +22,7 @@ export async function deliverCallPush(meetingId: string, callerId: string, depen
   for (let i = 0; i < targets.length && Date.now() < deadline; i += 5) {
     await Promise.all(targets.slice(i, i + 5).map(async target => {
       const expiresAt = Date.parse(target.expires_at);
-      const ttl = Math.min(35, Math.floor((expiresAt - Date.now()) / 1000));
+      const ttl = Math.min(60, Math.floor((expiresAt - Date.now()) / 1000));
       if (!Number.isFinite(ttl) || ttl < 1 || !validPushEndpoint(target.endpoint)) return;
       try {
         await send({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth_key } },

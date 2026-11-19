@@ -12,6 +12,6 @@ export async function incomingCallStillRinging(value: unknown, userId: string) {
     .eq("id", id.data).eq("callee_id", userId).maybeSingle();
   const meeting = (Array.isArray(data?.meetings) ? data.meetings[0] : data?.meetings) as unknown as { status: string; ended_at: string | null } | null;
   const elapsed = Date.now() - Date.parse(data?.created_at ?? "");
-  return data?.status === "ringing" && elapsed >= 0 && elapsed < 35_000
+  return data?.status === "ringing" && elapsed >= 0 && elapsed < 60_000
     && Boolean(meeting && ["ringing", "active"].includes(meeting.status) && !meeting.ended_at);
 }

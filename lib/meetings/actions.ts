@@ -421,7 +421,7 @@ export async function answerCall(
   }
 
   const ageMs = Date.now() - new Date(sig.created_at).getTime();
-  if (ageMs >= 45_000) {
+  if (ageMs >= 75_000) {
     await supabase
       .from("call_signals")
       .update({ status: "missed", responded_at: new Date().toISOString() })
@@ -791,7 +791,7 @@ export async function sweepStaleSignals(
   if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
 
   const supabase = await createClient();
-  const cutoff = new Date(Date.now() - 40_000).toISOString();
+  const cutoff = new Date(Date.now() - 70_000).toISOString();
 
   const { data: staleSignals } = await supabase
     .from("call_signals")

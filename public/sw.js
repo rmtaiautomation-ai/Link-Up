@@ -18,7 +18,7 @@ self.addEventListener("push", event => {
     let payload;
     try { payload = event.data?.json(); } catch { /* Still show a generic visible notification. */ }
     const valid = payload?.v === 1 && typeof payload.callId === "string" && CALL_ID.test(payload.callId)
-      && Number.isFinite(payload.expiresAt) && payload.expiresAt <= Date.now() + 40_000;
+      && Number.isFinite(payload.expiresAt) && payload.expiresAt <= Date.now() + 75_000;
     const active = valid && payload.expiresAt > Date.now();
     await self.registration.showNotification(active ? "Incoming LinkUp call" : "LinkUp call update", {
       body: active ? "Tap to open LinkUp and answer." : "Open LinkUp to check your calls.",
