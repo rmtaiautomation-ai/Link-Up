@@ -391,23 +391,23 @@ export function ConversationView({
     >
 
       <header className="flex items-center justify-between px-6 py-4 z-10 bg-chat-surface">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-4 min-w-0">
           {kind === "team" ? (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg">
-              <UsersIcon width={20} height={20} />
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg shadow-sm">
+              <UsersIcon width={28} height={28} />
             </span>
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white font-bold">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white text-2xl font-bold shadow-sm">
               {title.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="flex flex-col min-w-0">
-            <h1 className="text-lg font-semibold leading-tight truncate">{title}</h1>
-            <span className="text-base text-chat-surface-muted leading-tight">Active now</span>
+            <h1 className="text-2xl font-bold leading-tight truncate text-chat-surface-fg">{title}</h1>
+            <span className="text-base text-chat-surface-muted leading-tight mt-0.5">Active now</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 mr-4 md:mr-8">
           {kind === "direct" && targetId && (
             <button
               type="button"
@@ -431,10 +431,10 @@ export function ConversationView({
               }}
               aria-label={activeMeetingId ? `Rejoin call with ${title}` : `Start call with ${title}`}
               title={activeMeetingId ? `Call in progress — Click to rejoin` : `Start call with ${title}`}
-              className={`relative flex h-16 w-16 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 activeMeetingId
-                  ? "bg-emerald-500/20 text-emerald-400 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
-                  : "text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95"
+                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
+                  : "bg-chat-surface-fg/10 border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/20 hover:border-chat-surface-fg/30 active:scale-95 shadow-sm"
               }`}
             >
               <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />
@@ -481,10 +481,10 @@ export function ConversationView({
               }}
               aria-label={activeMeetingId ? `Rejoin team meeting with ${title}` : `Start team meeting with ${title}`}
               title={activeMeetingId ? `Team meeting in progress — Click to rejoin` : `Start team meeting with ${title}`}
-              className={`relative flex h-16 w-16 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 activeMeetingId
-                  ? "bg-emerald-500/20 text-emerald-400 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
-                  : "text-chat-surface-fg hover:bg-chat-surface-fg/10 active:scale-95"
+                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
+                  : "bg-chat-surface-fg/10 border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/20 hover:border-chat-surface-fg/30 active:scale-95 shadow-sm"
               }`}
             >
               <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />

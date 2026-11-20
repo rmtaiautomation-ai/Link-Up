@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { UsersIcon, SearchIcon } from "@/components/icons";
 import { formatRelativeTime } from "@/lib/dashboard/format";
+import { ReadAloudButton } from "@/components/accessibility/ReadAloud";
 import type { ChatPerson, ChatTeam } from "@/lib/chat/types";
 
 /**
@@ -99,13 +100,16 @@ export function ChatRails({
               filteredPeople.map((person) => {
                 const isActive = activeId === person.userId;
                 return (
-                  <li key={person.userId}>
+                  <li
+                    key={person.userId}
+                    className={`group flex w-full items-center justify-between rounded-[var(--radius-panel)] px-2 py-2 transition-colors ${
+                      isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => onSelectPerson(person.userId)}
-                      className={`group flex w-full items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 text-left transition-colors ${
-                        isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
-                      }`}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
                     >
                       <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={74} />
                       <RailRowText
@@ -115,6 +119,15 @@ export function ChatRails({
                         isActive={isActive}
                       />
                     </button>
+                    <div className="flex items-center pl-2 shrink-0">
+                      <ReadAloudButton
+                        textToRead={person.name}
+                        hoverOnly={false}
+                        size={44}
+                        iconSize={22}
+                        className="rounded-full bg-chat-surface-fg/10 text-chat-surface-fg hover:bg-chat-surface-fg/25 transition-all active:scale-95"
+                      />
+                    </div>
                   </li>
                 );
               })
@@ -132,13 +145,16 @@ export function ChatRails({
               filteredTeams.map((team) => {
                 const isActive = activeId === team.teamId;
                 return (
-                  <li key={team.teamId}>
+                  <li
+                    key={team.teamId}
+                    className={`group flex w-full items-center justify-between rounded-[var(--radius-panel)] px-2 py-2 transition-colors ${
+                      isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => onSelectTeam(team.teamId)}
-                      className={`group flex w-full items-center gap-3 rounded-[var(--radius-panel)] px-2 py-2 text-left transition-colors ${
-                        isActive ? "bg-chat-sidebar-active" : "hover:bg-chat-surface-fg/10"
-                      }`}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
                     >
                       <span
                         aria-hidden="true"
@@ -153,6 +169,15 @@ export function ChatRails({
                         isActive={isActive} 
                       />
                     </button>
+                    <div className="flex items-center pl-2 shrink-0">
+                      <ReadAloudButton
+                        textToRead={team.name}
+                        hoverOnly={false}
+                        size={44}
+                        iconSize={22}
+                        className="rounded-full bg-chat-surface-fg/10 text-chat-surface-fg hover:bg-chat-surface-fg/25 transition-all active:scale-95"
+                      />
+                    </div>
                   </li>
                 );
               })
