@@ -68,7 +68,9 @@ export function ConversationView({
   targetId,
   initialMessages,
   canDeleteAny,
+  canReadAloud,
   canSaveToDrive = false,
+  isBusy = false,
 }: {
   conversationId: string;
   title: string;
@@ -80,6 +82,7 @@ export function ConversationView({
   canDeleteAny: boolean;
   canReadAloud: boolean;
   canSaveToDrive?: boolean;
+  isBusy?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -392,18 +395,42 @@ export function ConversationView({
 
       <header className="flex items-center justify-between px-6 py-4 z-10 bg-chat-surface">
         <div className="flex items-center gap-4 min-w-0">
-          {kind === "team" ? (
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg shadow-sm">
-              <UsersIcon width={28} height={28} />
-            </span>
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white text-2xl font-bold shadow-sm">
-              {title.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <div className="relative shrink-0">
+            {kind === "team" ? (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-surface-fg/10 text-chat-surface-fg shadow-sm">
+                <UsersIcon width={28} height={28} />
+              </span>
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-chat-bubble-own text-white text-2xl font-bold shadow-sm">
+                {title.charAt(0).toUpperCase()}
+              </div>
+            )}
+            {kind === "direct" && (
+              <span
+                className={`absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-2 border-chat-surface ${
+                  isBusy ? "bg-red-500 shadow-sm" : "bg-emerald-500 shadow-sm"
+                }`}
+                title={isBusy ? "Busy - On a call" : "Active now"}
+              />
+            )}
+          </div>
           <div className="flex flex-col min-w-0">
             <h1 className="text-2xl font-bold leading-tight truncate text-chat-surface-fg">{title}</h1>
-            <span className="text-base text-chat-surface-muted leading-tight mt-0.5">Active now</span>
+            {kind === "direct" ? (
+              isBusy ? (
+                <span className="flex items-center gap-1.5 text-base font-semibold text-red-400 leading-tight mt-0.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+                  Busy - On a call
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-base text-chat-surface-muted leading-tight mt-0.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
+                  Active now
+                </span>
+              )
+            ) : (
+              <span className="text-base text-chat-surface-muted leading-tight mt-0.5">Active now</span>
+            )}
           </div>
         </div>
 
@@ -419,6 +446,11 @@ export function ConversationView({
                   window.open(`/meetings/${activeMeetingId}?returnTo=${encodeURIComponent(returnTo)}`, '_blank');
                   return;
                 }
+                if (isBusy) {
+                  setCallNotice(`${title} is currently busy on a call. You cannot call them right now.`);
+                  setTimeout(() => setCallNotice(null), 4000);
+                  return;
+                }
                 setIsCalling(true);
                 
                 const returnTo = window.location.pathname + window.location.search;
@@ -429,12 +461,26 @@ export function ConversationView({
                   setTimeout(() => setCallNotice(null), 4000);
                 }
               }}
-              aria-label={activeMeetingId ? `Rejoin call with ${title}` : `Start call with ${title}`}
-              title={activeMeetingId ? `Call in progress — Click to rejoin` : `Start call with ${title}`}
+              aria-label={
+                activeMeetingId
+                  ? `Rejoin call with ${title}`
+                  : isBusy
+                    ? `${title} is currently busy on a call`
+                    : `Start call with ${title}`
+              }
+              title={
+                activeMeetingId
+                  ? `Call in progress — Click to rejoin`
+                  : isBusy
+                    ? `${title} is currently busy on a call`
+                    : `Start call with ${title}`
+              }
               className={`relative flex h-16 w-16 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 activeMeetingId
                   ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 ring-2 ring-emerald-500 animate-pulse hover:bg-emerald-500/30"
-                  : "bg-chat-surface-fg/10 border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/20 hover:border-chat-surface-fg/30 active:scale-95 shadow-sm"
+                  : isBusy
+                    ? "bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20 active:scale-95 shadow-sm"
+                    : "bg-chat-surface-fg/10 border-chat-border text-chat-surface-fg hover:bg-chat-surface-fg/20 hover:border-chat-surface-fg/30 active:scale-95 shadow-sm"
               }`}
             >
               <PhoneIcon width={36} height={36} fill="currentColor" strokeWidth={2} />

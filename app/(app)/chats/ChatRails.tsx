@@ -19,12 +19,14 @@ export function ChatRails({
   people,
   teams,
   activeId,
+  busyUserIds = [],
   onSelectPerson,
   onSelectTeam,
 }: {
   people: ChatPerson[];
   teams: ChatTeam[];
   activeId: string | null;
+  busyUserIds?: string[];
   onSelectPerson: (userId: string) => void;
   onSelectTeam: (teamId: string) => void;
 }) {
@@ -99,6 +101,7 @@ export function ChatRails({
             ) : (
               filteredPeople.map((person) => {
                 const isActive = activeId === person.userId;
+                const isBusy = busyUserIds.includes(person.userId);
                 return (
                   <li
                     key={person.userId}
@@ -111,17 +114,26 @@ export function ChatRails({
                       onClick={() => onSelectPerson(person.userId)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
                     >
-                      <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={74} />
+                      <div className="relative shrink-0">
+                        <PersonAvatar name={person.name} email={person.email} avatarUrl={person.avatarUrl} size={74} />
+                        <span
+                          className={`absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-2 border-chat-sidebar-bg ${
+                            isBusy ? "bg-red-500 shadow-sm" : "bg-emerald-500 shadow-sm"
+                          }`}
+                          title={isBusy ? "Busy - On a call" : "Active now"}
+                        />
+                      </div>
                       <RailRowText
                         primary={person.name}
                         preview={person.lastMessagePreview}
                         at={person.lastMessageAt}
                         isActive={isActive}
+                        isBusy={isBusy}
                       />
                     </button>
                     <div className="flex items-center pl-2 shrink-0">
                       <ReadAloudButton
-                        textToRead={person.name}
+                        textToRead={isBusy ? `${person.name}. Busy, on a call.` : person.name}
                         hoverOnly={false}
                         size={44}
                         iconSize={22}
@@ -193,18 +205,25 @@ function RailRowText({
   primary, 
   preview, 
   at,
-  isActive
+  isActive,
+  isBusy,
 }: { 
   primary: string; 
   preview: string | null; 
   at: string | null;
   isActive?: boolean;
+  isBusy?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
       <div className="flex min-w-0 flex-1 flex-col justify-center">
         <span className="truncate text-xl font-bold text-chat-sidebar-fg">{primary}</span>
-        {preview ? (
+        {isBusy ? (
+          <span className="flex items-center gap-1.5 text-base font-semibold text-red-400">
+            <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+            Busy - On a call
+          </span>
+        ) : preview ? (
           <span className={`min-w-0 truncate text-lg ${isActive ? "text-chat-sidebar-fg/80" : "text-chat-sidebar-muted"}`}>
             {preview} {at && `· ${formatRelativeTime(at)}`}
           </span>
@@ -216,7 +235,7 @@ function RailRowText({
       </div>
       
       {/* Unread indicator dot */}
-      {!isActive && preview && (
+      {!isActive && preview && !isBusy && (
         <div className="h-3 w-3 shrink-0 rounded-full bg-chat-bubble-own shadow-xs" />
       )}
     </div>

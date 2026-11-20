@@ -8,6 +8,7 @@ import {
   openTeamConversation,
   fetchConversation,
 } from "@/lib/chat/actions";
+import { getBusyUsers } from "@/lib/meetings/actions";
 import { createClient } from "@/lib/supabase/client";
 import { formatMessagePreview } from "@/lib/chat/format";
 import type { ChatPerson, ChatTeam, ConversationKind, ChatMessage } from "@/lib/chat/types";
@@ -71,9 +72,42 @@ export function ChatShell({
   
   const [activeConversationId, setActiveConversationId] = useState<string | null>(initialConversation?.id ?? null);
   const [activeId, setActiveId] = useState<string | null>(null); // userId or teamId for highlight
+  const [busyUserIds, setBusyUserIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  const refreshBusyUsers = useCallback(async () => {
+    try {
+      const res = await getBusyUsers();
+      if (res.ok && res.data) {
+        setBusyUserIds(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch busy users:", err);
+    }
+  }, []);
+
+  // Poll & Realtime listener for busy users on calls
+  useEffect(() => {
+    refreshBusyUsers();
+    const interval = setInterval(refreshBusyUsers, 4000);
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`busy_presence_watch_${viewerId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "meetings" }, () => {
+        refreshBusyUsers();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "call_signals" }, () => {
+        refreshBusyUsers();
+      })
+      .subscribe();
+
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, [refreshBusyUsers, viewerId]);
 
   // Sync URL with conversation state
   useEffect(() => {
@@ -302,6 +336,7 @@ export function ChatShell({
           people={localPeople}
           teams={localTeams}
           activeId={activeId}
+          busyUserIds={busyUserIds}
           onSelectPerson={handleSelectPerson}
           onSelectTeam={handleSelectTeam}
         />
@@ -338,6 +373,7 @@ export function ChatShell({
                     canDeleteAny={canDeleteAny}
                     canReadAloud={canReadAloud}
                     canSaveToDrive={canSaveToDrive}
+                    isBusy={conv.kind === "direct" && conv.targetId ? busyUserIds.includes(conv.targetId) : false}
                   />
                 </div>
               );

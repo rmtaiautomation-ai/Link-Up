@@ -69,6 +69,100 @@ function buildRoomInfo(
 }
 
 // ---------------------------------------------------------------------------
+// Busy Status Checks
+// ---------------------------------------------------------------------------
+
+/**
+ * Computes all user IDs in the organization who are currently busy in an active
+ * meeting or ringing/in-progress call.
+ */
+export async function getOrgBusyUserIds(orgId: string): Promise<string[]> {
+  try {
+    const admin = createAdminClient();
+    const cutoff = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { data: meetings, error: mErr } = await admin
+      .from("meetings")
+      .select("id, status, created_at, ends_at, starts_at, last_activity_at")
+      .eq("org_id", orgId)
+      .in("status", ["active", "ringing", "in_progress"])
+      .is("ended_at", null)
+      .gte("created_at", cutoff);
+
+    if (mErr || !meetings || meetings.length === 0) return [];
+
+    const now = Date.now();
+    const liveMeetingIds: string[] = [];
+
+    for (const m of meetings) {
+      if (m.status === "ringing") {
+        if (now - new Date(m.created_at).getTime() < 75_000) {
+          liveMeetingIds.push(m.id);
+        }
+      } else {
+        const displayStatus = getMeetingDisplayStatus({
+          status: m.status as any,
+          startsAt: m.starts_at,
+          endsAt: m.ends_at,
+          createdAt: m.created_at,
+          endedAt: null,
+          lastActivityAt: m.last_activity_at,
+        });
+        if (displayStatus !== "past") {
+          liveMeetingIds.push(m.id);
+        }
+      }
+    }
+
+    if (liveMeetingIds.length === 0) return [];
+
+    const busySet = new Set<string>();
+
+    const [{ data: signals }, { data: participants }] = await Promise.all([
+      admin
+        .from("call_signals")
+        .select("caller_id, callee_id, status, created_at")
+        .in("meeting_id", liveMeetingIds)
+        .in("status", ["ringing", "answered"]),
+      admin
+        .from("meeting_participants")
+        .select("user_id")
+        .in("meeting_id", liveMeetingIds),
+    ]);
+
+    for (const s of signals ?? []) {
+      if (s.status === "ringing") {
+        if (now - new Date(s.created_at).getTime() < 75_000) {
+          busySet.add(s.caller_id);
+          busySet.add(s.callee_id);
+        }
+      } else {
+        busySet.add(s.caller_id);
+        busySet.add(s.callee_id);
+      }
+    }
+
+    for (const p of participants ?? []) {
+      busySet.add(p.user_id);
+    }
+
+    return Array.from(busySet);
+  } catch (err) {
+    console.error("Failed to compute busy users:", err);
+    return [];
+  }
+}
+
+/**
+ * Server action: Returns all user IDs currently on a call or in a live meeting.
+ */
+export async function getBusyUsers(): Promise<ActionResult & { data?: string[] }> {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+  const busyUserIds = await getOrgBusyUserIds(access.membership.orgId);
+  return { ok: true, data: busyUserIds };
+}
+
+// ---------------------------------------------------------------------------
 // createCall — person-to-person call
 // ---------------------------------------------------------------------------
 
@@ -96,6 +190,21 @@ export async function createCall(
 
   if (callerId === calleeId) {
     return { ok: false, error: "You cannot call yourself." };
+  }
+
+  // Prevent calling someone who is already busy on another call
+  const busyUsers = await getOrgBusyUserIds(membership.orgId);
+  if (busyUsers.includes(calleeId)) {
+    return {
+      ok: false,
+      error: "This person is currently busy on a call. You cannot call them right now.",
+    };
+  }
+  if (busyUsers.includes(callerId)) {
+    return {
+      ok: false,
+      error: "You are already on an active call. Please end your current call first.",
+    };
   }
 
   const supabase = await createClient();

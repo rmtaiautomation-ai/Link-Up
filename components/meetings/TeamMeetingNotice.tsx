@@ -24,23 +24,45 @@ export function TeamMeetingNotice({
     }
 
     const supabase = createClient();
-
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
-    let query = supabase
+    if (otherUserId) {
+      // Direct call: only match active/ringing calls that involve otherUserId
+      const { data: signal } = await supabase
+        .from("call_signals")
+        .select("meeting_id, caller_id, callee_id, meeting:meetings!meeting_id(id, status, ended_at, host:profiles!host_id(full_name))")
+        .in("status", ["ringing", "answered"])
+        .or(`caller_id.eq.${otherUserId},callee_id.eq.${otherUserId}`)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (signal && signal.meeting) {
+        const m = Array.isArray(signal.meeting) ? signal.meeting[0] : signal.meeting;
+        if (m && (m.status === "active" || m.status === "ringing") && !m.ended_at) {
+          const host = Array.isArray(m.host) ? m.host[0] : m.host;
+          const hostName = (host as { full_name?: string })?.full_name ?? null;
+          setActiveMeeting({ id: m.id as string, hostName });
+          onActiveMeetingChange?.(m.id as string);
+          return;
+        }
+      }
+      setActiveMeeting(null);
+      onActiveMeetingChange?.(null);
+      return;
+    }
+
+    // Team meeting: match active meeting for this team
+    const { data } = await supabase
       .from("meetings")
       .select("id, status, host:profiles!host_id(full_name)")
       .in("status", ["active", "ringing"])
       .gte("created_at", twoHoursAgo)
-      .is("ended_at", null);
-
-    if (teamId) {
-      query = query.eq("team_id", teamId);
-    } else if (otherUserId) {
-      query = query.eq("meeting_type", "call");
-    }
-
-    const { data } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      .is("ended_at", null)
+      .eq("team_id", teamId!)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (data) {
       const host = Array.isArray(data.host) ? data.host[0] : data.host;
