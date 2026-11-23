@@ -79,7 +79,7 @@ function buildRoomInfo(
 export async function getOrgBusyUserIds(orgId: string): Promise<string[]> {
   try {
     const admin = createAdminClient();
-    const cutoff = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
+    const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
     const { data: meetings, error: mErr } = await admin
       .from("meetings")
       .select("id, status, created_at, ends_at, starts_at, last_activity_at")
@@ -222,7 +222,7 @@ export async function createCall(
       host_id: callerId,
       status: "ringing",
       starts_at: startedAt,
-      ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(), // 4 hours max
+      ends_at: new Date(Date.now() + 2 * 3_600_000).toISOString(), // 2 hours max
     })
     .select("id")
     .single();
@@ -312,8 +312,10 @@ export async function createTeamMeeting(
     .eq("org_id", membership.orgId).eq("team_id", parsedTeam.data)
     .eq("meeting_type", "team_meeting").eq("status", "active")
     .is("ended_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (existing && getMeetingDisplayStatus({ status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
-    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at }) !== "past") {
+  if (existing && getMeetingDisplayStatus({
+    status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
+    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at
+  }) !== "past") {
     if (!await canAccessMeeting(supabase, existing, viewer, membership)) {
       return { ok: false, error: "A meeting is already active for this team." };
     }
@@ -336,7 +338,7 @@ export async function createTeamMeeting(
       ended_at: null,
       started_at: new Date().toISOString(),
       starts_at: new Date().toISOString(),
-      ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+      ends_at: new Date(Date.now() + 2 * 3_600_000).toISOString(),
     })
     .select("id")
     .single();
@@ -423,8 +425,10 @@ export async function createInstantMeeting(): Promise<
     .select("id, room_id, status, starts_at, ends_at, created_at, ended_at, last_activity_at")
     .eq("org_id", membership.orgId).eq("host_id", viewer.userId).eq("meeting_type", "instant")
     .eq("status", "active").is("ended_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (existing && getMeetingDisplayStatus({ status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
-    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at }) !== "past") {
+  if (existing && getMeetingDisplayStatus({
+    status: existing.status, startsAt: existing.starts_at, endsAt: existing.ends_at,
+    createdAt: existing.created_at, endedAt: existing.ended_at, lastActivityAt: existing.last_activity_at
+  }) !== "past") {
     return { ok: true, data: buildRoomInfo(existing.id, existing.room_id, viewer.fullName ?? viewer.email) };
   }
   const roomId = generateRoomId();
@@ -440,7 +444,7 @@ export async function createInstantMeeting(): Promise<
       status: "active",
       started_at: new Date().toISOString(),
       starts_at: new Date().toISOString(),
-      ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+      ends_at: new Date(Date.now() + 2 * 3_600_000).toISOString(),
     })
     .select("id")
     .single();
@@ -579,8 +583,10 @@ export async function answerCall(
     return { ok: false, error: "Meeting room not found." };
   }
   if (["ended", "cancelled", "declined", "missed"].includes(meetingRow.status) || meetingRow.ended_at ||
-    getMeetingDisplayStatus({ status: meetingRow.status, startsAt: meetingRow.starts_at, endsAt: meetingRow.ends_at,
-      createdAt: meetingRow.created_at, lastActivityAt: meetingRow.last_activity_at }) === "past") {
+    getMeetingDisplayStatus({
+      status: meetingRow.status, startsAt: meetingRow.starts_at, endsAt: meetingRow.ends_at,
+      createdAt: meetingRow.created_at, lastActivityAt: meetingRow.last_activity_at
+    }) === "past") {
     return { ok: false, error: "This meeting has already ended." };
   }
 
@@ -960,10 +966,10 @@ export async function endMeeting(meetingId: string): Promise<ActionResult> {
     return { ok: false, error: "Meeting not found." };
   }
 
-  const m = meeting as { 
-    id: string; 
+  const m = meeting as {
+    id: string;
     org_id: string;
-    started_at: string | null; 
+    started_at: string | null;
     status: string;
     meeting_type: string;
     team_id: string | null;
@@ -1172,8 +1178,10 @@ export async function joinMeeting(
   if (!await canAccessMeeting(supabase, m, viewer, membership)) {
     return { ok: false, error: "You do not have access to this meeting." };
   }
-  if (getMeetingDisplayStatus({ status: m.status as import("./types").MeetingStatus, endedAt: m.ended_at,
-    startsAt: m.starts_at, endsAt: m.ends_at, createdAt: m.created_at, lastActivityAt: m.last_activity_at }) === "past") {
+  if (getMeetingDisplayStatus({
+    status: m.status as import("./types").MeetingStatus, endedAt: m.ended_at,
+    startsAt: m.starts_at, endsAt: m.ends_at, createdAt: m.created_at, lastActivityAt: m.last_activity_at
+  }) === "past") {
     return { ok: false, error: "This meeting has expired." };
   }
   // 'instant' — any org member may join; org isolation check above already covers it.
@@ -1256,7 +1264,7 @@ export async function updateMeetingStatus(
   if (meeting.meeting_type === "client" && status === "in_progress") {
     mutation = meeting.ends_at ? mutation.eq("ends_at", meeting.ends_at).gt("ends_at", new Date().toISOString()) : mutation.is("ends_at", null);
     mutation = meeting.starts_at ? mutation.eq("starts_at", meeting.starts_at) : mutation.is("starts_at", null);
-    if (!meeting.ends_at) mutation = mutation.gt("starts_at", new Date(Date.now() - 4 * 3_600_000).toISOString());
+    if (!meeting.ends_at) mutation = mutation.gt("starts_at", new Date(Date.now() - 2 * 3_600_000).toISOString());
   }
   const { data: updated, error: updateError } = await mutation.select("id").maybeSingle();
 

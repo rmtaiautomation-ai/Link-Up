@@ -3,7 +3,7 @@ import type { Meeting, MeetingStatus } from "./types";
 type StateInput = Pick<Meeting, "status"> & Partial<Pick<Meeting, "endedAt" | "endsAt" | "startsAt" | "createdAt" | "lastActivityAt">>;
 
 export const MEETING_ACTIVITY_LEASE_MS = 120_000;
-export const DEFAULT_MEETING_DURATION_MS = 4 * 3_600_000;
+export const DEFAULT_MEETING_DURATION_MS = 2 * 3_600_000;
 
 export function hasRecentMeetingActivity(lastActivityAt: string | null | undefined, now = Date.now()) {
   const activity = Date.parse(lastActivityAt ?? "");

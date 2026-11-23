@@ -1,6 +1,6 @@
--- Extend default call & meeting live window from 1 hour to 4 hours,
+-- Set default call & meeting live window to 2 hours,
 -- and raise Daily room expiry buffer accordingly so participants can join/rejoin
--- throughout long calls (up to 4-5+ hours).
+-- throughout long calls (up to 2 hours).
 
 begin;
 
@@ -9,7 +9,7 @@ returns boolean language sql stable set search_path = public, pg_catalog as $$
   select p.ended_at is null and (
     (p.status = 'ringing' and p.created_at > statement_timestamp() - interval '75 seconds') or
     (p.status in ('active','in_progress') and (
-      coalesce(p.ends_at, p.starts_at + interval '4 hours', p.created_at + interval '4 hours') > statement_timestamp()
+      coalesce(p.ends_at, p.starts_at + interval '2 hours', p.created_at + interval '2 hours') > statement_timestamp()
       or (p.last_activity_at <= statement_timestamp() and p.last_activity_at > statement_timestamp() - interval '120 seconds')
     ))
   ) is true
@@ -20,7 +20,7 @@ create or replace function public.daily_meeting_available(m public.meetings)
 returns boolean language sql stable set search_path=public,pg_catalog as $$
   select m.ended_at is null and m.cancelled_at is null and m.meeting_type in ('call','instant','team_meeting','client')
     and (public.meeting_has_live_window(m) or (m.status in ('scheduled','waiting')
-      and coalesce(m.ends_at,m.starts_at+interval '4 hours',m.created_at+interval '4 hours')>statement_timestamp())) is true
+      and coalesce(m.ends_at,m.starts_at+interval '2 hours',m.created_at+interval '2 hours')>statement_timestamp())) is true
 $$;
 revoke all on function public.daily_meeting_available(public.meetings) from public, anon, authenticated;
 
@@ -46,7 +46,7 @@ begin
     insert into public.daily_meeting_rooms(meeting_id,org_id,generation,room_name,domain,source_hash,expires_at)
       values(m.id,m.org_id,next_generation,'rh-daily-'||replace(m.id::text,'-','')||'-'||next_generation,
         p_domain,public.daily_meeting_source_hash(m),to_timestamp(floor(extract(epoch from
-          greatest(coalesce(m.ends_at,m.starts_at+interval '4 hours',m.created_at+interval '4 hours')+interval '2 hours',now()+interval '4 hours')))))
+          greatest(coalesce(m.ends_at,m.starts_at+interval '2 hours',m.created_at+interval '2 hours')+interval '2 hours',now()+interval '2 hours')))))
       returning * into r;
   end if;
   if r.status in ('retiring','retired') then return to_jsonb(r)||jsonb_build_object('outcome',r.status); end if;
@@ -83,7 +83,7 @@ begin
   if r.status='failed' and r.retry_at>now() then return jsonb_build_object('outcome','backoff'); end if;
   if r.provider_room_id is null then return jsonb_build_object('outcome','absent'); end if;
   update public.daily_meeting_rooms set status='provisioning',lease_id=gen_random_uuid(),lease_until=now()+interval '45 seconds',
-    expires_at=case when expires_at<now()+interval '5 minutes' then to_timestamp(floor(extract(epoch from now()+interval '4 hours'))) else expires_at end,
+    expires_at=case when expires_at<now()+interval '5 minutes' then to_timestamp(floor(extract(epoch from now()+interval '2 hours'))) else expires_at end,
     retry_at=null,error_code=null,attempt_count=attempt_count+1,updated_at=now()
     where meeting_id=r.meeting_id and generation=r.generation returning * into r;
   return to_jsonb(r)||jsonb_build_object('outcome','claimed');
