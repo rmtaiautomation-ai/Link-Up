@@ -35,6 +35,7 @@ export function ChatShell({
   canReadAloud,
   canSaveToDrive = false,
   initialConversation,
+  initialPreloadedConversations = [],
 }: {
   people: ChatPerson[];
   teams: ChatTeam[];
@@ -44,38 +45,106 @@ export function ChatShell({
   canReadAloud: boolean;
   canSaveToDrive?: boolean;
   initialConversation: ConversationState;
+  initialPreloadedConversations?: NonNullable<ConversationState>[];
 }) {
   const [localPeople, setLocalPeople] = useState<ChatPerson[]>(people);
   const [localTeams, setLocalTeams] = useState<ChatTeam[]>(teams);
   const [prevPeople, setPrevPeople] = useState(people);
   const [prevTeams, setPrevTeams] = useState(teams);
 
+  // Cache of all conversations that have been loaded in this session
+  const [openedConversations, setOpenedConversations] = useState<Map<string, NonNullable<ConversationState>>>(() => {
+    const map = new Map<string, NonNullable<ConversationState>>();
+    for (const conv of initialPreloadedConversations) {
+      if (conv) map.set(conv.id, conv);
+    }
+    if (initialConversation) map.set(initialConversation.id, initialConversation);
+    return map;
+  });
+
+  // Track which conversations have actually been viewed so we only mount DOM/realtime for visited chats
+  const [visitedConvIds, setVisitedConvIds] = useState<Set<string>>(() => {
+    const set = new Set<string>();
+    if (initialConversation) set.add(initialConversation.id);
+    return set;
+  });
+  
+  // Mappings to instantly resolve a user/team click to a conversation ID without hitting the server
+  const [userToConv, setUserToConv] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const p of people) {
+      if (p.conversationId) map[p.userId] = p.conversationId;
+    }
+    for (const conv of initialPreloadedConversations) {
+      if (conv?.kind === "direct" && conv.targetId) map[conv.targetId] = conv.id;
+    }
+    if (initialConversation?.kind === "direct" && initialConversation.targetId) {
+      map[initialConversation.targetId] = initialConversation.id;
+    }
+    return map;
+  });
+
+  const [teamToConv, setTeamToConv] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const t of teams) {
+      if (t.conversationId) map[t.teamId] = t.conversationId;
+    }
+    for (const conv of initialPreloadedConversations) {
+      if (conv?.kind === "team" && conv.targetId) map[conv.targetId] = conv.id;
+    }
+    if (initialConversation?.kind === "team" && initialConversation.targetId) {
+      map[initialConversation.targetId] = initialConversation.id;
+    }
+    return map;
+  });
+
   if (people !== prevPeople) {
     setPrevPeople(people);
     setLocalPeople(people);
+    setUserToConv((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const p of people) {
+        if (p.conversationId && next[p.userId] !== p.conversationId) {
+          next[p.userId] = p.conversationId;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
   }
   if (teams !== prevTeams) {
     setPrevTeams(teams);
     setLocalTeams(teams);
+    setTeamToConv((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const t of teams) {
+        if (t.conversationId && next[t.teamId] !== t.conversationId) {
+          next[t.teamId] = t.conversationId;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
   }
-
-  // Cache of all conversations that have been loaded in this session
-  const [openedConversations, setOpenedConversations] = useState<Map<string, ConversationState>>(() => {
-    const map = new Map<string, ConversationState>();
-    if (initialConversation) map.set(initialConversation.id, initialConversation);
-    return map;
-  });
-  
-  // Mappings to instantly resolve a user/team click to a conversation ID without hitting the server
-  const [userToConv, setUserToConv] = useState<Record<string, string>>({});
-  const [teamToConv, setTeamToConv] = useState<Record<string, string>>({});
   
   const [activeConversationId, setActiveConversationId] = useState<string | null>(initialConversation?.id ?? null);
-  const [activeId, setActiveId] = useState<string | null>(null); // userId or teamId for highlight
+  const [activeId, setActiveId] = useState<string | null>(initialConversation?.targetId ?? null); // userId or teamId for highlight
   const [busyUserIds, setBusyUserIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const loadingRef = useRef(false);
+  const openedConvRef = useRef(openedConversations);
+  useEffect(() => {
+    openedConvRef.current = openedConversations;
+  }, [openedConversations]);
+  const visitedConvRef = useRef(visitedConvIds);
+  useEffect(() => {
+    visitedConvRef.current = visitedConvIds;
+  }, [visitedConvIds]);
+  const latestTargetRef = useRef<string | null>(initialConversation?.targetId ?? null);
 
   const refreshBusyUsers = useCallback(async () => {
     try {
@@ -109,15 +178,23 @@ export function ChatShell({
     };
   }, [refreshBusyUsers, viewerId]);
 
-  // Sync URL with conversation state
+  // Sync URL with conversation state and mark active conversation as visited
   useEffect(() => {
+    if (activeConversationId) {
+      setVisitedConvIds((prev) => {
+        if (prev.has(activeConversationId)) return prev;
+        const next = new Set(prev);
+        next.add(activeConversationId);
+        return next;
+      });
+    }
     const url = activeConversationId
       ? `/chats?c=${activeConversationId}`
       : "/chats";
     window.history.replaceState(null, "", url);
   }, [activeConversationId]);
 
-  // Real-time listener for incoming messages to reorder the rails
+  // Real-time listener for incoming messages to reorder the rails & keep unmounted cache fresh
   useEffect(() => {
     const supabase = createClient();
     const channel = supabase
@@ -155,6 +232,26 @@ export function ChatShell({
             updated[index] = { ...updated[index], lastMessagePreview: preview, lastMessageAt: at } as ChatTeam;
             return updated.sort(sortFunc);
           });
+
+          // If this conversation is preloaded in memory but not yet mounted as a ConversationView,
+          // refresh its cached snapshot in the background so opening it shows the newest message immediately.
+          if (convId && openedConvRef.current.has(convId) && !visitedConvRef.current.has(convId)) {
+            void fetchConversation(convId).then((res) => {
+              if (res.ok) {
+                setOpenedConversations((prev) => {
+                  const next = new Map(prev);
+                  next.set(res.info.id, {
+                    id: res.info.id,
+                    title: res.info.title,
+                    kind: res.info.kind,
+                    targetId: res.info.targetId,
+                    messages: res.messages,
+                  });
+                  return next;
+                });
+              }
+            }).catch(() => {});
+          }
         }
       )
       .subscribe();
@@ -164,169 +261,234 @@ export function ChatShell({
     };
   }, []);
 
-  // Background preloader for visible active conversations
+  // Ordered idle background preloader: preloads top-to-bottom while yielding to user clicks
   useEffect(() => {
     let mounted = true;
-    
-    const preload = async () => {
-      // Preload all people/teams that actually have active chats
-      const activePeople = people.filter(p => p.lastMessagePreview);
-      const activeTeams = teams.filter(t => t.lastMessagePreview);
-      
-      for (const p of activePeople) {
-        if (!mounted) return;
-        await new Promise(res => setTimeout(res, 200)); // breathe
-        try {
-          const res = await openDirectConversation(p.userId);
-          if (res.ok && mounted) {
-            setUserToConv(prev => ({ ...prev, [p.userId]: res.conversationId }));
-            const convRes = await fetchConversation(res.conversationId);
-            if (convRes.ok && mounted) {
-              setOpenedConversations(prev => {
-                if (prev.has(convRes.info.id)) return prev;
-                const next = new Map(prev);
-                next.set(convRes.info.id, {
-                  id: convRes.info.id,
-                  title: convRes.info.title,
-                  kind: convRes.info.kind,
-                  targetId: convRes.info.targetId,
-                  messages: convRes.messages,
-                });
-                return next;
-              });
-            }
-          }
-        } catch { /* ignore */ }
-      }
-      
-      for (const t of activeTeams) {
-        if (!mounted) return;
-        await new Promise(res => setTimeout(res, 200));
-        try {
-          const res = await openTeamConversation(t.teamId);
-          if (res.ok && mounted) {
-            setTeamToConv(prev => ({ ...prev, [t.teamId]: res.conversationId }));
-            const convRes = await fetchConversation(res.conversationId);
-            if (convRes.ok && mounted) {
-              setOpenedConversations(prev => {
-                if (prev.has(convRes.info.id)) return prev;
-                const next = new Map(prev);
-                next.set(convRes.info.id, {
-                  id: convRes.info.id,
-                  title: convRes.info.title,
-                  kind: convRes.info.kind,
-                  targetId: convRes.info.targetId,
-                  messages: convRes.messages,
-                });
-                return next;
-              });
-            }
-          }
-        } catch { /* ignore */ }
+
+    const waitUntilIdle = async () => {
+      while (mounted && loadingRef.current) {
+        await new Promise((res) => setTimeout(res, 150));
       }
     };
 
-    const timer = setTimeout(preload, 1500);
+    const preload = async () => {
+      // 1. Preload people in exact top-to-bottom display order
+      for (const p of people) {
+        if (!mounted) return;
+        await waitUntilIdle();
+        if (!mounted) return;
+
+        try {
+          let convId = p.conversationId;
+          if (!convId) {
+            const res = await openDirectConversation(p.userId);
+            if (!res.ok || !mounted) continue;
+            convId = res.conversationId;
+          }
+          setUserToConv((prev) => (prev[p.userId] === convId ? prev : { ...prev, [p.userId]: convId! }));
+
+          if (openedConvRef.current.has(convId)) continue;
+
+          await waitUntilIdle();
+          if (!mounted || openedConvRef.current.has(convId)) continue;
+
+          const convRes = await fetchConversation(convId);
+          if (convRes.ok && mounted) {
+            setOpenedConversations((prev) => {
+              if (prev.has(convRes.info.id)) return prev;
+              const next = new Map(prev);
+              next.set(convRes.info.id, {
+                id: convRes.info.id,
+                title: convRes.info.title,
+                kind: convRes.info.kind,
+                targetId: convRes.info.targetId ?? p.userId,
+                messages: convRes.messages,
+              });
+              return next;
+            });
+          }
+        } catch {
+          /* ignore background preload errors */
+        }
+      }
+
+      // 2. Preload teams in exact top-to-bottom display order
+      for (const t of teams) {
+        if (!mounted) return;
+        await waitUntilIdle();
+        if (!mounted) return;
+
+        try {
+          let convId = t.conversationId;
+          if (!convId) {
+            const res = await openTeamConversation(t.teamId);
+            if (!res.ok || !mounted) continue;
+            convId = res.conversationId;
+          }
+          setTeamToConv((prev) => (prev[t.teamId] === convId ? prev : { ...prev, [t.teamId]: convId! }));
+
+          if (openedConvRef.current.has(convId)) continue;
+
+          await waitUntilIdle();
+          if (!mounted || openedConvRef.current.has(convId)) continue;
+
+          const convRes = await fetchConversation(convId);
+          if (convRes.ok && mounted) {
+            setOpenedConversations((prev) => {
+              if (prev.has(convRes.info.id)) return prev;
+              const next = new Map(prev);
+              next.set(convRes.info.id, {
+                id: convRes.info.id,
+                title: convRes.info.title,
+                kind: convRes.info.kind,
+                targetId: convRes.info.targetId ?? t.teamId,
+                messages: convRes.messages,
+              });
+              return next;
+            });
+          }
+        } catch {
+          /* ignore background preload errors */
+        }
+      }
+    };
+
+    const timer = setTimeout(preload, 250);
     return () => {
       mounted = false;
       clearTimeout(timer);
     };
   }, [people, teams]);
 
-  const switchDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // 0ms synchronous switch when conversation is already cached in memory
   const switchToCachedConversation = useCallback((conversationId: string) => {
-    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
-    setLoading(true);
-    switchDelayRef.current = setTimeout(() => {
-      startTransition(() => {
-        setActiveConversationId(conversationId);
-        setLoading(false);
-      });
-    }, 300);
+    loadingRef.current = false;
+    setLoading(false);
+    setError(null);
+    setVisitedConvIds((prev) => {
+      if (prev.has(conversationId)) return prev;
+      const next = new Set(prev);
+      next.add(conversationId);
+      return next;
+    });
+    setActiveConversationId(conversationId);
   }, []);
 
-  const loadConversation = useCallback(async (conversationId: string) => {
-    if (openedConversations.has(conversationId)) {
+  const loadConversation = useCallback(async (conversationId: string, requestedTargetId: string) => {
+    if (openedConvRef.current.has(conversationId)) {
       switchToCachedConversation(conversationId);
       return;
     }
 
-    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
-    startTransition(async () => {
+    try {
       const result = await fetchConversation(conversationId);
       if (result.ok) {
-        const convState: ConversationState = {
+        const convState: NonNullable<ConversationState> = {
           id: result.info.id,
           title: result.info.title,
           kind: result.info.kind,
-          targetId: result.info.targetId,
+          targetId: result.info.targetId ?? requestedTargetId,
           messages: result.messages,
         };
-        setOpenedConversations(prev => {
+        setOpenedConversations((prev) => {
           const next = new Map(prev);
           next.set(convState.id, convState);
           return next;
         });
-        setActiveConversationId(convState.id);
-      } else {
+        if (latestTargetRef.current === requestedTargetId) {
+          setVisitedConvIds((prev) => {
+            if (prev.has(convState.id)) return prev;
+            const next = new Set(prev);
+            next.add(convState.id);
+            return next;
+          });
+          setActiveConversationId(convState.id);
+        }
+      } else if (latestTargetRef.current === requestedTargetId) {
         setError(result.error);
       }
-      setLoading(false);
-    });
-  }, [openedConversations, startTransition, switchToCachedConversation]);
+    } finally {
+      if (latestTargetRef.current === requestedTargetId) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
+    }
+  }, [switchToCachedConversation]);
 
   const handleSelectPerson = useCallback(async (userId: string) => {
+    latestTargetRef.current = userId;
     setActiveId(userId);
-    
-    // Instant switch if we already know the conversation ID and have it loaded
-    const knownConvId = userToConv[userId];
-    if (knownConvId && openedConversations.has(knownConvId)) {
+
+    const knownConvId =
+      userToConv[userId] ?? localPeople.find((p) => p.userId === userId)?.conversationId ?? null;
+
+    // Instant 0ms switch if already cached in memory
+    if (knownConvId && openedConvRef.current.has(knownConvId)) {
       switchToCachedConversation(knownConvId);
       return;
     }
 
-    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
+    // If we already know the conversation ID from the sidebar, skip openDirectConversation round-trip
+    if (knownConvId) {
+      setUserToConv((prev) => (prev[userId] === knownConvId ? prev : { ...prev, [userId]: knownConvId }));
+      await loadConversation(knownConvId, userId);
+      return;
+    }
+
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     startTransition(async () => {
       const result = await openDirectConversation(userId);
       if (result.ok) {
-        setUserToConv(prev => ({ ...prev, [userId]: result.conversationId }));
-        await loadConversation(result.conversationId);
-      } else {
+        setUserToConv((prev) => ({ ...prev, [userId]: result.conversationId }));
+        await loadConversation(result.conversationId, userId);
+      } else if (latestTargetRef.current === userId) {
         setError(result.error);
+        loadingRef.current = false;
         setLoading(false);
       }
     });
-  }, [userToConv, openedConversations, loadConversation, startTransition, switchToCachedConversation]);
+  }, [userToConv, localPeople, loadConversation, startTransition, switchToCachedConversation]);
 
   const handleSelectTeam = useCallback(async (teamId: string) => {
+    latestTargetRef.current = teamId;
     setActiveId(teamId);
-    
-    // Instant switch if we already know the conversation ID and have it loaded
-    const knownConvId = teamToConv[teamId];
-    if (knownConvId && openedConversations.has(knownConvId)) {
+
+    const knownConvId =
+      teamToConv[teamId] ?? localTeams.find((t) => t.teamId === teamId)?.conversationId ?? null;
+
+    // Instant 0ms switch if already cached in memory
+    if (knownConvId && openedConvRef.current.has(knownConvId)) {
       switchToCachedConversation(knownConvId);
       return;
     }
 
-    if (switchDelayRef.current) clearTimeout(switchDelayRef.current);
+    // If we already know the conversation ID from the sidebar, skip openTeamConversation round-trip
+    if (knownConvId) {
+      setTeamToConv((prev) => (prev[teamId] === knownConvId ? prev : { ...prev, [teamId]: knownConvId }));
+      await loadConversation(knownConvId, teamId);
+      return;
+    }
+
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     startTransition(async () => {
       const result = await openTeamConversation(teamId);
       if (result.ok) {
-        setTeamToConv(prev => ({ ...prev, [teamId]: result.conversationId }));
-        await loadConversation(result.conversationId);
-      } else {
+        setTeamToConv((prev) => ({ ...prev, [teamId]: result.conversationId }));
+        await loadConversation(result.conversationId, teamId);
+      } else if (latestTargetRef.current === teamId) {
         setError(result.error);
+        loadingRef.current = false;
         setLoading(false);
       }
     });
-  }, [teamToConv, openedConversations, loadConversation, startTransition, switchToCachedConversation]);
+  }, [teamToConv, localTeams, loadConversation, startTransition, switchToCachedConversation]);
 
   return (
     <div className="flex h-full w-full flex-col sm:flex-row overflow-hidden bg-chat-app-bg text-chat-surface-fg">
@@ -357,10 +519,13 @@ export function ChatShell({
           <>
             {Array.from(openedConversations.values()).map((conv) => {
               if (!conv) return null;
+              const isCurrent = conv.id === activeConversationId;
+              // Only mount the DOM & realtime subscription for conversations the user has actually visited
+              if (!isCurrent && !visitedConvIds.has(conv.id)) return null;
               return (
                 <div
                   key={conv.id}
-                  className={`h-full w-full flex-col ${conv.id === activeConversationId ? "flex" : "hidden"}`}
+                  className={`h-full w-full flex-col ${isCurrent ? "flex" : "hidden"}`}
                 >
                   <ConversationView
                     conversationId={conv.id}
@@ -374,6 +539,7 @@ export function ChatShell({
                     canReadAloud={canReadAloud}
                     canSaveToDrive={canSaveToDrive}
                     isBusy={conv.kind === "direct" && conv.targetId ? busyUserIds.includes(conv.targetId) : false}
+                    isActive={isCurrent}
                   />
                 </div>
               );

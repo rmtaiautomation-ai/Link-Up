@@ -72,6 +72,7 @@ export function ConversationView({
   canReadAloud,
   canSaveToDrive = false,
   isBusy = false,
+  isActive = true,
 }: {
   conversationId: string;
   title: string;
@@ -84,6 +85,7 @@ export function ConversationView({
   canReadAloud: boolean;
   canSaveToDrive?: boolean;
   isBusy?: boolean;
+  isActive?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -103,8 +105,8 @@ export function ConversationView({
   const isOnline = useOnlineStatus();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [isRecording, setIsRecording] = useState(false);
-  const attachmentUrls = useChatAttachmentUrls(conversationId, messages);
-  const { refreshMedia, removeMessage, messageRemoved } = useChatMediaSync(conversationId, setMessages);
+  const attachmentUrls = useChatAttachmentUrls(conversationId, messages, isActive);
+  const { refreshMedia, removeMessage, messageRemoved } = useChatMediaSync(conversationId, setMessages, isActive);
 
   function handleMediaSent() {
     refreshMedia(true);
@@ -562,7 +564,7 @@ export function ConversationView({
         </div>
       )}
 
-      {targetId && (
+      {isActive && targetId && (
         <TeamMeetingNotice
           teamId={kind === "team" ? targetId : undefined}
           otherUserId={kind === "direct" ? targetId : undefined}

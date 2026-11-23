@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { getAccessState } from "@/lib/auth/access";
 import { getChatPeople, getChatTeams, getConversationInfo, getConversationMessages } from "@/lib/chat/queries";
@@ -36,21 +35,22 @@ export default async function ChatsPage({
     getChatTeams(viewer.userId),
   ]);
 
-  // If the URL already has a conversation id (bookmark, refresh, or redirect from
-  // the /chats/u/ and /chats/t/ resolver routes), pre-load it server-side so the
-  // page doesn't flash an empty state before the client hydrates.
-  let initialConversation: {
+  type LoadedConversation = {
     id: string;
     title: string;
     kind: "direct" | "team";
     targetId?: string;
     messages: Awaited<ReturnType<typeof getConversationMessages>>;
-  } | null = null;
+  };
+
+  let initialConversation: LoadedConversation | null = null;
 
   if (conversationId) {
-    const info = await getConversationInfo(conversationId, viewer.userId);
+    const [info, messages] = await Promise.all([
+      getConversationInfo(conversationId, viewer.userId),
+      getConversationMessages(conversationId, viewer.userId),
+    ]);
     if (info) {
-      const messages = await getConversationMessages(info.id, viewer.userId);
       initialConversation = {
         id: info.id,
         title: info.title,
@@ -59,6 +59,21 @@ export default async function ChatsPage({
         messages,
       };
     }
+  }
+
+  // Pre-cache the #1 top person's conversation on the server so clicking the most
+  // recent person on top opens in 0ms without waiting for a client round-trip.
+  const initialPreloadedConversations: LoadedConversation[] = [];
+  const topPerson = people.find((p) => p.conversationId && p.conversationId !== conversationId);
+  if (topPerson?.conversationId) {
+    const topMessages = await getConversationMessages(topPerson.conversationId, viewer.userId);
+    initialPreloadedConversations.push({
+      id: topPerson.conversationId,
+      title: topPerson.name,
+      kind: "direct",
+      targetId: topPerson.userId,
+      messages: topMessages,
+    });
   }
 
   return (
@@ -75,7 +90,7 @@ export default async function ChatsPage({
         hasPrimaryAdminOrPermission(membership, "chat.save_to_drive")
       }
       initialConversation={initialConversation}
+      initialPreloadedConversations={initialPreloadedConversations}
     />
   );
 }
-

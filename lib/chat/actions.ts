@@ -517,9 +517,11 @@ export async function fetchConversation(conversationId: string): Promise<FetchCo
   const access = await getAccessState();
   if (access.kind !== "allowed") return { ok: false, error: "Not authenticated." };
 
-  const info = await getConversationInfo(parsed.data, access.viewer.userId);
+  const [info, messages] = await Promise.all([
+    getConversationInfo(parsed.data, access.viewer.userId),
+    getConversationMessages(parsed.data, access.viewer.userId),
+  ]);
   if (!info) return { ok: false, error: "Conversation not found." };
 
-  const messages = await getConversationMessages(info.id, access.viewer.userId);
   return { ok: true, info, messages };
 }

@@ -44,7 +44,8 @@ async function getLatestMessageByConversation(
     .from("messages")
     .select("conversation_id, body, kind, created_at")
     .in("conversation_id", conversationIds)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(Math.max(200, conversationIds.length * 40));
 
   for (const row of data ?? []) {
     if (result.has(row.conversation_id)) continue; // already have the newest

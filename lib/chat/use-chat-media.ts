@@ -27,7 +27,7 @@ export function mergeChatMedia(current: ChatMessage[], incoming: ChatMessage[], 
 }
 
 /** Notifications are hints only: all media is reloaded through authenticated RLS queries. */
-export function useChatMediaSync(conversationId: string, setMessages: Dispatch<SetStateAction<ChatMessage[]>>) {
+export function useChatMediaSync(conversationId: string, setMessages: Dispatch<SetStateAction<ChatMessage[]>>, isActive = true) {
   const work = useRef<{ request: (followUp?: boolean) => void; removed: Set<string> } | null>(null);
   const refreshMedia = useCallback((followUp = false) => work.current?.request(followUp), []);
   const removeMessage = useCallback((id: string) => {
@@ -37,6 +37,7 @@ export function useChatMediaSync(conversationId: string, setMessages: Dispatch<S
   const messageRemoved = useCallback((id: string) => work.current?.removed.has(id) ?? false, []);
 
   useEffect(() => {
+    if (!isActive) return;
     let disposed = false, inFlight = false, queued = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const followUps = new Map<number, ReturnType<typeof setTimeout>>();
@@ -80,12 +81,12 @@ export function useChatMediaSync(conversationId: string, setMessages: Dispatch<S
       document.removeEventListener("visibilitychange", recover);
       work.current = null;
     };
-  }, [conversationId, setMessages]);
+  }, [conversationId, setMessages, isActive]);
   return { refreshMedia, removeMessage, messageRemoved };
 }
 
 /** Cache only successful URL results, with bounded retry for missing/failed links. */
-export function useChatAttachmentUrls(conversationId: string, messages: ChatMessage[]) {
+export function useChatAttachmentUrls(conversationId: string, messages: ChatMessage[], isActive = true) {
   const pathsKey = useMemo(() => JSON.stringify([...new Set(messages.flatMap(m => [
     ...m.attachments.map(a => a.storagePath), ...(m.voice ? [m.voice.storagePath] : []),
   ]))].sort()), [messages]);
@@ -93,11 +94,13 @@ export function useChatAttachmentUrls(conversationId: string, messages: ChatMess
   const [resolved, setResolved] = useState<{ conversationId: string; urls: Record<string, string> }>({ conversationId, urls: {} });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (!isActive) return;
     const recover = () => setRetry(n => n + 1);
     window.addEventListener("focus", recover); window.addEventListener("online", recover);
     return () => { window.removeEventListener("focus", recover); window.removeEventListener("online", recover); };
-  }, []);
+  }, [isActive]);
   useEffect(() => {
+    if (!isActive) return;
     let disposed = false, timer: ReturnType<typeof setTimeout> | undefined;
     if (cache.current.conversationId !== conversationId) cache.current = { conversationId, urls: {} };
     const paths = JSON.parse(pathsKey) as string[];
@@ -117,6 +120,6 @@ export function useChatAttachmentUrls(conversationId: string, messages: ChatMess
     };
     void hydrate(0);
     return () => { disposed = true; if (timer) clearTimeout(timer); };
-  }, [conversationId, pathsKey, retry]);
+  }, [conversationId, pathsKey, retry, isActive]);
   return resolved.conversationId === conversationId ? resolved.urls : {};
 }
