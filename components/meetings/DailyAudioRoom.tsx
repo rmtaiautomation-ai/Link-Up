@@ -52,9 +52,21 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
   const [localScreenActive, setLocalScreenActive] = useState(false);
   const [sharePending, setSharePending] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const shareRequestPending = useRef(false);
   const connecting = !joined && (status === "Connecting…" || (props.autoJoin === true && status === "Ready to join"));
   const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!joined) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [joined]);
   useEffect(() => {
     if (!connecting) return;
     const timer = setTimeout(() => setSlow(true), 10_000);
@@ -187,8 +199,18 @@ export function DailyAudioRoom(props: DailyAudioRoomProps) {
         : "Could not start screen sharing. Check your browser permissions and try again.");
     }
   };
+  const formatElapsed = (totalSeconds: number) => {
+    const s = Math.max(0, Math.floor(totalSeconds));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) {
+      return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${rem.toString().padStart(2, "0")}`;
+    }
+    return `${m.toString().padStart(2, "0")}:${rem.toString().padStart(2, "0")}`;
+  };
   return <section aria-label="Audio meeting" className="flex h-full min-h-0 flex-col overflow-hidden bg-[#090f1d] text-white">
-    <MeetingHeader status={connecting ? undefined : status} connected={joined} />
+    <MeetingHeader status={connecting ? undefined : status} connected={joined} durationText={joined ? formatElapsed(elapsedSeconds) : undefined} />
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-8 sm:py-8">
       {error && <p role="alert" className="mx-auto mb-6 w-full max-w-3xl rounded-xl border border-red-400/40 bg-red-950/70 p-4 text-base leading-relaxed text-red-100">{error}</p>}
       {shareError && <p role="alert" className="mx-auto mb-4 w-full max-w-3xl rounded-xl border border-amber-400/40 bg-amber-950/40 p-4 text-base text-amber-100">{shareError}</p>}

@@ -24,7 +24,7 @@ export function TeamMeetingNotice({
     }
 
     const supabase = createClient();
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
 
     if (otherUserId) {
       // Direct call: only match active/ringing calls that involve otherUserId
@@ -57,7 +57,7 @@ export function TeamMeetingNotice({
       .from("meetings")
       .select("id, status, host:profiles!host_id(full_name)")
       .in("status", ["active", "ringing"])
-      .gte("created_at", twoHoursAgo)
+      .gte("created_at", fiveHoursAgo)
       .is("ended_at", null)
       .eq("team_id", teamId!)
       .order("created_at", { ascending: false })

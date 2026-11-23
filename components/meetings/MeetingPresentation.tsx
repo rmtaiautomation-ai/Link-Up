@@ -4,7 +4,7 @@ import { MicrophoneIcon, MonitorIcon, PhoneIcon } from "@/components/icons";
 
 export const meetingButton = "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-50";
 
-export function MeetingHeader({ status, connected = false }: { status?: string; connected?: boolean }) {
+export function MeetingHeader({ status, connected = false, durationText }: { status?: string; connected?: boolean; durationText?: string }) {
   return <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-slate-800 px-5 py-4 sm:px-8 sm:py-5">
     <div className="flex items-center gap-3 sm:gap-5">
       <span className="flex items-center gap-2.5 font-semibold tracking-tight"><Logo size={32} /><span className="hidden sm:inline">Robots Helper</span></span>
@@ -13,7 +13,15 @@ export function MeetingHeader({ status, connected = false }: { status?: string; 
     </div>
     {status && <p role="status" className="flex min-w-0 items-center gap-2.5 text-base text-slate-300">
       <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${connected ? "bg-emerald-400" : "bg-slate-500"}`} />
-      {status}
+      <span>{status}</span>
+      {durationText && (
+        <span
+          aria-label={`Call duration ${durationText}`}
+          className="ml-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-sm font-semibold text-emerald-300"
+        >
+          {durationText}
+        </span>
+      )}
     </p>}
   </header>;
 }

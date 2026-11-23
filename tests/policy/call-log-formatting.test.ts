@@ -1,6 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { formatMessagePreview } from "@/lib/chat/format";
+import { formatCallDuration, formatMessagePreview } from "@/lib/chat/format";
 import { formatNotificationBody } from "@/lib/notifications/types";
+
+describe("formatCallDuration", () => {
+  test("formats seconds, minutes, and hours cleanly", () => {
+    expect(formatCallDuration(0)).toBeNull();
+    expect(formatCallDuration(null)).toBeNull();
+    expect(formatCallDuration(45)).toBe("45s");
+    expect(formatCallDuration(120)).toBe("2m");
+    expect(formatCallDuration(229)).toBe("3m 49s");
+    expect(formatCallDuration(3600)).toBe("1h");
+    expect(formatCallDuration(4500)).toBe("1h 15m");
+  });
+});
 
 describe("formatMessagePreview", () => {
   test("formats voice message kind", () => {
@@ -8,10 +20,12 @@ describe("formatMessagePreview", () => {
     expect(formatMessagePreview("raw-audio-path", "voice")).toBe("🎤 Voice message");
   });
 
-  test("formats ended call JSON into Call ended", () => {
+  test("formats ended call JSON into Call ended with duration when available", () => {
     const raw = JSON.stringify({ event: "ended", durationSeconds: 229 });
-    expect(formatMessagePreview(raw, "call_log")).toBe("📞 Call ended");
-    expect(formatMessagePreview(raw)).toBe("📞 Call ended");
+    expect(formatMessagePreview(raw, "call_log")).toBe("📞 Call ended · 3m 49s");
+    expect(formatMessagePreview(raw)).toBe("📞 Call ended · 3m 49s");
+    const zeroDur = JSON.stringify({ event: "ended", durationSeconds: 0 });
+    expect(formatMessagePreview(zeroDur, "call_log")).toBe("📞 Call ended");
   });
 
   test("formats started call JSON into Call started", () => {

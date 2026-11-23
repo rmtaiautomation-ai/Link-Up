@@ -16,6 +16,7 @@ import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { openOutgoingCall } from "@/lib/meetings/outgoing-call";
 import { insertReceivedMessage } from "@/lib/chat/message-order";
 import { formatRelativeTime } from "@/lib/dashboard/format";
+import { formatCallDuration } from "@/lib/chat/format";
 import {
   SendIcon,
   CheckIcon,
@@ -809,8 +810,9 @@ function MessageBubble({
     const isStarted = payload.event === "started";
 
     let label = "Call";
+    const callDurationText = isEnded ? formatCallDuration(payload.durationSeconds) : null;
     if (isEnded) {
-      label = "Call ended";
+      label = callDurationText ? `Call ended · ${callDurationText}` : "Call ended";
     } else if (isMissed) {
       label = "Missed call";
     } else if (isCancelled) {
