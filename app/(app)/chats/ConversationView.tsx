@@ -12,8 +12,7 @@ import {
   sendAttachmentMessage,
 } from "@/lib/chat/actions";
 import { createCall, createTeamMeeting } from "@/lib/meetings/actions";
-import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
-import { openOutgoingCall } from "@/lib/meetings/outgoing-call";
+import { openOutgoingCall, DEFAULT_MIN_OUTGOING_RING_MS } from "@/lib/meetings/outgoing-call";
 import { insertReceivedMessage } from "@/lib/chat/message-order";
 import { formatRelativeTime } from "@/lib/dashboard/format";
 import { formatCallDuration } from "@/lib/chat/format";
@@ -457,7 +456,12 @@ export function ConversationView({
                 setIsCalling(true);
                 
                 const returnTo = window.location.pathname + window.location.search;
-                const res = await openOutgoingCall(title, () => createCall(targetId), returnTo);
+                const res = await openOutgoingCall(
+                  title,
+                  () => createCall(targetId),
+                  returnTo,
+                  { minRingMs: DEFAULT_MIN_OUTGOING_RING_MS },
+                );
                 setIsCalling(false);
                 if (!res.ok) {
                   setCallNotice(res.error || "Failed to start call");
@@ -508,22 +512,16 @@ export function ConversationView({
                 }
                 setIsCalling(true);
                 
-                const newWindow = openPendingMeetingTab();
-
-                const res = await createTeamMeeting(targetId);
+                const returnTo = window.location.pathname + window.location.search;
+                const res = await openOutgoingCall(
+                  title,
+                  () => createTeamMeeting(targetId),
+                  returnTo,
+                  { minRingMs: DEFAULT_MIN_OUTGOING_RING_MS },
+                );
                 setIsCalling(false);
                 
-                if (res.ok && res.data) {
-                  const meetingId = res.data.meetingId;
-                  const returnTo = window.location.pathname + window.location.search;
-                  const url = `/meetings/${meetingId}?returnTo=${encodeURIComponent(returnTo)}`;
-                  if (newWindow) {
-                    newWindow.location.href = url;
-                  } else {
-                    window.open(url, '_blank');
-                  }
-                } else if (!res.ok) {
-                  if (newWindow) newWindow.close();
+                if (!res.ok) {
                   setCallNotice(res.error || "Failed to start meeting");
                   setTimeout(() => setCallNotice(null), 4000);
                 }

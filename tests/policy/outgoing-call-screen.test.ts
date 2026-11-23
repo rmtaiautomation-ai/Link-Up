@@ -41,3 +41,20 @@ test("Answer and team meeting placeholders retain their connecting screen",()=>{
   const pendingTab=tab();vi.spyOn(window,"open").mockReturnValue(pendingTab as unknown as Window);
   openPendingMeetingTab();expect(pendingTab.document.querySelector("h1")?.textContent).toBe("Connecting to your meeting…");
 });
+
+test("enforces minimum 5-second ringing period before connecting to the meeting URL",async()=>{
+  vi.useFakeTimers();
+  const pendingTab=tab();vi.spyOn(window,"open").mockReturnValue(pendingTab as unknown as Window);
+  const create=vi.fn().mockResolvedValue({ok:true,data:room});
+  const pending=openOutgoingCall("RH TEAM",create,"/chats?c=team",{minRingMs:5000});
+  await Promise.resolve();
+  expect(create).toHaveBeenCalledOnce();
+  expect(pendingTab.document.querySelector("h1")?.textContent).toBe("Calling RH TEAM…");
+  expect(pendingTab.location.href).toBe("about:blank");
+  await vi.advanceTimersByTimeAsync(4900);
+  expect(pendingTab.location.href).toBe("about:blank");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(await pending).toEqual({ok:true});
+  expect(pendingTab.location.href).toBe("/meetings/meeting?outgoing=1&returnTo=%2Fchats%3Fc%3Dteam");
+  vi.useRealTimers();
+});

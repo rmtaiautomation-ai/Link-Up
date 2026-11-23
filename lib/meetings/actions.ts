@@ -279,6 +279,49 @@ export async function createCall(
 // createTeamMeeting — meeting for an entire team
 // ---------------------------------------------------------------------------
 
+async function ringTeamMembers(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  meetingId: string,
+  teamId: string,
+  callerId: string,
+) {
+  const { data: members } = await supabase
+    .from("team_members")
+    .select("user_id")
+    .eq("team_id", teamId)
+    .is("removed_at", null);
+
+  if (!members || members.length === 0) return;
+
+  const calleeIds = members
+    .filter((m) => m.user_id !== callerId)
+    .map((m) => m.user_id);
+
+  if (calleeIds.length === 0) return;
+
+  // Clear any leftover ringing signals for these team members so the unique constraint
+  // on call_signals(callee_id) where status='ringing' never blocks a fresh group call ring.
+  await supabase
+    .from("call_signals")
+    .update({ status: "cancelled", responded_at: new Date().toISOString() })
+    .in("callee_id", calleeIds)
+    .eq("status", "ringing");
+
+  const signalsToInsert = calleeIds.map((calleeId) => ({
+    meeting_id: meetingId,
+    caller_id: callerId,
+    callee_id: calleeId,
+    status: "ringing",
+  }));
+
+  await Promise.all(
+    signalsToInsert.map((signal) =>
+      supabase.from("call_signals").insert(signal),
+    ),
+  );
+  scheduleCallPush(meetingId, callerId);
+}
+
 /**
  * Creates a team meeting and notifies active team members.
  * The host is added as the first participant; others join voluntarily.
@@ -319,6 +362,7 @@ export async function createTeamMeeting(
     if (!await canAccessMeeting(supabase, existing, viewer, membership)) {
       return { ok: false, error: "A meeting is already active for this team." };
     }
+    await ringTeamMembers(supabase, existing.id, parsedTeam.data, viewer.userId);
     return { ok: true, data: buildRoomInfo(existing.id, existing.room_id, viewer.fullName ?? viewer.email) };
   }
 
@@ -360,32 +404,7 @@ export async function createTeamMeeting(
     .insert({ meeting_id: meetingId, user_id: viewer.userId });
 
   // Ring all other active team members
-  const { data: members } = await supabase
-    .from("team_members")
-    .select("user_id")
-    .eq("team_id", parsedTeam.data)
-    .is("removed_at", null);
-
-  if (members && members.length > 0) {
-    const signalsToInsert = members
-      .filter((m) => m.user_id !== viewer.userId)
-      .map((m) => ({
-        meeting_id: meetingId,
-        caller_id: viewer.userId,
-        callee_id: m.user_id,
-        status: "ringing",
-      }));
-
-    if (signalsToInsert.length > 0) {
-      await Promise.all(
-        signalsToInsert.map((signal) =>
-          supabase.from("call_signals").insert(signal)
-        )
-      );
-      // Only successfully inserted, still-ringing signals qualify in the SQL claim.
-      scheduleCallPush(meetingId, viewer.userId);
-    }
-  }
+  await ringTeamMembers(supabase, meetingId, parsedTeam.data, viewer.userId);
 
   revalidatePath("/meetings");
 
