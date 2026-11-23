@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
-import { setupAudioUnlock } from "@/lib/audio";
+import { setupAudioUnlock, getAudioContext, unlockAudioContext } from "@/lib/audio";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { useRouter } from "next/navigation";
 import { preloadDailyAudio } from "@/lib/daily/preload";
@@ -30,6 +30,8 @@ export function IncomingCallBanner({
   const [isAnswering, setIsAnswering] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioPrimedRef = useRef(false);
+  const fallbackIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasCalls = calls.length > 0;
   const previousCallIds = useRef<string[]>([]);
   useEffect(() => {
@@ -49,32 +51,100 @@ export function IncomingCallBanner({
     if (hasCalls) preloadDailyAudio();
   }, [hasCalls]);
 
+  const stopFallbackRing = useCallback(() => {
+    if (fallbackIntervalRef.current) {
+      clearInterval(fallbackIntervalRef.current);
+      fallbackIntervalRef.current = null;
+    }
+    try {
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(0);
+      }
+    } catch {
+      /* ignore vibration errors */
+    }
+  }, []);
+
+  const startFallbackRing = useCallback(() => {
+    stopFallbackRing();
+    const playChime = () => {
+      try {
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate([300, 150, 300]);
+        }
+      } catch {
+        /* ignore */
+      }
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      if (ctx.state !== "running") return;
+
+      try {
+        // Marimba-style warm triad arpeggio fallback via unlocked Web Audio API
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const start = ctx.currentTime + idx * 0.14;
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.36);
+        });
+      } catch {
+        /* ignore */
+      }
+    };
+
+    playChime();
+    fallbackIntervalRef.current = setInterval(playChime, 2200);
+  }, [stopFallbackRing]);
+
   const stopRinging = useCallback(() => {
+    stopFallbackRing();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-  }, []);
+  }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
     stopRinging();
+    try {
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate([300, 150, 300]);
+      }
+    } catch {
+      /* ignore */
+    }
     try {
       if (!audioRef.current) {
         audioRef.current = new Audio("/sounds/marimba-ringtone.wav");
         audioRef.current.loop = true;
         audioRef.current.volume = 0.8;
       }
+      audioRef.current.muted = false;
       audioRef.current.currentTime = 0;
       const playPromise = audioRef.current.play();
       if (playPromise !== undefined) {
         playPromise.catch((err) => {
-          console.warn("Incoming call marimba audio waiting for user gesture:", err);
+          console.warn("Incoming call marimba audio blocked; using Web Audio fallback:", err);
+          startFallbackRing();
         });
       }
     } catch (err) {
       console.error("Audio error:", err);
+      startFallbackRing();
     }
-  }, [stopRinging]);
+  }, [stopRinging, startFallbackRing]);
 
   // Auto-dismiss and mark missed when ring timeout (35s) expires
   useEffect(() => {
@@ -105,8 +175,35 @@ export function IncomingCallBanner({
   useEffect(() => {
     setupAudioUnlock();
     const handleUnlockInteraction = () => {
+      unlockAudioContext();
+      // Pre-prime the HTML5 Audio element on the user's first tap so Samsung/Android Chrome
+      // allows playing /sounds/marimba-ringtone.wav later when an incoming call arrives.
+      if (!audioPrimedRef.current && calls.length === 0) {
+        try {
+          if (!audioRef.current) {
+            audioRef.current = new Audio("/sounds/marimba-ringtone.wav");
+            audioRef.current.loop = true;
+            audioRef.current.volume = 0.8;
+          }
+          audioRef.current.muted = true;
+          const p = audioRef.current.play();
+          if (p !== undefined) {
+            p.then(() => {
+              if (calls.length === 0 && audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current.currentTime = 0;
+                audioRef.current.muted = false;
+              }
+              audioPrimedRef.current = true;
+            }).catch(() => {});
+          }
+        } catch {
+          /* ignore */
+        }
+      }
       if (calls.length > 0 && audioRef.current && audioRef.current.paused) {
-        audioRef.current.play().catch(() => {});
+        audioRef.current.muted = false;
+        audioRef.current.play().then(() => stopFallbackRing()).catch(() => {});
       }
     };
     window.addEventListener("click", handleUnlockInteraction);
@@ -117,7 +214,7 @@ export function IncomingCallBanner({
       window.removeEventListener("keydown", handleUnlockInteraction);
       window.removeEventListener("touchstart", handleUnlockInteraction);
     };
-  }, [calls]);
+  }, [calls, stopFallbackRing]);
 
   useEffect(() => {
     if (calls.length > 0) {
