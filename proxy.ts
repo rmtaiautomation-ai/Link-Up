@@ -21,18 +21,36 @@ import { updateSession } from "@/lib/supabase/proxy";
 const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/signout", "/api/webhooks", "/api/cron/booking-emails", "/guest"];
 
 export async function proxy(request: NextRequest) {
-  const { response, user } = await updateSession(request);
   const path = request.nextUrl.pathname;
+
+  // Cookie-free, bearer/signature-verified machine routes do not need a Supabase
+  // session lookup or cookie refresh in middleware.
+  const isMachinePost =
+    request.method === "POST" &&
+    (path === "/api/cron/daily-lifecycle" ||
+      path === "/api/cron/baserow-enrichment" ||
+      path === "/api/cron/baserow-profiles" ||
+      path === "/api/cron/booking-emails" ||
+      path === "/api/webhooks" ||
+      path.startsWith("/api/webhooks/"));
+  if (isMachinePost) {
+    return NextResponse.next();
+  }
+
+  const { response, user } = await updateSession(request);
 
   // Guest access is authenticated by the current booking capability/admission
   // inside this exact POST handler; guests do not have Supabase account cookies.
   const guestConference = request.method === "POST" && /^\/api\/guest\/meetings\/[a-zA-Z0-9_-]{8,128}\/conference$/.test(path);
   const dailyWorker = request.method === "POST" && path === "/api/cron/daily-lifecycle";
+  // Native Answer POST self-authenticates and issues a GET redirect, including on
+  // expired sessions. Do not forward an unauthenticated POST to the login page.
+  const meetingAnswer = request.method === "POST" && path === "/api/meetings/answer";
   // These exact service POSTs authenticate their own bearer in the handler.
   const baserowWorker = request.method === "POST" && ["/api/cron/baserow-enrichment", "/api/cron/baserow-profiles"].includes(path);
   // Exact PWA resources only: do not make /install/* or other metadata/API paths public.
   const publicInstallation = path === "/manifest.webmanifest" || path === "/install" || path === "/sw.js";
-  const isPublic = publicInstallation || dailyWorker || baserowWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  const isPublic = publicInstallation || meetingAnswer || dailyWorker || baserowWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
@@ -55,5 +73,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Everything except static assets and image optimization. Without this the proxy
   // would run on CSS and JS too and could block them from loading.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wav|mp3|ogg)$).*)"],
 };

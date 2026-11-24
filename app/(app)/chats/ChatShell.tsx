@@ -157,23 +157,43 @@ export function ChatShell({
     }
   }, []);
 
-  // Poll & Realtime listener for busy users on calls
+  // Load once, update immediately via Realtime (debounced), and run a 60s visible-only fallback
   useEffect(() => {
     refreshBusyUsers();
-    const interval = setInterval(refreshBusyUsers, 4000);
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void refreshBusyUsers();
+      }, 500);
+    };
+
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void refreshBusyUsers();
+      }
+    }, 60_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshBusyUsers();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     const supabase = createClient();
     const channel = supabase
       .channel(`busy_presence_watch_${viewerId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "meetings" }, () => {
-        refreshBusyUsers();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "call_signals" }, () => {
-        refreshBusyUsers();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "meetings" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "call_signals" }, scheduleRefresh)
       .subscribe();
 
     return () => {
       clearInterval(interval);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
       supabase.removeChannel(channel);
     };
   }, [refreshBusyUsers, viewerId]);

@@ -53,11 +53,15 @@ export function InstallationGuide() {
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
 
   async function copyLink() {
+    const installUrl =
+      typeof window !== "undefined" && window.location?.origin
+        ? `${window.location.origin}/install`
+        : "/install";
     try {
-      await navigator.clipboard.writeText("https://robots-helper-two.vercel.app/install");
+      await navigator.clipboard.writeText(installUrl);
       setCopyNotice("Installation link copied. Open Safari and paste it into the address bar.");
     } catch {
-      setCopyNotice("Copy this address into Safari: https://robots-helper-two.vercel.app/install");
+      setCopyNotice(`Copy this address into Safari: ${installUrl}`);
     }
   }
 
