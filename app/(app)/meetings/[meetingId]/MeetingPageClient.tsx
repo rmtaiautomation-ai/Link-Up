@@ -145,7 +145,7 @@ export function MeetingPageClient({
       if (typeof meetingActions.sendRingingPushPulse === "function") {
         void meetingActions.sendRingingPushPulse(meetingId);
       }
-    }, 6_000);
+    }, 4_000);
     const stopPulseTimer = setTimeout(() => {
       clearInterval(pulseInterval);
     }, 60_000);

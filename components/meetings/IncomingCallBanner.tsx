@@ -117,6 +117,12 @@ export function IncomingCallBanner({
   }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
+    // Only play in-page HTML5 Marimba audio when the LinkUp tab is actually visible.
+    // When hidden (e.g. user is in Messages or phone is locked), Android's repeating push
+    // notification handles the ringing cleanly without spawning a muted Chrome media bar.
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      return;
+    }
     if (audioRef.current && !audioRef.current.paused && !audioRef.current.muted) {
       return;
     }
@@ -195,32 +201,27 @@ export function IncomingCallBanner({
   }, [calls, stopFallbackRing]);
 
   useEffect(() => {
-    if (hasCalls) {
-      startRinging();
-      try {
-        if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
-          if (typeof MediaMetadata !== "undefined") {
-            navigator.mediaSession.metadata = new MediaMetadata({
-              title: "Incoming LinkUp Call",
-              artist: "LinkUp",
-            });
-          }
-          navigator.mediaSession.playbackState = "playing";
-        }
-      } catch {
-        /* ignore MediaSession errors */
+    const syncVisibilityAudio = () => {
+      if (!hasCalls) {
+        stopRinging();
+        return;
       }
-    } else {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        startRinging();
+      } else {
+        stopRinging();
+      }
+    };
+
+    syncVisibilityAudio();
+    document.addEventListener("visibilitychange", syncVisibilityAudio);
+    window.addEventListener("focus", syncVisibilityAudio);
+
+    return () => {
+      document.removeEventListener("visibilitychange", syncVisibilityAudio);
+      window.removeEventListener("focus", syncVisibilityAudio);
       stopRinging();
-      try {
-        if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
-          navigator.mediaSession.playbackState = "none";
-        }
-      } catch {
-        /* ignore MediaSession errors */
-      }
-    }
-    return stopRinging;
+    };
   }, [hasCalls, startRinging, stopRinging]);
 
   useEffect(() => {
@@ -372,11 +373,10 @@ export function IncomingCallBanner({
 
     const pollInterval = setInterval(pollActiveCalls, 3000);
 
-    // Wake up immediately when public/sw.js broadcasts LINKUP_INCOMING_CALL to background tabs
+    // Wake up immediately when public/sw.js broadcasts LINKUP_INCOMING_CALL to open tabs
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type === "LINKUP_INCOMING_CALL") {
         void pollActiveCalls();
-        startRinging();
       }
     };
 
