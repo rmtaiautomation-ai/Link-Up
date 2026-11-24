@@ -44,7 +44,7 @@ export function IncomingCallBanner({
           const alerts = await registration?.getNotifications({ tag: `linkup-call-${id}` });
           alerts?.forEach(alert => alert.close());
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [calls]);
   useEffect(() => {
@@ -78,7 +78,7 @@ export function IncomingCallBanner({
       const ctx = getAudioContext();
       if (!ctx) return;
       if (ctx.state === "suspended") {
-        void ctx.resume().catch(() => {});
+        void ctx.resume().catch(() => { });
       }
       if (ctx.state !== "running") return;
 
@@ -117,6 +117,9 @@ export function IncomingCallBanner({
   }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
+    if (audioRef.current && !audioRef.current.paused && !audioRef.current.muted) {
+      return;
+    }
     stopRinging();
     try {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -176,34 +179,9 @@ export function IncomingCallBanner({
     setupAudioUnlock();
     const handleUnlockInteraction = () => {
       unlockAudioContext();
-      // Pre-prime the HTML5 Audio element on the user's first tap so Samsung/Android Chrome
-      // allows playing /sounds/marimba-ringtone.wav later when an incoming call arrives.
-      if (!audioPrimedRef.current && calls.length === 0) {
-        try {
-          if (!audioRef.current) {
-            audioRef.current = new Audio("/sounds/marimba-ringtone.wav");
-            audioRef.current.loop = true;
-            audioRef.current.volume = 0.8;
-          }
-          audioRef.current.muted = true;
-          const p = audioRef.current.play();
-          if (p !== undefined) {
-            p.then(() => {
-              if (calls.length === 0 && audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current.currentTime = 0;
-                audioRef.current.muted = false;
-              }
-              audioPrimedRef.current = true;
-            }).catch(() => {});
-          }
-        } catch {
-          /* ignore */
-        }
-      }
       if (calls.length > 0 && audioRef.current && audioRef.current.paused) {
         audioRef.current.muted = false;
-        audioRef.current.play().then(() => stopFallbackRing()).catch(() => {});
+        audioRef.current.play().then(() => stopFallbackRing()).catch(() => { });
       }
     };
     window.addEventListener("click", handleUnlockInteraction);
@@ -217,14 +195,14 @@ export function IncomingCallBanner({
   }, [calls, stopFallbackRing]);
 
   useEffect(() => {
-    if (calls.length > 0) {
+    if (hasCalls) {
       startRinging();
       try {
         if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
           if (typeof MediaMetadata !== "undefined") {
             navigator.mediaSession.metadata = new MediaMetadata({
               title: "Incoming LinkUp Call",
-              artist: calls[0]?.callerName ?? "LinkUp",
+              artist: "LinkUp",
             });
           }
           navigator.mediaSession.playbackState = "playing";
@@ -243,11 +221,11 @@ export function IncomingCallBanner({
       }
     }
     return stopRinging;
-  }, [calls, startRinging, stopRinging]);
+  }, [hasCalls, startRinging, stopRinging]);
 
   useEffect(() => {
     const supabase = createClient();
-    
+
     // 1. Realtime Subscription (Instant)
     const channel = supabase
       .channel(`incoming_calls_${viewerId}`)
@@ -283,7 +261,7 @@ export function IncomingCallBanner({
           ) {
             return;
           }
-          
+
           const { data } = await supabase
             .from("profiles")
             .select("full_name, avatar_url")
@@ -302,7 +280,7 @@ export function IncomingCallBanner({
             callerAvatarUrl: data?.avatar_url ?? null,
             calleeName: null,
           };
-          
+
           setCalls((prev) => {
             if (prev.some((c) => c.id === newCall.id)) return prev;
             return [...prev, newCall];
@@ -358,7 +336,7 @@ export function IncomingCallBanner({
         setCalls((prev) => {
           let updated = [...prev];
           let changed = false;
-          
+
           // Add missing ringing calls
           for (const row of activeSignals) {
             if (!updated.some((c) => c.id === row.id)) {
@@ -378,7 +356,7 @@ export function IncomingCallBanner({
               changed = true;
             }
           }
-          
+
           // Remove outdated calls that are no longer ringing/active in the DB
           const currentRingingIds = activeSignals.map((r: any) => r.id);
           const filtered = updated.filter((c) => currentRingingIds.includes(c.id));
@@ -386,7 +364,7 @@ export function IncomingCallBanner({
             updated = filtered;
             changed = true;
           }
-          
+
           return changed ? updated : prev;
         });
       }
@@ -478,7 +456,7 @@ export function IncomingCallBanner({
           <p className="text-lg font-bold text-white truncate">{currentCall.callerName}</p>
         </div>
       </div>
-      
+
       {answerError && <p role="alert" className="text-sm text-red-300">{answerError}</p>}
       <div className="flex gap-2 mt-2">
         <button

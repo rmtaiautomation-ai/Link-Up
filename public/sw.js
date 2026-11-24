@@ -4,6 +4,10 @@
  */
 const OFFLINE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkUp · Offline</title><style>body{margin:0;background:#000;color:#fff;font:18px/1.6 system-ui,sans-serif}main{max-width:36rem;margin:12vh auto;padding:24px}h1{font-size:2rem}a{display:inline-block;min-height:48px;box-sizing:border-box;padding:10px 20px;border:2px solid #fff;border-radius:8px;color:#fff}a:focus-visible{outline:3px solid #ffcc00;outline-offset:4px}</style></head><body><main><h1>LinkUp is offline</h1><p>Reconnect to the internet to sign in and use your team workspace.</p><p>Private messages and client records are not available on this offline screen.</p><a href="/">Open LinkUp</a></main></body></html>`;
 
+self.addEventListener("install", () => {
+  self.skipWaiting?.();
+});
+
 self.addEventListener("activate", event => {
   event.waitUntil(self.clients.claim());
 });
@@ -20,10 +24,17 @@ self.addEventListener("push", event => {
     const valid = payload?.v === 1 && typeof payload.callId === "string" && CALL_ID.test(payload.callId)
       && Number.isFinite(payload.expiresAt) && payload.expiresAt <= Date.now() + 75_000;
     const active = valid && payload.expiresAt > Date.now();
+    const tag = valid ? `linkup-call-${payload.callId}` : "linkup-call-update";
+    if (active && self.registration.getNotifications) {
+      try {
+        const previous = await self.registration.getNotifications({ tag });
+        previous.forEach(n => n.close?.());
+      } catch { /* ignore */ }
+    }
     await self.registration.showNotification(active ? "Incoming LinkUp call" : "LinkUp call update", {
       body: active ? "Tap to open LinkUp and answer." : "Open LinkUp to check your calls.",
       icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
-      tag: valid ? `linkup-call-${payload.callId}` : "linkup-call-update",
+      tag,
       requireInteraction: Boolean(active),
       renotify: Boolean(active),
       vibrate: active ? [500, 250, 500, 250, 500, 250, 500] : undefined,
