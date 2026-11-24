@@ -137,7 +137,7 @@ export function MeetingPageClient({
     };
   }, [meetingId, dailyEndpoint]);
 
-  // Host sweeps any un-answered signals past 40s to notify offline members and sends 6s ring pulses while ringing
+  // Host sweeps any un-answered signals past 40s to notify offline members and sends 7s ring pulses while ringing
   useEffect(() => {
     if (!isHost || meetingType !== "team_meeting" || ending || meetingEnded) return;
 
@@ -145,7 +145,7 @@ export function MeetingPageClient({
       if (typeof meetingActions.sendRingingPushPulse === "function") {
         void meetingActions.sendRingingPushPulse(meetingId);
       }
-    }, 4_000);
+    }, 7_000);
     const stopPulseTimer = setTimeout(() => {
       clearInterval(pulseInterval);
     }, 60_000);

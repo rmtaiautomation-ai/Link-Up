@@ -30,7 +30,7 @@ export function IncomingCallBanner({
   const [isAnswering, setIsAnswering] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioPrimedRef = useRef(false);
+  const pageVibratingRef = useRef(false);
   const fallbackIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasCalls = calls.length > 0;
   const previousCallIds = useRef<string[]>([]);
@@ -56,12 +56,15 @@ export function IncomingCallBanner({
       clearInterval(fallbackIntervalRef.current);
       fallbackIntervalRef.current = null;
     }
-    try {
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate(0);
+    if (pageVibratingRef.current) {
+      pageVibratingRef.current = false;
+      try {
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate(0);
+        }
+      } catch {
+        /* ignore vibration errors */
       }
-    } catch {
-      /* ignore vibration errors */
     }
   }, []);
 
@@ -70,6 +73,7 @@ export function IncomingCallBanner({
     const playChime = () => {
       try {
         if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          pageVibratingRef.current = true;
           navigator.vibrate([300, 150, 300]);
         }
       } catch {
@@ -129,6 +133,7 @@ export function IncomingCallBanner({
     stopRinging();
     try {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        pageVibratingRef.current = true;
         navigator.vibrate([300, 150, 300]);
       }
     } catch {

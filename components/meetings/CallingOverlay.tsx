@@ -86,7 +86,7 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
         if (typeof meetingActions.sendRingingPushPulse === "function") {
           void meetingActions.sendRingingPushPulse(meetingId);
         }
-      }, 4000);
+      }, 7000);
       return () => {
         clearInterval(pulseTimer);
         stopRingback();
