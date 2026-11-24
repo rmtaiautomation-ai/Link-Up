@@ -219,8 +219,28 @@ export function IncomingCallBanner({
   useEffect(() => {
     if (calls.length > 0) {
       startRinging();
+      try {
+        if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+          if (typeof MediaMetadata !== "undefined") {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: "Incoming LinkUp Call",
+              artist: calls[0]?.callerName ?? "LinkUp",
+            });
+          }
+          navigator.mediaSession.playbackState = "playing";
+        }
+      } catch {
+        /* ignore MediaSession errors */
+      }
     } else {
       stopRinging();
+      try {
+        if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+          navigator.mediaSession.playbackState = "none";
+        }
+      } catch {
+        /* ignore MediaSession errors */
+      }
     }
     return stopRinging;
   }, [calls, startRinging, stopRinging]);
@@ -308,9 +328,8 @@ export function IncomingCallBanner({
         console.log("IncomingCallBanner realtime status:", status);
       });
 
-    // 2. Polling Fallback (Resilient against WebSocket drops / strict RLS realtime blocks)
-    // Runs every 3 seconds to ensure we never miss a call.
-    const pollInterval = setInterval(async () => {
+    // 2. Polling Fallback & Service Worker Background Tab Wakeup
+    const pollActiveCalls = async () => {
       const cutoff = new Date(Date.now() - RING_TIMEOUT_MS).toISOString();
       const { data, error } = await supabase
         .from("call_signals")
@@ -371,13 +390,40 @@ export function IncomingCallBanner({
           return changed ? updated : prev;
         });
       }
-    }, 3000);
+    };
+
+    const pollInterval = setInterval(pollActiveCalls, 3000);
+
+    // Wake up immediately when public/sw.js broadcasts LINKUP_INCOMING_CALL to background tabs
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type === "LINKUP_INCOMING_CALL") {
+        void pollActiveCalls();
+        startRinging();
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void pollActiveCalls();
+      }
+    };
+
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
+    }
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleServiceWorkerMessage);
+      }
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [viewerId]);
+  }, [viewerId, startRinging]);
 
   if (calls.length === 0) return null;
 

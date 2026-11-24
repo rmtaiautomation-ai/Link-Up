@@ -19,8 +19,17 @@ async function push(payload: unknown) {
   await promise;
 }
 test("fresh push shows a generic system notification without private data", async () => {
+  const postMessage = vi.fn();
+  match.mockResolvedValue([{ url: "https://linkup.test/chats", postMessage }]);
   await push({ v: 1, callId: id, expiresAt: Date.now() + 30_000, callerName: "PRIVATE CANARY" });
-  expect(show).toHaveBeenCalledWith("Incoming LinkUp call", expect.objectContaining({ tag: `linkup-call-${id}`, data: { callId: id } }));
+  expect(show).toHaveBeenCalledWith("Incoming LinkUp call", expect.objectContaining({
+    tag: `linkup-call-${id}`,
+    requireInteraction: true,
+    renotify: true,
+    vibrate: [500, 250, 500, 250, 500, 250, 500],
+    data: { callId: id },
+  }));
+  expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "LINKUP_INCOMING_CALL", callId: id }));
   expect(JSON.stringify(show.mock.calls)).not.toContain("PRIVATE CANARY");
 });
 test("late push is a neutral visible update, not an answerable incoming call", async () => {

@@ -4,7 +4,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { cancelCall, missCall } from "@/lib/meetings/actions";
+import * as meetingActions from "@/lib/meetings/actions";
+const { cancelCall, missCall } = meetingActions;
 import type { CallSignal } from "@/lib/meetings/types";
 import { CallingPlaceholder } from "./CallingPlaceholder";
 import { meetingButton } from "./MeetingPresentation";
@@ -81,11 +82,20 @@ export function CallingOverlay({ meetingId }: { meetingId: string }) {
   useEffect(() => {
     if (signal?.status === "ringing") {
       startRingback();
+      const pulseTimer = setInterval(() => {
+        if (typeof meetingActions.sendRingingPushPulse === "function") {
+          void meetingActions.sendRingingPushPulse(meetingId);
+        }
+      }, 6000);
+      return () => {
+        clearInterval(pulseTimer);
+        stopRingback();
+      };
     } else {
       stopRingback();
     }
     return stopRingback;
-  }, [signal?.status, startRingback, stopRingback]);
+  }, [signal?.status, meetingId, startRingback, stopRingback]);
 
   useEffect(() => {
     const supabase = createClient();

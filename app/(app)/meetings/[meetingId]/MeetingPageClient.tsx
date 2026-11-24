@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MeetingRoom } from "@/components/meetings/MeetingRoom";
 import { CallingOverlay } from "@/components/meetings/CallingOverlay";
-import { endMeeting, sweepStaleSignals, recordMeetingActivity } from "@/lib/meetings/actions";
+import * as meetingActions from "@/lib/meetings/actions";
+const { endMeeting, sweepStaleSignals, recordMeetingActivity } = meetingActions;
 import { useConferenceActivity } from "@/components/meetings/useConferenceActivity";
 import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { PhoneIcon } from "@/components/icons";
@@ -136,9 +137,18 @@ export function MeetingPageClient({
     };
   }, [meetingId, dailyEndpoint]);
 
-  // Host sweeps any un-answered signals past 40s to notify offline members
+  // Host sweeps any un-answered signals past 40s to notify offline members and sends 6s ring pulses while ringing
   useEffect(() => {
     if (!isHost || meetingType !== "team_meeting" || ending || meetingEnded) return;
+
+    const pulseInterval = setInterval(() => {
+      if (typeof meetingActions.sendRingingPushPulse === "function") {
+        void meetingActions.sendRingingPushPulse(meetingId);
+      }
+    }, 6_000);
+    const stopPulseTimer = setTimeout(() => {
+      clearInterval(pulseInterval);
+    }, 60_000);
 
     const initialTimer = setTimeout(() => {
       void sweepStaleSignals(meetingId);
@@ -149,6 +159,8 @@ export function MeetingPageClient({
     }, 30_000);
 
     return () => {
+      clearInterval(pulseInterval);
+      clearTimeout(stopPulseTimer);
       clearTimeout(initialTimer);
       clearInterval(intervalTimer);
     };

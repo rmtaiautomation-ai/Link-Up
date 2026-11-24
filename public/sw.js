@@ -24,8 +24,19 @@ self.addEventListener("push", event => {
       body: active ? "Tap to open LinkUp and answer." : "Open LinkUp to check your calls.",
       icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
       tag: valid ? `linkup-call-${payload.callId}` : "linkup-call-update",
+      requireInteraction: Boolean(active),
+      renotify: Boolean(active),
+      vibrate: active ? [500, 250, 500, 250, 500, 250, 500] : undefined,
       data: { callId: valid ? payload.callId : null },
     });
+    if (active && self.clients?.matchAll) {
+      try {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const client of windows) {
+          client.postMessage?.({ type: "LINKUP_INCOMING_CALL", callId: payload.callId, expiresAt: payload.expiresAt });
+        }
+      } catch { /* ignore client wakeup errors */ }
+    }
   })());
 });
 self.addEventListener("notificationclick", event => {

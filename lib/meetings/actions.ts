@@ -26,7 +26,23 @@ import { getMeetingDisplayStatus } from "@/lib/meetings/lifecycle";
 import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
 import { scheduleDailyRoomCleanup, scheduleDailyRoomPreparation } from "@/lib/daily/prewarm";
 import { scheduleCallStartedHistory } from "./call-history";
-import { scheduleCallPush } from "@/lib/push/delivery";
+import { scheduleCallPush, deliverRingingCallPushPulse } from "@/lib/push/delivery";
+
+/**
+ * Sends a periodic Web Push ring pulse while a call or team meeting still has
+ * active ringing signals so locked/closed phones keep ringing until answered or ended.
+ */
+export async function sendRingingPushPulse(meetingId: string): Promise<ActionResult> {
+  if (!Uuid.safeParse(meetingId).success) return { ok: false, error: "Invalid meeting ID." };
+  const access = await getAccessState();
+  if (access.kind !== "allowed") return { ok: false, error: "You are not signed in." };
+  try {
+    await deliverRingingCallPushPulse(meetingId, access.viewer.userId);
+  } catch {
+    /* best-effort background push pulse */
+  }
+  return { ok: true };
+}
 
 /** Renew only from a joined conference, using authenticated, server-timed SQL. */
 export async function recordMeetingActivity(meetingId: string): Promise<ActionResult> {

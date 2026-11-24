@@ -57,3 +57,69 @@ export function scheduleCallPush(meetingId: string, callerId: string) {
     catch { console.warn("Call push: delivery unavailable. Existing call remains active."); }
   });
 }
+
+/**
+ * Re-sends a high-priority Web Push ring pulse for any still-ringing call signals on
+ * this meeting so a locked/closed phone continues chiming and vibrating every ~6s
+ * while the caller is waiting, stopping immediately once answered, declined, or ended.
+ */
+export async function deliverRingingCallPushPulse(meetingId: string, callerId: string) {
+  const config = pushConfig();
+  if (!config) return;
+  const client = createAdminClient();
+  const cutoff = new Date(Date.now() - 60_000).toISOString();
+
+  const { data: meeting } = await client
+    .from("meetings")
+    .select("id, status, ended_at")
+    .eq("id", meetingId)
+    .eq("host_id", callerId)
+    .maybeSingle();
+
+  if (!meeting || meeting.ended_at || !["ringing", "active"].includes(meeting.status)) return;
+
+  const { data: signals } = await client
+    .from("call_signals")
+    .select("id, callee_id, created_at")
+    .eq("meeting_id", meetingId)
+    .eq("caller_id", callerId)
+    .eq("status", "ringing")
+    .gte("created_at", cutoff);
+
+  if (!signals || signals.length === 0) return;
+
+  const calleeIds = signals.map((s) => s.callee_id);
+  const { data: subs } = await client
+    .from("call_push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth_key")
+    .in("user_id", calleeIds);
+
+  if (!subs || subs.length === 0) return;
+
+  const signalByCallee = new Map(signals.map((s) => [s.callee_id, s]));
+  const deadline = Date.now() + 5_000;
+
+  await Promise.all(
+    subs.map(async (sub) => {
+      const sig = signalByCallee.get(sub.user_id);
+      if (!sig || !validPushEndpoint(sub.endpoint)) return;
+      const expiresAt = Date.parse(sig.created_at) + 60_000;
+      const ttl = Math.min(30, Math.floor((expiresAt - Date.now()) / 1000));
+      if (!Number.isFinite(ttl) || ttl < 2) return;
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth_key } },
+          JSON.stringify({ v: 1, callId: sig.id, expiresAt }),
+          {
+            TTL: ttl,
+            urgency: "high",
+            timeout: Math.max(1000, deadline - Date.now()),
+            vapidDetails: { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey },
+          },
+        );
+      } catch {
+        /* ignore transient pulse errors */
+      }
+    }),
+  );
+}
