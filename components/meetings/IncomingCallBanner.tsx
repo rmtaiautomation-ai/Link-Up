@@ -12,6 +12,11 @@ import { preloadDailyAudio } from "@/lib/daily/preload";
 
 const RING_TIMEOUT_MS = 60_000;
 
+function isMobileBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 export function IncomingCallBanner({
   viewerId,
   initialCalls,
@@ -121,10 +126,10 @@ export function IncomingCallBanner({
   }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
-    // Only play in-page HTML5 Marimba audio when the LinkUp tab is actually visible.
-    // When hidden (e.g. user is in Messages or phone is locked), Android's repeating push
-    // notification handles the ringing cleanly without spawning a muted Chrome media bar.
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+    // On mobile browsers (Android/iOS), only play in-page HTML5 Marimba audio when visible
+    // so Chrome doesn't spawn a muted background media bar. On desktop/laptop browsers,
+    // background tabs can ring out loud cleanly even while the user is in another tab.
+    if (isMobileBrowser() && typeof document !== "undefined" && document.visibilityState !== "visible") {
       return;
     }
     if (audioRef.current && !audioRef.current.paused && !audioRef.current.muted) {
@@ -211,10 +216,10 @@ export function IncomingCallBanner({
         stopRinging();
         return;
       }
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        startRinging();
-      } else {
+      if (isMobileBrowser() && typeof document !== "undefined" && document.visibilityState !== "visible") {
         stopRinging();
+      } else {
+        startRinging();
       }
     };
 

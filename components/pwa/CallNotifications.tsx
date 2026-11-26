@@ -93,7 +93,8 @@ export function CallNotifications() {
       }
       const notifications = await registration?.getNotifications();
       notifications?.filter(n => n.tag.startsWith("linkup-call-")).forEach(n => n.close());
-      setEnabled(false); setMessage("Call notifications are disabled on this device.");
+      setEnabled(false);
+      setMessage(key ? "Call notifications are disabled on this device." : "Call notifications are awaiting server setup.");
     } catch { setMessage("Could not fully disable notifications. Check your connection and try again; you can also block them in phone settings."); }
     finally { setBusy(false); }
   }
