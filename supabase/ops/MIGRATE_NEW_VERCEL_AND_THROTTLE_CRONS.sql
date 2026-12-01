@@ -24,8 +24,8 @@ set local statement_timeout = '30s';
 
 do $$
 declare
-  -- >>> STEP 1: REPLACE THIS ONE LINE WITH YOUR NEW VERCEL URL (no trailing slash) <<<
-  v_new_origin constant text := 'https://YOUR-NEW-APP.vercel.app';
+  -- >>> STEP 1: NEW VERCEL URL (no trailing slash) <<<
+  v_new_origin constant text := 'https://link-up-umber-zeta.vercel.app';
   v_daily_id uuid;
   v_baserow_id uuid;
   v_booking_job record;
@@ -34,7 +34,6 @@ begin
      or v_new_origin !~ '^https://[a-z0-9.-]+$' then
     raise exception 'Please set v_new_origin to your real new https://...vercel.app URL (no trailing slash) before running.';
   end if;
-
   -- 1) Update Vault secrets to the new Vercel origin (if they exist in Vault)
   select id into v_daily_id from vault.secrets where name = 'daily_lifecycle_worker_url' limit 1;
   if v_daily_id is not null then
