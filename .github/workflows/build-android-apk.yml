@@ -27,13 +27,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK and Gradle 8.7
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK at $SDK_DIR"
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
 
-      - name: Setup Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
+          CMDLINE_SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$CMDLINE_SDKMANAGER" ]; then
+            CMDLINE_SDKMANAGER="$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -n "$CMDLINE_SDKMANAGER" ] && [ -x "$CMDLINE_SDKMANAGER" ]; then
+            yes | "$CMDLINE_SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$CMDLINE_SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          fi
+
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.7/bin" >> "$GITHUB_PATH"
 
       - name: Build Android Release APK
         working-directory: android
@@ -50,10 +62,13 @@ jobs:
           retention-days: 90
 
       - name: Publish Latest Android Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-latest
-          name: "LinkUp Android App (Latest)"
-          body: "Download **LinkUp.apk** below onto your Android phone (Samsung, Infinix, Pixel, etc.), tap to install, sign in, and allow Notifications & Microphone."
-          files: LinkUp.apk
-          prerelease: false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest LinkUp.apk --clobber
+          else
+            gh release create android-latest LinkUp.apk \
+              --title "LinkUp Android App (Latest)" \
+              --notes "Download **LinkUp.apk** onto your Android phone (Samsung, Infinix, Pixel, etc.), tap to install, sign in, and allow Notifications & Microphone."
+          fi
