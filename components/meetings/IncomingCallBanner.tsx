@@ -5,10 +5,14 @@ import { useEffect, useState, useRef, useTransition, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { answerCall, declineCall, missCall } from "@/lib/meetings/actions";
 import type { CallSignal } from "@/lib/meetings/types";
-import { setupAudioUnlock, getAudioContext, unlockAudioContext } from "@/lib/audio";
+import * as audioLib from "@/lib/audio";
 import { openPendingMeetingTab } from "@/lib/meetings/pending-tab";
 import { useRouter } from "next/navigation";
 import { preloadDailyAudio } from "@/lib/daily/preload";
+import {
+  acquireCallListenerLock,
+  createUnthrottledInterval,
+} from "@/lib/meetings/idle-keepalive";
 
 const RING_TIMEOUT_MS = 60_000;
 
@@ -36,9 +40,38 @@ export function IncomingCallBanner({
   const [answerError, setAnswerError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const pageVibratingRef = useRef(false);
-  const fallbackIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fallbackCleanupRef = useRef<(() => void) | null>(null);
+  const desktopNotificationsRef = useRef<Map<string, Notification>>(new Map());
   const hasCalls = calls.length > 0;
+  const topCallerName = calls[0]?.callerName ?? "Someone";
   const previousCallIds = useRef<string[]>([]);
+
+  // Hold a shared Web Lock while mounted so Chrome Memory Saver / Edge Sleeping Tabs
+  // do not freeze or discard an idle background LinkUp tab after 1-2+ hours.
+  useEffect(() => {
+    return acquireCallListenerLock();
+  }, []);
+
+  // Flash the browser tab title while a call is ringing so users working in another tab
+  // spot the incoming call immediately even if speakers are muted or autoplay is blocked.
+  useEffect(() => {
+    if (!hasCalls || typeof document === "undefined") return;
+    const originalTitle = document.title || "LinkUp";
+    let toggle = false;
+    const updateTitle = () => {
+      toggle = !toggle;
+      document.title = toggle
+        ? `🔔 INCOMING CALL — ${topCallerName} | LinkUp`
+        : `📞 Answer Call — ${topCallerName} | LinkUp`;
+    };
+    updateTitle();
+    const stopTitleFlash = createUnthrottledInterval(updateTitle, 1000);
+    return () => {
+      stopTitleFlash();
+      document.title = originalTitle;
+    };
+  }, [hasCalls, topCallerName]);
+
   useEffect(() => {
     const active = calls.map(call => call.id);
     const completed = previousCallIds.current.filter(id => !active.includes(id));
@@ -51,15 +84,69 @@ export function IncomingCallBanner({
         }
       }).catch(() => { });
     }
+
+    // Close any desktop Notifications for completed calls
+    for (const id of completed) {
+      const existing = desktopNotificationsRef.current.get(id);
+      if (existing) {
+        try { existing.close(); } catch { /* ignore */ }
+        desktopNotificationsRef.current.delete(id);
+      }
+    }
+
+    // Pop a clickable native Windows/Mac desktop notification when LinkUp is in a hidden tab
+    if (
+      !isMobileBrowser() &&
+      typeof document !== "undefined" &&
+      document.visibilityState !== "visible" &&
+      typeof Notification !== "undefined" &&
+      Notification.permission === "granted"
+    ) {
+      for (const call of calls) {
+        if (desktopNotificationsRef.current.has(call.id)) continue;
+        try {
+          const notif = new Notification(
+            `Incoming LinkUp call from ${call.callerName || "Someone"}`,
+            {
+              body: "Click to switch to LinkUp and answer.",
+              icon: "/icons/icon-192.png",
+              tag: `linkup-desktop-call-${call.id}`,
+              requireInteraction: true,
+            },
+          );
+          notif.onclick = () => {
+            try {
+              window.focus();
+              notif.close();
+            } catch {
+              /* ignore */
+            }
+          };
+          desktopNotificationsRef.current.set(call.id, notif);
+        } catch {
+          /* ignore Notification constructor errors in restricted contexts */
+        }
+      }
+    }
   }, [calls]);
+
+  useEffect(() => {
+    const map = desktopNotificationsRef.current;
+    return () => {
+      map.forEach((notif) => {
+        try { notif.close(); } catch { /* ignore */ }
+      });
+      map.clear();
+    };
+  }, []);
   useEffect(() => {
     if (hasCalls) preloadDailyAudio();
   }, [hasCalls]);
 
   const stopFallbackRing = useCallback(() => {
-    if (fallbackIntervalRef.current) {
-      clearInterval(fallbackIntervalRef.current);
-      fallbackIntervalRef.current = null;
+    if (fallbackCleanupRef.current) {
+      fallbackCleanupRef.current();
+      fallbackCleanupRef.current = null;
     }
     if (pageVibratingRef.current) {
       pageVibratingRef.current = false;
@@ -84,7 +171,7 @@ export function IncomingCallBanner({
       } catch {
         /* ignore */
       }
-      const ctx = getAudioContext();
+      const ctx = audioLib.getAudioContext?.();
       if (!ctx) return;
       if (ctx.state === "suspended") {
         void ctx.resume().catch(() => { });
@@ -114,7 +201,7 @@ export function IncomingCallBanner({
     };
 
     playChime();
-    fallbackIntervalRef.current = setInterval(playChime, 2200);
+    fallbackCleanupRef.current = createUnthrottledInterval(playChime, 2200);
   }, [stopFallbackRing]);
 
   const stopRinging = useCallback(() => {
@@ -192,9 +279,9 @@ export function IncomingCallBanner({
   }, [calls]);
 
   useEffect(() => {
-    setupAudioUnlock();
+    audioLib.setupAudioUnlock?.();
     const handleUnlockInteraction = () => {
-      unlockAudioContext();
+      audioLib.unlockAudioContext?.();
       if (calls.length > 0 && audioRef.current && audioRef.current.paused) {
         audioRef.current.muted = false;
         audioRef.current.play().then(() => stopFallbackRing()).catch(() => { });
@@ -236,154 +323,264 @@ export function IncomingCallBanner({
 
   useEffect(() => {
     const supabase = createClient();
+    let disposed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
+    let channelGeneration = 0;
+    let pollInFlight = false;
+    let hiddenTickToggle = false;
 
-    // 1. Realtime Subscription (Instant)
-    const channel = supabase
-      .channel(`incoming_calls_${viewerId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "call_signals",
-        },
-        async (payload) => {
-          const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
-          if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
-          if (row.status !== "ringing") return;
+    // 1. Direct browser-to-Supabase active-call poll (0 Vercel CPU)
+    const pollActiveCalls = async () => {
+      if (disposed || pollInFlight || typeof (supabase as any).from !== "function") {
+        return;
+      }
+      pollInFlight = true;
+      try {
+        const cutoff = new Date(Date.now() - RING_TIMEOUT_MS).toISOString();
+        const { data, error } = await supabase
+          .from("call_signals")
+          .select(`
+            id, meeting_id, caller_id, callee_id, status, created_at, responded_at,
+            caller:profiles!caller_id(full_name, avatar_url),
+            meeting:meetings!meeting_id(status, ended_at)
+          `)
+          .eq("callee_id", viewerId)
+          .eq("status", "ringing")
+          .gte("created_at", cutoff);
 
-          // Don't ring if already past ring timeout
-          const elapsed = Date.now() - new Date(row.created_at).getTime();
-          if (elapsed >= RING_TIMEOUT_MS) return;
-
-          // Verify meeting is still active and not ended
-          const { data: meetingData } = await supabase
-            .from("meetings")
-            .select("status, ended_at")
-            .eq("id", row.meeting_id)
-            .single();
-
-          if (
-            meetingData?.status === "ended" ||
-            Boolean(meetingData?.ended_at) ||
-            meetingData?.status === "cancelled" ||
-            meetingData?.status === "declined" ||
-            meetingData?.status === "missed"
-          ) {
-            return;
-          }
-
-          const { data } = await supabase
-            .from("profiles")
-            .select("full_name, avatar_url")
-            .eq("id", row.caller_id)
-            .single();
-
-          const newCall: CallSignal = {
-            id: row.id,
-            meetingId: row.meeting_id,
-            callerId: row.caller_id,
-            calleeId: row.callee_id,
-            status: row.status,
-            createdAt: row.created_at,
-            respondedAt: row.responded_at,
-            callerName: data?.full_name ?? "Someone",
-            callerAvatarUrl: data?.avatar_url ?? null,
-            calleeName: null,
-          };
+        if (!disposed && !error && data) {
+          const activeSignals = data.filter((row: any) => {
+            const m = Array.isArray(row.meeting) ? row.meeting[0] : row.meeting;
+            return (
+              m?.status !== "ended" &&
+              !m?.ended_at &&
+              m?.status !== "cancelled" &&
+              m?.status !== "declined" &&
+              m?.status !== "missed"
+            );
+          });
 
           setCalls((prev) => {
-            if (prev.some((c) => c.id === newCall.id)) return prev;
-            return [...prev, newCall];
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "call_signals",
-        },
-        (payload) => {
-          const row = payload.new as { id: string; status: string; meeting_id: string; caller_id: string; callee_id: string; created_at: string; responded_at: string | null; };
-          if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
-          if (row.status !== "ringing") {
-            setCalls((prev) => prev.filter((c) => c.id !== row.id));
-          }
-        }
-      )
-      .subscribe((status) => {
-        console.log("IncomingCallBanner realtime status:", status);
-      });
+            let updated = [...prev];
+            let changed = false;
 
-    // 2. Polling Fallback & Service Worker Background Tab Wakeup
-    const pollActiveCalls = async () => {
-      const cutoff = new Date(Date.now() - RING_TIMEOUT_MS).toISOString();
-      const { data, error } = await supabase
-        .from("call_signals")
-        .select(`
-          id, meeting_id, caller_id, callee_id, status, created_at, responded_at,
-          caller:profiles!caller_id(full_name, avatar_url),
-          meeting:meetings!meeting_id(status, ended_at)
-        `)
-        .eq("callee_id", viewerId)
-        .eq("status", "ringing")
-        .gte("created_at", cutoff);
+            for (const row of activeSignals) {
+              if (!updated.some((c) => c.id === row.id)) {
+                const caller = Array.isArray(row.caller) ? row.caller[0] : row.caller;
+                updated.push({
+                  id: row.id,
+                  meetingId: row.meeting_id,
+                  callerId: row.caller_id,
+                  calleeId: row.callee_id,
+                  status: row.status,
+                  createdAt: row.created_at,
+                  respondedAt: row.responded_at,
+                  callerName: (caller as { full_name?: string })?.full_name ?? "Someone",
+                  callerAvatarUrl: (caller as { avatar_url?: string })?.avatar_url ?? null,
+                  calleeName: null,
+                });
+                changed = true;
+              }
+            }
 
-      if (!error && data) {
-        // Filter out calls whose meeting has ended
-        const activeSignals = data.filter((row: any) => {
-          const m = Array.isArray(row.meeting) ? row.meeting[0] : row.meeting;
-          return (
-            m?.status !== "ended" &&
-            !m?.ended_at &&
-            m?.status !== "cancelled" &&
-            m?.status !== "declined" &&
-            m?.status !== "missed"
-          );
-        });
-
-        setCalls((prev) => {
-          let updated = [...prev];
-          let changed = false;
-
-          // Add missing ringing calls
-          for (const row of activeSignals) {
-            if (!updated.some((c) => c.id === row.id)) {
-              const caller = Array.isArray(row.caller) ? row.caller[0] : row.caller;
-              updated.push({
-                id: row.id,
-                meetingId: row.meeting_id,
-                callerId: row.caller_id,
-                calleeId: row.callee_id,
-                status: row.status,
-                createdAt: row.created_at,
-                respondedAt: row.responded_at,
-                callerName: (caller as { full_name?: string })?.full_name ?? "Someone",
-                callerAvatarUrl: (caller as { avatar_url?: string })?.avatar_url ?? null,
-                calleeName: null,
-              });
+            const currentRingingIds = activeSignals.map((r: any) => r.id);
+            const filtered = updated.filter((c) => currentRingingIds.includes(c.id));
+            if (filtered.length !== updated.length) {
+              updated = filtered;
               changed = true;
             }
-          }
 
-          // Remove outdated calls that are no longer ringing/active in the DB
-          const currentRingingIds = activeSignals.map((r: any) => r.id);
-          const filtered = updated.filter((c) => currentRingingIds.includes(c.id));
-          if (filtered.length !== updated.length) {
-            updated = filtered;
-            changed = true;
-          }
-
-          return changed ? updated : prev;
-        });
+            return changed ? updated : prev;
+          });
+        }
+      } catch {
+        /* transient network drop; next worker tick or online event recovers */
+      } finally {
+        pollInFlight = false;
       }
     };
 
-    const pollInterval = setInterval(pollActiveCalls, 3000);
+    // 2. Keep the 1-hour Supabase JWT fresh even when the tab sits idle for hours
+    const ensureFreshSession = async () => {
+      if (disposed || !(supabase as any).auth?.getSession) return;
+      try {
+        const { data } = await supabase.auth.getSession();
+        const session = data?.session;
+        if (!session) return;
+        const expiresAtMs = session.expires_at ? session.expires_at * 1000 : 0;
+        if (expiresAtMs > 0 && expiresAtMs - Date.now() < 15 * 60_000) {
+          const refreshed = await supabase.auth.refreshSession?.();
+          const newToken = refreshed?.data?.session?.access_token;
+          if (newToken) {
+            (supabase as any).realtime?.setAuth?.(newToken);
+          }
+        } else if (session.access_token) {
+          (supabase as any).realtime?.setAuth?.(session.access_token);
+        }
+      } catch {
+        /* ignore transient auth refresh errors */
+      }
+    };
 
-    // Wake up immediately when public/sw.js broadcasts LINKUP_INCOMING_CALL to open tabs
+    const authSub = (supabase as any).auth?.onAuthStateChange?.(
+      (_event: string, session: { access_token?: string } | null) => {
+        if (session?.access_token) {
+          (supabase as any).realtime?.setAuth?.(session.access_token);
+        }
+      },
+    );
+
+    // 3. Auto-healing Realtime Subscription
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed) {
+          subscribeChannel();
+          void pollActiveCalls();
+        }
+      }, 3000);
+    };
+
+    const subscribeChannel = () => {
+      if (disposed) return;
+      if (activeChannel) {
+        try {
+          supabase.removeChannel(activeChannel);
+        } catch {
+          /* ignore */
+        }
+        activeChannel = null;
+      }
+
+      const gen = ++channelGeneration;
+      const channelName =
+        gen === 1 ? `incoming_calls_${viewerId}` : `incoming_calls_${viewerId}_${gen}`;
+
+      const ch = supabase
+        .channel(channelName)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "call_signals",
+          },
+          async (payload) => {
+            const row = payload.new as {
+              id: string;
+              status: string;
+              meeting_id: string;
+              caller_id: string;
+              callee_id: string;
+              created_at: string;
+              responded_at: string | null;
+            };
+            if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
+            if (row.status !== "ringing") return;
+
+            const elapsed = Date.now() - new Date(row.created_at).getTime();
+            if (elapsed >= RING_TIMEOUT_MS) return;
+
+            const { data: meetingData } = await supabase
+              .from("meetings")
+              .select("status, ended_at")
+              .eq("id", row.meeting_id)
+              .single();
+
+            if (
+              meetingData?.status === "ended" ||
+              Boolean(meetingData?.ended_at) ||
+              meetingData?.status === "cancelled" ||
+              meetingData?.status === "declined" ||
+              meetingData?.status === "missed"
+            ) {
+              return;
+            }
+
+            const { data } = await supabase
+              .from("profiles")
+              .select("full_name, avatar_url")
+              .eq("id", row.caller_id)
+              .single();
+
+            const newCall: CallSignal = {
+              id: row.id,
+              meetingId: row.meeting_id,
+              callerId: row.caller_id,
+              calleeId: row.callee_id,
+              status: row.status,
+              createdAt: row.created_at,
+              respondedAt: row.responded_at,
+              callerName: data?.full_name ?? "Someone",
+              callerAvatarUrl: data?.avatar_url ?? null,
+              calleeName: null,
+            };
+
+            if (!disposed) {
+              setCalls((prev) => {
+                if (prev.some((c) => c.id === newCall.id)) return prev;
+                return [...prev, newCall];
+              });
+            }
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "call_signals",
+          },
+          (payload) => {
+            const row = payload.new as {
+              id: string;
+              status: string;
+              meeting_id: string;
+              caller_id: string;
+              callee_id: string;
+              created_at: string;
+              responded_at: string | null;
+            };
+            if (row.callee_id?.toLowerCase() !== viewerId.toLowerCase()) return;
+            if (row.status !== "ringing") {
+              setCalls((prev) => prev.filter((c) => c.id !== row.id));
+            }
+          },
+        )
+        .subscribe((status?: string) => {
+          if (disposed || ch !== activeChannel) return;
+          if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            scheduleReconnect();
+          }
+        });
+
+      activeChannel = ch;
+    };
+
+    subscribeChannel();
+    void ensureFreshSession();
+    void pollActiveCalls();
+
+    // Unthrottled Web Worker poll: 3s while visible, 6s while in a hidden background tab
+    const stopPollWorker = createUnthrottledInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        hiddenTickToggle = !hiddenTickToggle;
+        if (!hiddenTickToggle) return;
+      }
+      void pollActiveCalls();
+    }, 3000);
+
+    // Unthrottled 10-minute session refresh check so 1-2+ hour idle tabs stay authenticated
+    const stopSessionWorker = createUnthrottledInterval(() => {
+      void ensureFreshSession();
+    }, 10 * 60_000);
+
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type === "LINKUP_INCOMING_CALL") {
         void pollActiveCalls();
@@ -392,26 +589,45 @@ export function IncomingCallBanner({
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
+        void ensureFreshSession();
         void pollActiveCalls();
       }
+    };
+
+    const handleOnline = () => {
+      void ensureFreshSession();
+      subscribeChannel();
+      void pollActiveCalls();
     };
 
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
     }
     window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("online", handleOnline);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
-      supabase.removeChannel(channel);
-      clearInterval(pollInterval);
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      stopPollWorker();
+      stopSessionWorker();
+      authSub?.data?.subscription?.unsubscribe?.();
+      if (activeChannel) {
+        try {
+          supabase.removeChannel(activeChannel);
+        } catch {
+          /* ignore */
+        }
+      }
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", handleServiceWorkerMessage);
       }
       window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("online", handleOnline);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [viewerId, startRinging]);
+  }, [viewerId]);
 
   if (calls.length === 0) return null;
 

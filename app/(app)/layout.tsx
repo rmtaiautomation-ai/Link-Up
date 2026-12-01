@@ -5,6 +5,7 @@ import { AppMain } from "@/components/AppMain";
 import { getPendingCalls } from "@/lib/meetings/queries";
 import { IncomingCallBanner } from "@/components/meetings/IncomingCallBanner";
 import { IncomingMessageToast } from "@/components/IncomingMessageToast";
+import { DesktopCallAlertPrompt } from "@/components/pwa/DesktopCallAlertPrompt";
 import { ReadAloudProvider } from "@/components/accessibility/ReadAloud";
 import { canUseReadAloud } from "@/lib/auth/permissions";
 
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
         <IncomingMessageToast viewerId={access.viewer.userId} />
         <TopNav viewer={access.viewer} />
+        <DesktopCallAlertPrompt />
         <AppMain>{children}</AppMain>
       </ReadAloudProvider>
     </div>
