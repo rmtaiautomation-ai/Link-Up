@@ -21,6 +21,15 @@ function isMobileBrowser(): boolean {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
+function getNativeAndroidBridge(): {
+  isNativeAndroid?: () => boolean;
+  stopRinging?: (callId?: string | null) => void;
+} | null {
+  if (typeof window === "undefined") return null;
+  const b = (window as unknown as { LinkUpNative?: { isNativeAndroid?: () => boolean; stopRinging?: (callId?: string | null) => void } }).LinkUpNative;
+  return b?.isNativeAndroid?.() ? b : null;
+}
+
 export function IncomingCallBanner({
   viewerId,
   initialCalls,
@@ -213,6 +222,11 @@ export function IncomingCallBanner({
   }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
+    // Inside the native Android .apk wrapper, IncomingCallService plays the bundled
+    // Marimba ringtone natively on Android's ringtone stream — avoid overlapping HTML5 audio.
+    if (getNativeAndroidBridge()) {
+      return;
+    }
     // On mobile browsers (Android/iOS), only play in-page HTML5 Marimba audio when visible
     // so Chrome doesn't spawn a muted background media bar. On desktop/laptop browsers,
     // background tabs can ring out loud cleanly even while the user is in another tab.
@@ -640,7 +654,9 @@ export function IncomingCallBanner({
     setIsAnswering(true);
     setAnswerError(null);
     stopRinging();
-    const newWindow = openPendingMeetingTab();
+    const nativeBridge = getNativeAndroidBridge();
+    nativeBridge?.stopRinging?.(currentCall.id);
+    const newWindow = nativeBridge ? null : openPendingMeetingTab();
 
     startTransition(async () => {
       try {
@@ -665,6 +681,7 @@ export function IncomingCallBanner({
   };
 
   const handleDecline = () => {
+    getNativeAndroidBridge()?.stopRinging?.(currentCall.id);
     startTransition(async () => {
       await declineCall(currentCall.id);
       setCalls((prev) => prev.filter((c) => c.id !== currentCall.id));

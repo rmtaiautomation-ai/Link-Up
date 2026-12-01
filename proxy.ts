@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
       path === "/api/cron/baserow-enrichment" ||
       path === "/api/cron/baserow-profiles" ||
       path === "/api/cron/booking-emails" ||
+      path === "/api/call-push/native-action" ||
       path === "/api/webhooks" ||
       path.startsWith("/api/webhooks/"));
   if (isMachinePost) {

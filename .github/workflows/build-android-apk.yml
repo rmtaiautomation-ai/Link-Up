@@ -1,0 +1,59 @@
+name: Build LinkUp Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "android/**"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Android Release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare LinkUp.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk LinkUp.apk
+
+      - name: Upload LinkUp.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinkUp-Android-APK
+          path: LinkUp.apk
+          retention-days: 90
+
+      - name: Publish Latest Android Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "LinkUp Android App (Latest)"
+          body: "Download **LinkUp.apk** below onto your Android phone (Samsung, Infinix, Pixel, etc.), tap to install, sign in, and allow Notifications & Microphone."
+          files: LinkUp.apk
+          prerelease: false

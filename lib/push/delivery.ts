@@ -3,6 +3,7 @@ import { after } from "next/server";
 import * as webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pushConfig } from "./config";
+import { deliverNativeCallPush, getFirebaseServiceAccount } from "./fcm";
 import { validPushEndpoint } from "./validation";
 
 type Target = { subscription_id: string; endpoint: string; p256dh: string; auth_key: string; signal_id: string; expires_at: string };
@@ -48,13 +49,17 @@ export async function deliverCallPush(meetingId: string, callerId: string, depen
 }
 
 export function scheduleCallPush(meetingId: string, callerId: string) {
-  if (!pushConfig()) return;
+  const hasWebPush = Boolean(pushConfig());
+  const hasNativeFcm = Boolean(getFirebaseServiceAccount());
+  if (!hasWebPush && !hasNativeFcm) return;
   let attempted = false;
   after(async () => {
     if (attempted) return;
     attempted = true;
-    try { await deliverCallPush(meetingId, callerId); }
-    catch { console.warn("Call push: delivery unavailable. Existing call remains active."); }
+    await Promise.allSettled([
+      hasWebPush ? deliverCallPush(meetingId, callerId) : Promise.resolve(),
+      hasNativeFcm ? deliverNativeCallPush(meetingId, callerId) : Promise.resolve(),
+    ]);
   });
 }
 
@@ -64,6 +69,9 @@ export function scheduleCallPush(meetingId: string, callerId: string) {
  * while the caller is waiting, stopping immediately once answered, declined, or ended.
  */
 export async function deliverRingingCallPushPulse(meetingId: string, callerId: string) {
+  if (getFirebaseServiceAccount()) {
+    void deliverNativeCallPush(meetingId, callerId).catch(() => {});
+  }
   const config = pushConfig();
   if (!config) return;
   const client = createAdminClient();

@@ -27,6 +27,7 @@ import { closeSelectedDailyMeeting } from "@/lib/daily/lifecycle";
 import { scheduleDailyRoomCleanup, scheduleDailyRoomPreparation } from "@/lib/daily/prewarm";
 import { scheduleCallStartedHistory } from "./call-history";
 import { scheduleCallPush, deliverRingingCallPushPulse } from "@/lib/push/delivery";
+import { scheduleNativeCallEnd } from "@/lib/push/fcm";
 
 /**
  * Sends a periodic Web Push ring pulse while a call or team meeting still has
@@ -592,6 +593,8 @@ export async function answerCall(
   }
   if (!answered) return { ok: false, error: "This call is no longer active." };
 
+  scheduleNativeCallEnd(sig.id, sig.callee_id);
+
   // Update the meeting status to 'active' only if currently ringing
   await supabase
     .from("meetings")
@@ -693,6 +696,8 @@ export async function declineCall(
     };
   }
 
+  scheduleNativeCallEnd(sig.id, sig.callee_id);
+
   // Mark the meeting as declined too, unless it's a team meeting
   if (meetingType !== "team_meeting") {
     await supabase
@@ -757,6 +762,8 @@ export async function cancelCall(
     .from("call_signals")
     .update({ status: "cancelled", responded_at: new Date().toISOString() })
     .eq("id", parsedId.data);
+
+  scheduleNativeCallEnd(sig.id, sig.callee_id);
 
   if (meetingType !== "team_meeting") {
     await supabase
@@ -835,6 +842,8 @@ export async function missCall(
     .from("call_signals")
     .update({ status: "missed", responded_at: new Date().toISOString() })
     .eq("id", parsedId.data);
+
+  scheduleNativeCallEnd(sig.id, sig.callee_id);
 
   if (meetingType !== "team_meeting") {
     await supabase

@@ -6,6 +6,7 @@ import { getPendingCalls } from "@/lib/meetings/queries";
 import { IncomingCallBanner } from "@/components/meetings/IncomingCallBanner";
 import { IncomingMessageToast } from "@/components/IncomingMessageToast";
 import { DesktopCallAlertPrompt } from "@/components/pwa/DesktopCallAlertPrompt";
+import { NativeAndroidBridge } from "@/components/pwa/NativeAndroidBridge";
 import { ReadAloudProvider } from "@/components/accessibility/ReadAloud";
 import { canUseReadAloud } from "@/lib/auth/permissions";
 
@@ -31,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-bg">
       <ReadAloudProvider canReadAloud={canReadAloud}>
+        <NativeAndroidBridge />
         <IncomingCallBanner viewerId={access.viewer.userId} initialCalls={pendingCalls} />
         <IncomingMessageToast viewerId={access.viewer.userId} />
         <TopNav viewer={access.viewer} />

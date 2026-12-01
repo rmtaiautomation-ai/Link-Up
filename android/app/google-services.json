@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "220410383850",
+    "project_id": "linkup-98935",
+    "storage_bucket": "linkup-98935.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:220410383850:android:c466a90f93dd713156f693",
+        "android_client_info": {
+          "package_name": "app.linkup.team"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCE-qaYU7DshqcvzS-Bp5Yz_lWiuzek-gU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
