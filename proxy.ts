@@ -50,7 +50,11 @@ export async function proxy(request: NextRequest) {
   // These exact service POSTs authenticate their own bearer in the handler.
   const baserowWorker = request.method === "POST" && ["/api/cron/baserow-enrichment", "/api/cron/baserow-profiles"].includes(path);
   // Exact PWA resources only: do not make /install/* or other metadata/API paths public.
-  const publicInstallation = path === "/manifest.webmanifest" || path === "/install" || path === "/sw.js";
+  const publicInstallation =
+    path === "/manifest.webmanifest" ||
+    path === "/install" ||
+    path === "/sw.js" ||
+    path === "/downloads/LinkUp.apk";
   const isPublic = publicInstallation || meetingAnswer || dailyWorker || baserowWorker || guestConference || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
   if (!user && !isPublic) {
@@ -74,5 +78,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Everything except static assets and image optimization. Without this the proxy
   // would run on CSS and JS too and could block them from loading.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wav|mp3|ogg)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wav|mp3|ogg|apk)$).*)"],
 };

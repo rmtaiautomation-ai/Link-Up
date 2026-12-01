@@ -51,6 +51,7 @@ android/build/
 android/app/build/
 android/local.properties
 *.apk
+!public/downloads/LinkUp.apk
 *.aab
 *.jks
 *.keystore

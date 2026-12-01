@@ -5,14 +5,24 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
   headers() {
-    return [{
-      source: "/sw.js",
-      headers: [
-        { key: "Cache-Control", value: "no-store, max-age=0" },
-        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
-        { key: "X-Content-Type-Options", value: "nosniff" },
-      ],
-    }];
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+      {
+        source: "/downloads/LinkUp.apk",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: 'attachment; filename="LinkUp.apk"' },
+          { key: "Cache-Control", value: "public, max-age=300" },
+        ],
+      },
+    ];
   },
   // The dev-mode route indicator floats over the page and lands in the Playwright
   // screenshots that serve as the Completion Report's evidence. Compile and runtime
