@@ -4,35 +4,78 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { answerCall } from "@/lib/meetings/actions";
 
+export type NativePushSyncState = {
+  state: "checking" | "registered" | "retrying" | "error";
+  error?: string;
+};
+
 type LinkUpNativeInterface = {
   isNativeAndroid?: () => boolean;
   getFcmToken?: () => string;
   stopRinging?: (callId?: string | null) => void;
 };
 
-function getNativeBridge(): LinkUpNativeInterface | null {
+type WindowWithNative = Window & {
+  LinkUpNative?: LinkUpNativeInterface;
+  __linkupNativePushStatus?: NativePushSyncState;
+  __linkupForceNativeSync?: () => Promise<boolean>;
+};
+
+export function getNativeBridge(): LinkUpNativeInterface | null {
   if (typeof window === "undefined") return null;
-  const bridge = (window as unknown as { LinkUpNative?: LinkUpNativeInterface }).LinkUpNative;
+  const bridge = (window as WindowWithNative).LinkUpNative;
   if (!bridge || typeof bridge.isNativeAndroid !== "function" || !bridge.isNativeAndroid()) {
     return null;
   }
   return bridge;
 }
 
+function publishNativeStatus(next: NativePushSyncState) {
+  if (typeof window === "undefined") return;
+  (window as WindowWithNative).__linkupNativePushStatus = next;
+  window.dispatchEvent(new CustomEvent("linkup:native-push-status", { detail: next }));
+}
+
 export function NativeAndroidBridge() {
   const router = useRouter();
   const lastRegisteredTokenRef = useRef<string | null>(null);
+  const lastSyncAtRef = useRef<number>(0);
   const answeringCallIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const bridge = getNativeBridge();
     if (!bridge) return;
 
-    const registerToken = async (rawToken: string | null | undefined) => {
+    let disposed = false;
+    let inFlight = false;
+    publishNativeStatus({ state: "checking" });
+
+    const syncRegistration = async (
+      explicitToken?: string | null,
+      force = false,
+    ): Promise<boolean> => {
+      if (disposed || inFlight) return lastRegisteredTokenRef.current !== null;
+      const rawToken = explicitToken ?? bridge.getFcmToken?.();
       const token = rawToken?.trim();
-      if (!token || token.length < 32 || token === lastRegisteredTokenRef.current) {
-        return;
+
+      if (!token || token.length < 32) {
+        publishNativeStatus({
+          state: "retrying",
+          error: "Waiting for Firebase device token…",
+        });
+        return false;
       }
+
+      if (
+        !force &&
+        token === lastRegisteredTokenRef.current &&
+        Date.now() - lastSyncAtRef.current < 5 * 60_000
+      ) {
+        publishNativeStatus({ state: "registered" });
+        return true;
+      }
+
+      inFlight = true;
       try {
         const res = await fetch("/api/call-push/native", {
           method: "POST",
@@ -45,11 +88,29 @@ export function NativeAndroidBridge() {
         });
         if (res.ok) {
           lastRegisteredTokenRef.current = token;
+          lastSyncAtRef.current = Date.now();
+          publishNativeStatus({ state: "registered" });
+          return true;
         }
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        publishNativeStatus({
+          state: "retrying",
+          error: payload.error || `Registration returned ${res.status}`,
+        });
+        return false;
       } catch {
-        /* retry on next navigation or token event */
+        publishNativeStatus({
+          state: "retrying",
+          error: "Waiting for network connection to sync call alerts…",
+        });
+        return false;
+      } finally {
+        inFlight = false;
       }
     };
+
+    (window as WindowWithNative).__linkupForceNativeSync = () =>
+      syncRegistration(undefined, true);
 
     const handleAnswerAction = async (callId: string | null | undefined) => {
       const id = callId?.trim();
@@ -58,8 +119,10 @@ export function NativeAndroidBridge() {
       bridge.stopRinging?.(id);
 
       try {
-        // Clean query params from address bar if cold-started from lock screen
-        if (typeof window !== "undefined" && window.location.search.includes("nativeCallAction=")) {
+        if (
+          typeof window !== "undefined" &&
+          window.location.search.includes("nativeCallAction=")
+        ) {
           const url = new URL(window.location.href);
           url.searchParams.delete("nativeCallAction");
           url.searchParams.delete("callId");
@@ -77,15 +140,13 @@ export function NativeAndroidBridge() {
       }
     };
 
-    // 1. Register initial FCM token from Android SharedPreferences
-    try {
-      const initialToken = bridge.getFcmToken?.();
-      if (initialToken) {
-        void registerToken(initialToken);
+    // 1. Immediate sync on startup + automatic 8s retry loop until registered (0 idle calls once registered!)
+    void syncRegistration();
+    const retryTimer = setInterval(() => {
+      if (!lastRegisteredTokenRef.current) {
+        void syncRegistration();
       }
-    } catch {
-      /* ignore */
-    }
+    }, 8_000);
 
     // 2. Check if launched directly from Android Lock-Screen "Answer" button
     if (typeof window !== "undefined") {
@@ -95,10 +156,10 @@ export function NativeAndroidBridge() {
       }
     }
 
-    // 3. Listen for live FCM token refreshes & lock-screen Answer events while app is open
+    // 3. Re-sync on token rotation, online recovery, or returning to foreground after >5m
     const onTokenEvent = (event: Event) => {
       const token = (event as CustomEvent<string>).detail;
-      void registerToken(token);
+      void syncRegistration(token, true);
     };
 
     const onCallActionEvent = (event: Event) => {
@@ -108,12 +169,25 @@ export function NativeAndroidBridge() {
       }
     };
 
+    const onForegroundOrOnline = () => {
+      if (document.visibilityState === "visible") {
+        void syncRegistration();
+      }
+    };
+
     window.addEventListener("linkup:fcm-token", onTokenEvent);
     window.addEventListener("linkup:native-call-action", onCallActionEvent);
+    window.addEventListener("online", onForegroundOrOnline);
+    document.addEventListener("visibilitychange", onForegroundOrOnline);
 
     return () => {
+      disposed = true;
+      clearInterval(retryTimer);
+      delete (window as WindowWithNative).__linkupForceNativeSync;
       window.removeEventListener("linkup:fcm-token", onTokenEvent);
       window.removeEventListener("linkup:native-call-action", onCallActionEvent);
+      window.removeEventListener("online", onForegroundOrOnline);
+      document.removeEventListener("visibilitychange", onForegroundOrOnline);
     };
   }, [router]);
 

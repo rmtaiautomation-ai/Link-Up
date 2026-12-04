@@ -222,9 +222,10 @@ export function IncomingCallBanner({
   }, [stopFallbackRing]);
 
   const startRinging = useCallback(() => {
-    // Inside the native Android .apk wrapper, IncomingCallService plays the bundled
-    // Marimba ringtone natively on Android's ringtone stream — avoid overlapping HTML5 audio.
-    if (getNativeAndroidBridge()) {
+    // Inside the native Android .apk wrapper (once native FCM push is confirmed active),
+    // IncomingCallService plays Marimba natively on Android's ringtone stream.
+    const win = typeof window !== "undefined" ? (window as unknown as { __linkupNativePushStatus?: { state?: string } }) : null;
+    if (getNativeAndroidBridge() && win?.__linkupNativePushStatus?.state === "registered") {
       return;
     }
     // On mobile browsers (Android/iOS), only play in-page HTML5 Marimba audio when visible

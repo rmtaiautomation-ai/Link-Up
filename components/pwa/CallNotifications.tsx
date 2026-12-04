@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { NativePushSyncState } from "./NativeAndroidBridge";
 
 async function api(body?: unknown) {
   const response = await fetch("/api/call-push", { cache: "no-store", ...(body ? {
@@ -24,6 +25,8 @@ async function supportsCalls(worker: ServiceWorker): Promise<boolean> {
 }
 
 export function CallNotifications() {
+  const [isNativeApk, setIsNativeApk] = useState(false);
+  const [nativeState, setNativeState] = useState<NativePushSyncState>({ state: "checking" });
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -31,6 +34,29 @@ export function CallNotifications() {
   const [message, setMessage] = useState("Checking this device…");
   useEffect(() => {
     let disposed = false;
+
+    const win = window as Window & {
+      LinkUpNative?: { isNativeAndroid?: () => boolean };
+      __linkupNativePushStatus?: NativePushSyncState;
+    };
+    if (win.LinkUpNative?.isNativeAndroid?.() === true) {
+      setIsNativeApk(true);
+      if (win.__linkupNativePushStatus) {
+        setNativeState(win.__linkupNativePushStatus);
+      }
+      setBusy(false);
+      const onNativeStatus = (event: Event) => {
+        if (!disposed) {
+          setNativeState((event as CustomEvent<NativePushSyncState>).detail);
+        }
+      };
+      window.addEventListener("linkup:native-push-status", onNativeStatus);
+      return () => {
+        disposed = true;
+        window.removeEventListener("linkup:native-push-status", onNativeStatus);
+      };
+    }
+
     async function check() {
       const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const standalone = matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
@@ -98,6 +124,60 @@ export function CallNotifications() {
     } catch { setMessage("Could not fully disable notifications. Check your connection and try again; you can also block them in phone settings."); }
     finally { setBusy(false); }
   }
+  if (isNativeApk) {
+    const isActive = nativeState.state === "registered";
+    const handleManualSync = async () => {
+      setBusy(true);
+      try {
+        const win = window as Window & { __linkupForceNativeSync?: () => Promise<boolean> };
+        await win.__linkupForceNativeSync?.();
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <section
+        aria-labelledby="call-notification-heading"
+        className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="call-notification-heading" className="text-lg font-semibold">
+            Incoming-call notifications (Android App)
+          </h2>
+          <span
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
+              isActive
+                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+            }`}
+          >
+            {isActive ? "Android Native Ringing: Enabled" : "Syncing This Phone…"}
+          </span>
+        </div>
+        <p role="status" className="text-base">
+          {isActive
+            ? "Android Native Call Ringing is active on this phone. Calls will ring continuously even when LinkUp is closed or your screen is locked."
+            : nativeState.error || "Syncing this phone with LinkUp call notifications…"}
+        </p>
+        <p className="text-sm text-muted">
+          <strong>Samsung / Android Battery Tip:</strong> Long-press the LinkUp app icon →{" "}
+          <strong>App info → Battery → Unrestricted</strong> (and turn{" "}
+          <strong>Background usage limits</strong> OFF) so your phone never puts LinkUp to sleep.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleManualSync()}
+            className="min-h-12 rounded-[var(--radius-control)] bg-accent px-5 font-semibold text-accent-fg disabled:opacity-50"
+          >
+            {busy ? "Syncing…" : isActive ? "Re-sync This Phone" : "Sync This Phone Now"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return <section aria-labelledby="call-notification-heading" className="flex flex-col gap-4 rounded-[var(--radius-panel)] border border-border bg-surface-raised p-5">
     <h2 id="call-notification-heading" className="text-lg font-semibold">Incoming-call notifications</h2>
     <p role="status" className="text-base">{message}</p>

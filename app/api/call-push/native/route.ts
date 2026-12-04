@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getAccessState } from "@/lib/auth/access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getFirebaseServiceAccount } from "@/lib/push/fcm";
 
@@ -14,6 +15,11 @@ const registerSchema = z.object({
   platform: z.literal("android").default("android"),
 });
 
+const statusSchema = z.object({
+  action: z.literal("status"),
+  fcmToken: z.string().min(32).max(4096).regex(/^[^\s]+$/),
+});
+
 const disableSchema = z.object({
   action: z.literal("disable"),
   fcmToken: z.string().min(32).max(4096).regex(/^[^\s]+$/).optional(),
@@ -26,7 +32,8 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return json({ error: "JSON required." }, 415);
   }
-  if ((await getAccessState()).kind !== "allowed") {
+  const access = await getAccessState();
+  if (access.kind !== "allowed") {
     return json({ error: "Sign in to register mobile call alerts." }, 401);
   }
 
@@ -52,6 +59,21 @@ export async function POST(request: Request) {
       return json({ error: "Could not register Android call alerts." }, 409);
     }
     return json({ registered: true });
+  }
+
+  const statusParsed = statusSchema.safeParse(body);
+  if (statusParsed.success) {
+    const admin = createAdminClient();
+    const { data } = await admin
+      .from("native_call_push_devices")
+      .select("id, updated_at")
+      .eq("user_id", access.viewer.userId)
+      .eq("fcm_token", statusParsed.data.fcmToken)
+      .maybeSingle();
+    return json({
+      registered: Boolean(data?.id),
+      updatedAt: data?.updated_at ?? null,
+    });
   }
 
   const disParsed = disableSchema.safeParse(body);
